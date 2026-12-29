@@ -1,0 +1,60 @@
+<div class="wrap">
+  <app-tool-header tool="/poster-maker" subtitle="Offers, notices, menus and social posts, ready to print or share">
+    @if (page()) {
+      <button matIconButton (click)="undo()" [disabled]="!undoN()" aria-label="Undo" matTooltip="Undo"><mat-icon>undo</mat-icon></button><button matIconButton (click)="redo()" [disabled]="!redoN()" aria-label="Redo" matTooltip="Redo"><mat-icon>redo</mat-icon></button>
+      <button matButton (click)="close()"><mat-icon>dashboard</mat-icon>All designs</button>
+      <button matButton="filled" [matMenuTriggerFor]="dl"><mat-icon>download</mat-icon>Download</button>
+      <mat-menu #dl="matMenu"><button mat-menu-item (click)="save('png')"><mat-icon>image</mat-icon>PNG picture, best quality</button><button mat-menu-item (click)="save('jpg')"><mat-icon>image</mat-icon>JPG picture, smaller file</button><button mat-menu-item (click)="savePdf()"><mat-icon>picture_as_pdf</mat-icon>PDF, to print</button><button mat-menu-item (click)="saveDraft()"><mat-icon>edit_document</mat-icon>A copy to edit later</button></mat-menu>
+    } @else { <button matButton (click)="draft.click()"><mat-icon>folder_open</mat-icon>Open a saved design</button> }
+  </app-tool-header>
+  <input #draft type="file" hidden accept=".json" (change)="openDraft(draft)"><input #photo type="file" hidden accept="image/*" (change)="picked(photo)">
+  @if (error()) { <p class="err pad" role="alert">{{ error() }}</p> }
+
+  @if (!page()) {
+    <div class="main first">
+      <div class="group"><h3><i>1</i>Where will it be used?</h3><div class="sizes" role="radiogroup" aria-label="Size">@for (s of SIZES; track s.id) { <button class="pick" role="radio" [attr.aria-checked]="startSize() === s.id" [class.on]="startSize() === s.id" (click)="startSize.set(s.id)"><mat-icon class="ic-20">{{ s.icon }}</mat-icon><span>{{ s.label }}<span>{{ s.hint }}</span></span></button> }</div></div>
+      <div class="group"><h3><i>2</i>Pick a design</h3><p class="hint">You can change every word, colour and photo next.</p><div class="designs">@for (d of DESIGNS; track d.id) { <button (click)="begin(d.id)"><span class="th"><canvas #thumb></canvas></span><b>{{ d.label }}</b><span class="dim">{{ d.about }}</span></button> }</div></div>
+      <p class="hint">Your photos stay in this browser. Nothing is uploaded.</p>
+    </div>
+  } @else {
+    <div class="split">
+      <aside class="side">
+        @if (texts().length) { <div class="card"><h3><i>1</i>Change the words</h3>@for (t of texts(); track id(t)) { <label class="f fl"><span>{{ t.label }}</span><textarea #ta [id]="'poster-' + id(t)" [rows]="t.text.length > 34 || t.text.includes('\n') ? Math.min(8, Math.max(2, t.text.split('\n').length)) : 1" [value]="t.text" (input)="setText(t, ta.value)" (focus)="sel.set(id(t))"></textarea></label> }</div> }
+        <div class="card"><h3><i>2</i>Choose a look</h3><div class="looks">@for (l of LOOKS; track l.id) { <button [style.background]="l.bg" [style.color]="l.ink" [class.on]="page()!.look === l.id" (click)="setLook(l.id)">{{ l.label }}</button> }</div>
+          <label class="f row">Background colour<input #bg type="color" [value]="page()!.bg" (input)="setBack(bg.value)"></label></div>
+        <div class="card"><h3><i>3</i>Add something</h3><div class="adds"><button matButton="outlined" (click)="choose()"><mat-icon>add_photo_alternate</mat-icon>Photo or logo</button><button matButton="outlined" (click)="add('text')"><mat-icon>title</mat-icon>Text</button><button matButton="outlined" (click)="add('qr')"><mat-icon>qr_code_2</mat-icon>QR code</button><button matButton="outlined" (click)="add('box')"><mat-icon>rectangle</mat-icon>Box</button></div></div>
+        <div class="card"><h3>Use it somewhere else</h3><p class="hint">The same design in another size.</p>@for (s of SIZES; track s.id) { <button class="pick" [class.on]="page()!.size === s.id" (click)="setSize(s.id)"><mat-icon class="ic-20">{{ s.icon }}</mat-icon>{{ s.label }}</button> }<p class="hint">Changing the look or size arranges the design again. Undo brings your version back.</p></div>
+      </aside>
+      <section class="work">
+        <div class="tools">
+          @if (el(); as e) {
+            @switch (e.k) {
+              @case ('text') {
+                <label class="slide">Text size<mat-slider min="10" [max]="size().w / 4" step="1"><input matSliderThumb [value]="e.size" (valueChange)="style({ size: $event }, 'size')" aria-label="Text size"></mat-slider></label>
+                <mat-button-toggle-group [value]="e.align" (change)="style({ align: $event.value })" hideSingleSelectionIndicator aria-label="Line up"><mat-button-toggle value="left" aria-label="Left"><mat-icon>format_align_left</mat-icon></mat-button-toggle><mat-button-toggle value="center" aria-label="Middle"><mat-icon>format_align_center</mat-icon></mat-button-toggle><mat-button-toggle value="right" aria-label="Right"><mat-icon>format_align_right</mat-icon></mat-button-toggle></mat-button-toggle-group>
+                <button matIconButton (click)="style({ weight: e.weight === 700 ? 400 : 700 })" [class.lit]="e.weight === 700" aria-label="Bold" matTooltip="Bold"><mat-icon>format_bold</mat-icon></button>
+              }
+              @case ('image') { <button matButton (click)="choose(id(e))"><mat-icon>add_photo_alternate</mat-icon>{{ e.src ? 'Change photo' : 'Add photo' }}</button><button matButton (click)="style({ fit: e.fit === 'cover' ? 'contain' : 'cover' })">{{ e.fit === 'cover' ? 'Show the whole photo' : 'Fill the space' }}</button> }
+              @case ('qr') { <label class="slide wide">Opens<input #qq class="in" [value]="e.text" (input)="style({ text: qq.value }, 'qr')" placeholder="https://…" maxlength="900" aria-label="What the QR code opens"></label> }
+            }
+            @if (e.k === 'text' || e.k === 'box') {
+              <span class="sw">@for (c of SWATCHES; track c) { <button [style.background]="c" [class.on]="(e.k === 'text' ? e.color : e.fill) === c" (click)="style(e.k === 'text' ? { color: c } : { fill: c })" [attr.aria-label]="'Colour ' + c"></button> }<input #cc type="color" [value]="e.k === 'text' ? e.color : e.fill" (input)="style(e.k === 'text' ? { color: cc.value } : { fill: cc.value }, 'colour')" aria-label="Another colour" matTooltip="Another colour"></span>
+            }
+            @if (e.k === 'box' || e.k === 'image') { <label class="slide">Round corners<mat-slider min="0" [max]="size().w / 6" step="2"><input matSliderThumb [value]="e.radius" (valueChange)="style({ radius: $event }, 'radius')" aria-label="Round corners"></mat-slider></label> }
+            <span class="sp"></span>
+            <button matIconButton (click)="order(true)" aria-label="Bring to front" matTooltip="Bring to front"><mat-icon>flip_to_front</mat-icon></button><button matIconButton (click)="order(false)" aria-label="Send to back" matTooltip="Send to back"><mat-icon>flip_to_back</mat-icon></button><button matIconButton (click)="remove()" aria-label="Delete" matTooltip="Delete"><mat-icon>delete</mat-icon></button>
+          } @else { <p class="note"><mat-icon class="ic-20 y">touch_app</mat-icon><span>Click anything on the page to move it, resize it or change its colour. Double-click a photo to replace it.</span></p> }
+        </div>
+        <div #stage class="stage" (pointermove)="move($event)" (pointerup)="up()" (pointercancel)="up()">
+          <div class="pg" tabindex="0" role="application" aria-label="Your design. Use the arrow keys to move the selected part." [style.width.px]="size().w * zoom()" [style.height.px]="size().h * zoom()" (pointerdown)="down($event)" (dblclick)="double($event)" (keydown)="key($event)">
+            <canvas #canvas></canvas>
+            @if (guide().v) { <i class="gv"></i> } @if (guide().h) { <i class="gh"></i> }
+            @if (el(); as e) { <div class="box" [style.left.px]="e.x * zoom()" [style.top.px]="e.y * zoom()" [style.width.px]="e.w * zoom()" [style.height.px]="e.h * zoom()">
+              @if (e.k === 'text') { <b class="e" (pointerdown)="$event.stopPropagation(); down($event, 'width')"></b> }<b class="se" (pointerdown)="$event.stopPropagation(); down($event, 'size')"></b></div> }
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+  <app-drop-zone message="Drop a picture or a saved poster" (files)="dropFile($event[0])" />
+</div>

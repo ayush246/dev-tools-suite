@@ -1,0 +1,133 @@
+<div class="wrap">
+  <app-tool-header tool="/qr-check" subtitle="See where a QR code leads before anyone scans it with a phone">
+    <button matButton [matMenuTriggerFor]="ex"><mat-icon>star_shine</mat-icon> Try an example</button>
+    <mat-menu #ex="matMenu">
+      @for (e of EXAMPLES; track e.label) { <button mat-menu-item (click)="example(e.text)">{{ e.label }}</button> }
+    </mat-menu>
+    @if (image() || decoded() || camera() || status() === 'none' || status() === 'error') { <button matButton (click)="reset()"><mat-icon>delete_sweep</mat-icon> Clear</button> }
+    <button matButton="filled" (click)="file.click()"><mat-icon>image</mat-icon> Open picture</button>
+  </app-tool-header>
+
+  <div class="body">
+    <section class="in">
+      @if (camera()) {
+        <div class="cam">
+          <video #video playsinline muted aria-label="Camera preview"></video>
+          <div class="aim" aria-hidden="true"></div>
+          <div class="cam-bar">
+            <span><mat-icon class="ic-18">photo_camera</mat-icon> Hold the QR code inside the square…</span>
+            <button matButton="filled" (click)="stopCamera()"><mat-icon>stop_circle</mat-icon> Stop camera</button>
+          </div>
+        </div>
+      } @else if (image(); as img) {
+        <div class="stage">
+          <div class="pic" [style.aspect-ratio]="img.w + ' / ' + img.h">
+            <img [src]="img.url" alt="The picture being checked">
+            @if (corners()) {
+              <svg [attr.viewBox]="'0 0 ' + img.w + ' ' + img.h" preserveAspectRatio="none" aria-hidden="true">
+                <polygon [attr.points]="polygon()" [class]="result()?.verdict ?? 'ok'" vector-effect="non-scaling-stroke" />
+              </svg>
+            }
+          </div>
+          @if (status() === 'reading') { <p class="st"><mat-icon class="ic-18 spin">progress_activity</mat-icon> Looking for a QR code…</p> }
+        </div>
+      } @else {
+        <div class="drop" [class.drag]="dragging()" (click)="file.click()" (keydown.enter)="file.click()" tabindex="0" role="button" aria-label="Open a picture of a QR code"
+             (dragover)="$event.preventDefault(); dragging.set(true)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+          <mat-icon class="big">qr_code_scanner</mat-icon>
+          <b>Drop a photo or screenshot of the QR code</b>
+          <span>or click to choose a picture · or press <kbd>Ctrl</kbd>+<kbd>V</kbd> to paste a screenshot</span>
+        </div>
+      }
+      <input #file type="file" accept="image/*" hidden (change)="onPick($event)">
+
+      @if (status() === 'none' || status() === 'error') {
+        <div class="err" role="alert"><mat-icon class="ic-18">{{ status() === 'none' ? 'image_search' : 'error' }}</mat-icon><span>{{ message() }}</span></div>
+      }
+      @if (camError()) { <div class="err" role="alert"><mat-icon class="ic-18">no_photography</mat-icon><span>{{ camError() }}</span></div> }
+
+      <div class="acts dense">
+        <button matButton (click)="pasteButton()"><mat-icon>content_paste</mat-icon> Paste a screenshot</button>
+        @if (!camera()) { <button matButton (click)="startCamera()"><mat-icon>photo_camera</mat-icon> Use camera</button> }
+      </div>
+      <p class="cam-note"><mat-icon class="ic-16">info</mat-icon> The camera asks your permission first and turns off once a code is found.</p>
+
+      <div class="manual">
+        <button class="link" (click)="manual.set(!manual())">{{ manual() ? 'Hide' : 'Already have the text from a QR code? Check it here' }}</button>
+        @if (manual()) {
+          <div class="mrow">
+            <input #mt placeholder="Paste what the QR code says (a link, WIFI:…)" aria-label="QR code text" (keydown.enter)="checkText(mt.value)">
+            <button matButton="tonal" (click)="checkText(mt.value)">Check</button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="out" aria-live="polite">
+      @if (result(); as r) {
+        <app-verdict-banner [level]="r.verdict" [heading]="verdictText(r.verdict)" [text]="'This QR code is ' + article(r.label) + '.'" />
+
+        <div class="todo" [class]="r.verdict">
+          <h4><mat-icon class="ic-18">{{ r.verdict === 'ok' ? 'lightbulb' : 'report' }}</mat-icon> What to do</h4>
+          <ul>@for (t of todo().main; track $index) { <li [innerHTML]="t"></li> }</ul>
+          @if (todo().more.length) {
+            <details class="more-adv"><summary>More advice</summary><ul>@for (t of todo().more; track $index) { <li [innerHTML]="t"></li> }</ul></details>
+          }
+        </div>
+
+        @if (why().length) {
+          <h3 class="sec">Why</h3>
+          <div class="card pad"><app-reason-list [reasons]="why()" [limit]="3" /></div>
+        }
+
+        @if (r.kind !== 'url' && r.fields.length) {
+          <h3 class="sec"><mat-icon class="ic-18">{{ r.icon }}</mat-icon> {{ r.label }}</h3>
+          <div class="card">
+            <table class="kv">
+              @for (f of r.fields; track $index; let i = $index) {
+                <tr>
+                  <th>{{ f.label }}</th>
+                  <td [class.mono]="f.mono">
+                    @if (f.secret && !revealed().has(i)) { <span class="dots">••••••••</span> } @else { {{ f.value }} }
+                    @if (f.secret) {
+                      <button matIconButton class="rv" (click)="toggleReveal(i)" [matTooltip]="revealed().has(i) ? 'Hide' : 'Show'" [attr.aria-label]="revealed().has(i) ? 'Hide password' : 'Show password'">
+                        <mat-icon>{{ revealed().has(i) ? 'visibility_off' : 'visibility' }}</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </table>
+          </div>
+        }
+
+        @if (r.links.length) {
+          <h3 class="sec">{{ r.kind === 'url' ? 'This code opens' : r.links.length === 1 ? 'The link in it' : 'Links in it' }}</h3>
+          <div class="links">@for (l of r.links; track $index) { <app-link-card [report]="l" [expanded]="false" /> }</div>
+        }
+
+        <details class="xp">
+          <summary>Exactly what the code says</summary>
+          <div class="rawbox">
+            <pre class="raw">{{ rawShown() }}</pre>
+            <button matButton (click)="copy()"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon> {{ copied() ? 'Copied' : 'Copy' }}</button>
+          </div>
+        </details>
+      } @else {
+        <div class="empty">
+          <mat-icon class="big">qr_code_scanner</mat-icon>
+          <h3>Is this QR code safe to scan?</h3>
+          <p>Open or paste a picture of the code. Nothing is opened or sent anywhere.</p>
+          <h4>What it shows you</h4>
+          <ul>
+            <li><b>Links</b> — the real website, before you open it</li>
+            <li><b>Payments</b> — who you would pay, and how much</li>
+            <li><b>Wi-Fi and contacts</b> — what your phone would do</li>
+            <li><b>Fake stickers</b> — codes stuck over real ones</li>
+          </ul>
+          <p><button class="link" [matMenuTriggerFor]="ex">Try an example</button></p>
+        </div>
+      }
+    </section>
+  </div>
+</div>

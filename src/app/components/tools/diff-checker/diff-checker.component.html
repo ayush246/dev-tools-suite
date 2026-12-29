@@ -1,0 +1,171 @@
+<div class="wrap">
+  <!-- Header -->
+  <app-tool-header tool="/diff-checker" subtitle="Compare two JSON documents or API responses — lists matched by ID, noisy fields ignored">
+    <div class="row-flex">
+      <button matButton="outlined" (click)="swap()" [disabled]="!textA && !textB" disabledInteractive [matTooltip]="'Swap ' + names.a + ' and ' + names.b">
+        <mat-icon>swap_horiz</mat-icon> Swap sides
+      </button>
+      <button matButton="outlined" class="danger" (click)="clearAll()" [disabled]="!textA && !textB">
+        <mat-icon>close</mat-icon> Clear all
+      </button>
+    </div>
+  </app-tool-header>
+
+  <!-- Inputs -->
+  @if (!inputsHidden) {
+    <div class="inputs">
+      @for (s of sides; track s) {
+        <div class="pane" [class.invalid]="!!err(s)"
+             (dragover)="$event.preventDefault(); dragSide = s" (dragleave)="dragSide = null" (drop)="onDrop($event, s)">
+          <div class="pane-head">
+            <div class="row-flex" style="min-width: 0;">
+              <span class="side-tag" [class.a]="s === 'a'" [class.b]="s === 'b'">{{ s === 'a' ? 'A' : 'B' }}</span>
+              <span class="label" title="Rename in Compare options">{{ s === 'a' ? names.a : names.b }}</span>
+              <span class="status" [class]="statusClass(s)" [title]="err(s)">· {{ statusText(s) }}</span>
+            </div>
+            <div class="row-flex dense" style="gap: 6px; flex-shrink: 0;">
+              <button matButton="outlined" (click)="paste(s)"><mat-icon>content_paste</mat-icon> Paste</button>
+              <button matButton="outlined" (click)="(s === 'a' ? fileA : fileB).click()"><mat-icon>upload</mat-icon> Load file</button>
+            </div>
+          </div>
+          <textarea
+            wrap="off" spellcheck="false"
+            [value]="s === 'a' ? textA : textB"
+            (input)="setText(s, $any($event.target).value)"
+            [placeholder]="'Paste the ' + (s === 'a' ? names.a : names.b) + ' JSON (e.g. an API response), or drop a .json file here'"
+          ></textarea>
+          @if (dragSide === s) { <div class="drop">Drop file to load into {{ s === 'a' ? names.a : names.b }}</div> }
+        </div>
+      }
+      <input #fileA type="file" accept=".json,.txt,application/json" hidden (change)="onFile($event, 'a')">
+      <input #fileB type="file" accept=".json,.txt,application/json" hidden (change)="onFile($event, 'b')">
+    </div>
+  }
+
+  <!-- Options -->
+  <div class="opts">
+    <app-compare-options [opts]="opts" [names]="names" [matches]="result?.matches ?? []" (optsChange)="setOpts($event)" (namesChange)="setNames($event)" />
+    <span class="rules">{{ rulesNote }}</span>
+    <span class="spacer"></span>
+    <button matButton (click)="inputsHidden = !inputsHidden">
+      <mat-icon>{{ inputsHidden ? 'visibility' : 'visibility_off' }}</mat-icon> {{ inputsHidden ? 'Show inputs' : 'Hide inputs' }}
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div class="results">
+    @if (ready && (changes.length || showIgnored)) {
+      <div class="res-head dense">
+        <mat-button-toggle-group hideSingleSelectionIndicator aria-label="View" [value]="view" (change)="view = $event.value">
+          <mat-button-toggle value="changes">
+            <span class="tg-ic"><mat-icon class="ic-18">account_tree</mat-icon> Changes <span class="count">{{ changes.length }}</span></span>
+          </mat-button-toggle>
+          <mat-button-toggle value="side">
+            <span class="tg-ic"><mat-icon class="ic-18">view_column_2</mat-icon> Side by side</span>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+        <span class="sum">{{ counts.changed }} changed, {{ counts.added }} added, {{ counts.removed }} removed
+          @if (ignored.length) { — {{ ignored.length }} {{ ignored.length === 1 ? 'difference' : 'differences' }} ignored by your rules
+            (<button class="lnk" (click)="toggleIgnored()">{{ showIgnored ? 'hide' : 'show' }}</button>) }
+          @if (matchNote) { <small [title]="matchTitle">{{ matchNote }}</small> }
+        </span>
+        <span class="spacer"></span>
+        @if (view === 'side') {
+          <div class="nav">
+            <button matIconButton (click)="go(-1)" matTooltip="Previous change (P)" aria-label="Previous change"><mat-icon>keyboard_arrow_up</mat-icon></button>
+            <span>{{ currentHunk + 1 }} / {{ hunkStarts.length }}</span>
+            <button matIconButton (click)="go(1)" matTooltip="Next change (N)" aria-label="Next change"><mat-icon>keyboard_arrow_down</mat-icon></button>
+            <span class="kbd">N</span><span class="kbd">P</span>
+          </div>
+          <button matButton="outlined" (click)="foldUnchanged = !foldUnchanged; buildDisplay()">
+            {{ foldUnchanged ? 'Show all lines' : 'Fold unchanged' }}
+          </button>
+        }
+        <button matButton="outlined" [class.ok]="copied() === 'report'" (click)="copyReport()" matTooltip="Markdown table of the differences, for Jira or a pull request">
+          <mat-icon>{{ copied() === 'report' ? 'check' : 'description' }}</mat-icon> {{ copied() === 'report' ? 'Copied!' : 'Copy report' }}
+        </button>
+        <button matButton="outlined" [class.ok]="copied() === 'patch'" (click)="copyPatch()" [disabled]="!patchOk" disabledInteractive
+                [matTooltip]="patchOk ? 'Copy an RFC 6902 JSON Patch that turns ' + names.a + ' into ' + names.b : 'Not available while lists are reordered (ignored list order or items matched by ID that moved): indexes would not match ' + names.a">
+          <mat-icon>{{ copied() === 'patch' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'patch' ? 'Copied!' : 'Copy as JSON Patch' }}
+        </button>
+      </div>
+    }
+
+    <div class="body" #body>
+      @if (!textA.trim() || !textB.trim()) {
+        <div class="state">
+          <mat-icon class="ic-40" style="color: var(--mat-sys-outline)">compare_arrows</mat-icon>
+          <h3>Paste JSON into both sides</h3>
+          <p>Differences appear instantly. Lists are matched by ID (id, orderId, _id…) and key order is ignored, so only real changes show up.
+             Open <b>Compare options</b> to ignore fields that change every call (timestamps, trace IDs), set a number tolerance or rename the sides — e.g. QA / Prod.</p>
+        </div>
+      } @else if (errA || errB) {
+        <div class="state err">
+          <h3>Can't compare yet</h3>
+          @if (errA) { <p><b>{{ names.a }}</b> isn't valid JSON: <code>{{ errA }}</code></p> }
+          @if (errB) { <p><b>{{ names.b }}</b> isn't valid JSON: <code>{{ errB }}</code></p> }
+        </div>
+      } @else if (ready && !changes.length && !showIgnored) {
+        <div class="state">
+          <mat-icon class="ic-40" style="color: var(--app-green-ink)">check_circle</mat-icon>
+          <h3>No differences</h3>
+          <p>{{ names.a }} and {{ names.b }} are equivalent{{ optionNote }}.</p>
+          @if (ignored.length) { <p>{{ ignored.length }} {{ ignored.length === 1 ? 'difference was' : 'differences were' }} ignored by your rules. <button class="lnk" (click)="toggleIgnored()">Show them</button></p> }
+        </div>
+      } @else if (view === 'changes') {
+        <div class="filters dense">
+          <mat-button-toggle-group hideSingleSelectionIndicator aria-label="Show changes of kind" [value]="filter" (change)="filter = $event.value">
+            @for (f of filterOptions; track f.key) {
+              <mat-button-toggle [value]="f.key">
+                <span class="tg-ic">{{ f.label }} <span class="count">{{ f.key === 'all' ? changes.length : counts[f.key] }}</span></span>
+              </mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+          <mat-form-field class="search" appearance="outline" subscriptSizing="dynamic">
+            <mat-icon matPrefix class="ic-18">search</mat-icon>
+            <input matInput class="mono" [value]="search" (input)="search = $any($event.target).value" placeholder="Filter by path, e.g. users" spellcheck="false" aria-label="Filter by path">
+          </mat-form-field>
+        </div>
+        @for (c of visibleChanges; track $index) {
+          <div class="change dense" [class.ig]="isIgnored(c)" (click)="jumpTo(c)" [title]="isIgnored(c) ? 'Ignored by your rules' : 'Show in side-by-side view'">
+            <span class="pill" [class]="c.kind">{{ isIgnored(c) ? 'Ignored' : kindLabel[c.kind] }}</span>
+            <span class="path">{{ pathOf(c) }}</span>
+            <div class="vals">
+              @if (c.kind !== 'added') { <span class="val before" [title]="full(c.before)">{{ preview(c.before) }}</span> }
+              @if (c.kind === 'changed') { <span class="arrow">→</span> }
+              @if (c.kind !== 'removed') { <span class="val after" [title]="full(c.after)">{{ preview(c.after) }}</span> }
+              @if (typeChange(c); as t) { <span class="typenote">{{ t }}</span> }
+            </div>
+            <button matButton="outlined" [class.ok]="copied() === pathOf(c)" (click)="$event.stopPropagation(); copy(pathOf(c), pathOf(c))" matTooltip="Copy path">
+              <mat-icon>{{ copied() === pathOf(c) ? 'check' : 'content_copy' }}</mat-icon> Path
+            </button>
+          </div>
+        } @empty {
+          <div class="none">No changes match this filter.</div>
+        }
+      } @else {
+        @if (optionNote) {
+          <div class="note" style="padding: 6px 12px;">Showing normalised JSON{{ optionNote }}{{ result?.reordered ? '; ' + names.b + ' list items are lined up with ' + names.a : '' }}.</div>
+        }
+        <div class="sbs-h"><span>{{ names.a }}</span><span>{{ names.b }}</span></div>
+        <div class="sbs">
+          @for (d of display; track d.type === 'row' ? d.idx : 'f' + d.start) {
+            @if (d.type === 'row') {
+              <div class="line" [attr.data-row]="d.idx"
+                   [class.current]="d.row.hunk !== undefined && d.row.hunk === currentHunk" [class.flash]="flashRow === d.idx">
+                <span class="no" [class]="cls(d.row, 'a')">{{ d.row.aNo ?? '' }}</span>
+                <span class="txt left" [class]="cls(d.row, 'a')">@if (d.row.aSeg) {@for (g of d.row.aSeg; track $index) {@if (g.hl) {<mark>{{ g.t }}</mark>} @else {<span>{{ g.t }}</span>}}} @else {<span>{{ d.row.aText ?? '' }}</span>}</span>
+                <span class="no" [class]="cls(d.row, 'b')">{{ d.row.bNo ?? '' }}</span>
+                <span class="txt" [class]="cls(d.row, 'b')">@if (d.row.bSeg) {@for (g of d.row.bSeg; track $index) {@if (g.hl) {<mark>{{ g.t }}</mark>} @else {<span>{{ g.t }}</span>}}} @else {<span>{{ d.row.bText ?? '' }}</span>}</span>
+              </div>
+            } @else {
+              <button class="fold" (click)="expand(d.start)">
+                <mat-icon class="ic-14">unfold_more</mat-icon> {{ d.end - d.start }} unchanged lines — click to show
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

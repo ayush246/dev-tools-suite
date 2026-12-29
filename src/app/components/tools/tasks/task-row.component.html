@@ -1,0 +1,30 @@
+@let t = task();
+<div class="row" [class.card]="card()" [class.sel]="store.openId() === t.id" [class.done]="t.status === 'done'" [class.going]="store.completing().has(t.id)" [style.--pc]="color()"
+     (click)="store.openId.set(store.openId() === t.id ? 0 : t.id)" tabindex="0" (keydown.enter)="store.openId.set(t.id)" role="listitem">
+  <button class="tick" [class.on]="t.status === 'done'" (click)="$event.stopPropagation(); store.toggleDone(t)"
+          [attr.aria-label]="t.status === 'done' ? 'Mark as not done' : 'Mark as done'" [matTooltip]="t.status === 'done' ? 'Mark as not done' : 'Mark as done'" matTooltipShowDelay="500">
+    <mat-icon>check</mat-icon>
+  </button>
+  <div class="body">
+    <div class="t">{{ t.title }}</div>
+    <div class="meta">@if (t.status === 'doing') { <span class="m prog"><mat-icon>play_arrow</mat-icon>In progress</span> }@if (t.status === 'waiting') { <span class="m wait"><mat-icon>hourglass_top</mat-icon>Waiting{{ t.waitingOn ? ' on ' + t.waitingOn : '' }}</span> }@if (t.due && t.status !== 'done') { <span class="m" [class.late]="store.late(t)" [class.soon]="store.soon(t)"><mat-icon>event</mat-icon>{{ store.late(t) ? lateText() : store.dueText(t.due) }}</span> }@if (t.priority === 'urgent' || t.priority === 'high') { <span class="m flag"><mat-icon>flag</mat-icon>{{ store.prioLabel(t.priority) }}</span> }@if (t.checklist.length) { <span class="m"><mat-icon>checklist</mat-icon>{{ checkDone() }}/{{ t.checklist.length }}</span> }@if (t.description || notes()) { <span class="m" matTooltip="Has details or notes"><mat-icon>notes</mat-icon></span> }@for (g of t.tags; track g) { <span class="m tag">#{{ g }}</span> }</div>
+  </div>
+  @if (!card() && t.status !== 'done') {
+    <div class="acts" (click)="$event.stopPropagation()">
+      <app-due-button [icon]="true" [value]="t.due" [today]="store.today()" (changed)="store.setDue(t, $event)" />
+      <button matIconButton [matMenuTriggerFor]="pm" matTooltip="Priority" aria-label="Priority"><mat-icon class="flag">flag</mat-icon></button>
+      <button matIconButton [matMenuTriggerFor]="more" aria-label="More actions"><mat-icon>more_horiz</mat-icon></button>
+    </div>
+  }
+</div>
+<mat-menu #pm="matMenu">
+  @for (p of PRIORITIES; track p.id) {
+    <button mat-menu-item (click)="store.setPriority(task(), p.id)"><mat-icon [style.color]="PRIO_COLOR[p.id]">flag</mat-icon>{{ p.label }}@if (task().priority === p.id) { <mat-icon style="margin-left: 8px">check</mat-icon> }</button>
+  }
+</mat-menu>
+<mat-menu #more="matMenu">
+  @if (task().status !== 'doing') { <button mat-menu-item (click)="store.setStatus(task(), 'doing')"><mat-icon>play_arrow</mat-icon>I'm working on it</button> }
+  @if (task().status !== 'waiting') { <button mat-menu-item (click)="store.setStatus(task(), 'waiting'); store.openId.set(task().id)"><mat-icon>hourglass_top</mat-icon>Waiting on someone</button> }
+  @if (task().status !== 'todo') { <button mat-menu-item (click)="store.setStatus(task(), 'todo')"><mat-icon>radio_button_unchecked</mat-icon>Back to "To do"</button> }
+  <button mat-menu-item (click)="store.remove(task())"><mat-icon>delete</mat-icon>Delete</button>
+</mat-menu>

@@ -1,0 +1,5 @@
+<div class="pic" aria-hidden="true"><ng-content /></div>
+<h3>How it works</h3>
+<ol>@for (s of steps(); track s) { <li><i>{{ $index + 1 }}</i>{{ s }}</li> }</ol>
+<h3>What you get</h3>
+<ul>@for (g of gets(); track g[1]) { <li><mat-icon class="ic-20">{{ g[0] }}</mat-icon>{{ g[1] }}</li> }</ul>

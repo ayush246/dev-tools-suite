@@ -1,0 +1,199 @@
+<div class="wrap">
+  <app-tool-header tool="/regex-tester" subtitle="Build, understand and test regular expressions — with plain-English explanations and code for JS, Java, MongoDB and Python."></app-tool-header>
+
+  <div class="body">
+    <!-- Pattern -->
+    <div class="card" [class.bad]="!!error">
+      <div class="ch">
+        <span class="label">Pattern</span>
+        @if (pattern) {
+          @if (error) { <span class="pill bad">Invalid</span> }
+          @else if (timedOut) { <span class="pill bad">Too slow</span> }
+          @else if (result) { <span class="pill" [class]="'pill ' + (matches.length ? 'ok' : 'none')">{{ matchLabel }}</span> <span class="meta">{{ groupLabel }}</span> }
+        }
+        <span class="sp"></span>
+        <mat-button-toggle-group class="flags" multiple hideMultipleSelectionIndicator aria-label="Flags" [value]="flagList" (change)="setFlags($event.value)">
+          @for (f of FLAGS; track f.k) {
+            <mat-button-toggle [value]="f.k" [matTooltip]="f.k + ' — ' + f.title">{{ f.k }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <button [matButton]="libOpen ? 'tonal' : 'text'" (mousedown)="$event.stopPropagation()" (click)="libOpen = !libOpen" matTooltip="Ready-made patterns and building blocks">
+          <mat-icon>menu_book</mat-icon> Library</button>
+        @if (pattern) { <button matIconButton (click)="setPattern(''); pat.focus()" matTooltip="Clear pattern" aria-label="Clear pattern"><mat-icon>close</mat-icon></button> }
+      </div>
+      @if (libOpen) {
+        <div class="lib" (mousedown)="$event.stopPropagation()">
+          @for (g of presetGroups; track g.name) {
+            <h4>{{ g.name }}</h4>
+            <div class="grid">
+              @for (p of g.items; track p.name) {
+                <button class="p" (click)="usePreset(p)" [matTooltip]="p.pattern">{{ p.name }} @if (p.note) { <small>{{ p.note }}</small> }</button>
+              }
+            </div>
+          }
+          <h4>Building blocks — insert at the cursor</h4>
+          <div class="blocks">
+            @for (b of BLOCKS; track b.code) { <button matButton="outlined" (click)="insertBlock(b)"><code>{{ b.code }}</code>{{ b.text }}</button> }
+          </div>
+        </div>
+      }
+      <div class="prow">
+        <span>/</span>
+        <app-hl-textarea #pat class="pat" [value]="pattern" [ranges]="patternRanges" [singleLine]="true" [rows]="1" label="Regular expression"
+          placeholder="Type a pattern, e.g. ORD-\d{5}" (valueChange)="setPattern($event)" (caret)="onCaret($event)"></app-hl-textarea>
+        <span>/</span><span class="fl">{{ flags }}</span>
+      </div>
+      @if (error || warnings.length) {
+        <div class="msgs">
+          @if (error) { <div class="e"><mat-icon class="ic-16">error</mat-icon> <span>{{ error }}@if (errorAt >= 0) { <span> (at character {{ errorAt + 1 }})</span> }</span></div> }
+          @if (timedOut) { <div class="e"><mat-icon class="ic-16">error</mat-icon> <span>Stopped after 1.5 s — this pattern backtracks too much on this text. Look for nested repeats like (a+)+ and make them stricter.</span></div> }
+          @for (w of warnings; track w.text) {
+            <div [class]="w.severity === 'warn' ? 'w' : 'i'"><mat-icon class="ic-16">{{ w.severity === 'warn' ? 'warning' : 'info' }}</mat-icon> <span>{{ w.text }}</span></div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="cols">
+      <!-- Test text -->
+      <div class="card tall">
+        <div class="ch">
+          <span class="label">Test text</span>
+          <span class="meta">{{ textMeta }}</span>
+          <span class="sp"></span>
+          @if (text) {
+            <button matIconButton (click)="setText(''); txt.focus()" matTooltip="Clear text" aria-label="Clear text"><mat-icon>delete</mat-icon></button>
+          } @else {
+            <button matIconButton (click)="paste()" matTooltip="Paste from clipboard" aria-label="Paste"><mat-icon>content_paste_go</mat-icon></button>
+          }
+        </div>
+        <app-hl-textarea #txt class="text" [value]="text" [ranges]="textRanges" label="Test text"
+          placeholder="Paste the text to search — logs, payloads, a list of values…" (valueChange)="setText($event)"></app-hl-textarea>
+      </div>
+
+      <!-- Panels -->
+      <div class="card tall">
+        <div class="ch tabbed">
+          <nav mat-tab-nav-bar [tabPanel]="panel" mat-stretch-tabs="false" aria-label="Results">
+            <a mat-tab-link [active]="tab === 'matches'" (click)="setTab('matches')">Matches</a>
+            <a mat-tab-link [active]="tab === 'explain'" (click)="setTab('explain')">Explain</a>
+            <a mat-tab-link [active]="tab === 'replace'" (click)="setTab('replace')">Replace</a>
+            <a mat-tab-link [active]="tab === 'tests'" (click)="setTab('tests')">Tests{{ testsLabel }}</a>
+            <a mat-tab-link [active]="tab === 'code'" (click)="setTab('code')">Code</a>
+          </nav>
+          <span class="sp"></span>
+          @if (tab === 'matches' && matches.length) {
+            <button matIconButton [class.done]="!!copied()" [matMenuTriggerFor]="copyMenu" matTooltip="Copy matches" aria-label="Copy matches"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+            <mat-menu #copyMenu="matMenu">
+              <button mat-menu-item (click)="copyMatches('list')"><mat-icon>format_list_bulleted</mat-icon>One match per line</button>
+              <button mat-menu-item (click)="copyMatches('tsv')"><mat-icon>table</mat-icon>Table with groups (Excel, Sheets)</button>
+              <button mat-menu-item (click)="copyMatches('json')"><mat-icon>data_object</mat-icon>JSON</button>
+            </mat-menu>
+          }
+          @if (tab === 'replace' && replaced !== null) {
+            <button matIconButton [class.done]="copied() === 'rep'" (click)="copy(replaced, 'rep')" matTooltip="Copy result" aria-label="Copy result"><mat-icon>{{ copied() === 'rep' ? 'check' : 'content_copy' }}</mat-icon></button>
+          }
+          @if (tab === 'code' && code) {
+            <button matIconButton [class.done]="copied() === 'code'" (click)="copy(code.code, 'code')" matTooltip="Copy code" aria-label="Copy code"><mat-icon>{{ copied() === 'code' ? 'check' : 'content_copy' }}</mat-icon></button>
+          }
+        </div>
+        <mat-tab-nav-panel #panel>
+
+        @switch (tab) {
+          @case ('matches') {
+            <div class="scroll">
+              @if (!pattern || !text) {
+                <div class="empty">
+                  Matches show up here and are highlighted in the text as you type. Click one to jump to it.
+                  @if (!pattern && !text) { <br><button class="link" (click)="example()">Try an example</button> or pick a pattern from the <button class="link" (mousedown)="$event.stopPropagation()" (click)="libOpen = true">Library</button>. }
+                </div>
+              } @else if (!matches.length && !error && !timedOut && result) {
+                <div class="empty">No matches. Check the Explain tab to see what the pattern is looking for.</div>
+              }
+              @for (m of shownMatches; track m.i; let k = $index) {
+                <div class="m" [class.sel]="k === sel" (click)="pick(k)">
+                  <div class="top"><span class="n">{{ k + 1 }}</span><code>{{ visible(slice(m.i, m.i + m.len)) }}</code><span class="pos">line {{ m.line }}, col {{ m.col }}</span></div>
+                  @if (m.g.length) {
+                    <div class="grp">
+                      @for (g of m.g; track $index; let gi = $index) {
+                        <span class="gk" [class]="'gk g' + (gi % 5)">{{ groupName(gi) }}</span>
+                        @if (g) { <span class="gv">{{ visible(slice(g[0], g[1])) }}</span> } @else { <span class="gv miss">didn't take part</span> }
+                      }
+                    </div>
+                  }
+                </div>
+              }
+              @if (matches.length > LIST_MAX) { <div class="empty">Showing the first {{ LIST_MAX }} of {{ matches.length.toLocaleString() }}. Copy gives you all of them.</div> }
+            </div>
+          }
+          @case ('explain') {
+            <div class="scroll" style="padding: 8px 8px 8px 0">
+              @if (!pattern) { <div class="empty">Type a pattern to see it explained step by step. Hover a line to see which part of the pattern it is.</div> }
+              @else if (parseFailed) { <div class="empty">Fix the error above to see the explanation.</div> }
+              @for (l of lines; track $index) {
+                <div class="ex" [class]="'ex ' + (l.tone ?? '')" [class.hot]="hot && l.start === hot.start && l.end === hot.end" [style.padding-left.px]="16 + l.depth * 20"
+                     (mouseenter)="hot = { start: l.start, end: l.end }; refreshPattern()" (mouseleave)="hot = caretHot; refreshPattern()">
+                  <span>{{ l.text }}</span>@if (l.code) { <code>{{ l.code }}</code> }
+                </div>
+              }
+            </div>
+          }
+          @case ('replace') {
+            <div class="pad">
+              <mat-form-field class="in" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Replace with</mat-label>
+                <input matInput [value]="replace" (input)="setReplace($any($event.target).value)" placeholder="e.g. $<year>/$<month>" spellcheck="false">
+              </mat-form-field>
+              <span>Use <code>$1</code>, <code>$&lt;name&gt;</code> for groups and <code>$&amp;</code> for the whole match.
+                @if (replacedCount !== null) { <b>{{ replacedCount }} replacement{{ replacedCount === 1 ? '' : 's' }}.</b> }
+                @if (!flags.includes('g') && matches.length) { Only the first match is replaced — turn on <b>g</b> for all. }</span>
+            </div>
+            <textarea class="out" readonly [value]="replaced ?? ''" placeholder="The result appears here" aria-label="Result"></textarea>
+          }
+          @case ('tests') {
+            <div class="scroll pad">
+              <span>Lines that must and must not match — handy as a checklist before you ship a validation pattern.</span>
+              <mat-checkbox [checked]="whole" (change)="setWhole($event.checked)">The whole line must match (like a form validator)</mat-checkbox>
+              <div class="cases">
+                <div>
+                  <mat-form-field class="in" appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Should match</mat-label>
+                    <textarea matInput rows="5" [value]="should" (input)="setCases('should', $any($event.target).value)" placeholder="One per line"></textarea>
+                  </mat-form-field>
+                  @for (c of shouldList; track $index; let k = $index) {
+                    <div class="case"><mat-icon class="ic-16" [class.pass]="caseOk(true, k)">{{ caseOk(true, k) ? 'check_circle' : 'cancel' }}</mat-icon>{{ c }}</div>
+                  }
+                </div>
+                <div>
+                  <mat-form-field class="in" appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Should not match</mat-label>
+                    <textarea matInput rows="5" [value]="shouldNot" (input)="setCases('shouldNot', $any($event.target).value)" placeholder="One per line"></textarea>
+                  </mat-form-field>
+                  @for (c of shouldNotList; track $index; let k = $index) {
+                    <div class="case"><mat-icon class="ic-16" [class.pass]="caseOk(false, k)">{{ caseOk(false, k) ? 'check_circle' : 'cancel' }}</mat-icon>{{ c }}</div>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+          @case ('code') {
+            <div class="pad" style="padding-bottom: 0">
+              <mat-button-toggle-group style="align-self: flex-start" hideSingleSelectionIndicator aria-label="Language" [value]="lang" (change)="setLang($event.value)">
+                @for (l of langs; track l) { <mat-button-toggle [value]="l">{{ LANG_LABEL[l] }}</mat-button-toggle> }
+              </mat-button-toggle-group>
+            </div>
+            @if (code) {
+              <textarea class="out" readonly wrap="off" style="white-space: pre; border-top: none; flex: 2" [value]="code.code" aria-label="Code"></textarea>
+              @if (codeNotes.length) {
+                <div class="msgs" style="padding-top: 12px; border-top: 1px solid var(--mat-sys-outline-variant)">
+                  @for (n of codeNotes; track n) { <div class="i"><mat-icon class="ic-16">info</mat-icon> <span>{{ n }}</span></div> }
+                </div>
+              }
+            } @else { <div class="empty">Type a valid pattern to get code.</div> }
+          }
+        }
+        </mat-tab-nav-panel>
+      </div>
+    </div>
+  </div>
+</div>

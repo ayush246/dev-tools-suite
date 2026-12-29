@@ -1,0 +1,5 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ label() }}</mat-label>
+    <mat-select [value]="value()" (selectionChange)="pick.emit($event.value)">
+      @if (none()) { <mat-option [value]="-1">{{ none() }}</mat-option> }
+      @for (h of heads(); track $index) { <mat-option [value]="$index">{{ h }}</mat-option> }
+    </mat-select></mat-form-field>

@@ -1,0 +1,254 @@
+<div class="wrap">
+  <!-- Header -->
+  <app-tool-header tool="/csv-to-json" subtitle="Paste either one — it's converted the other way">
+
+    <mat-button-toggle-group class="seg" [value]="mode" (change)="setMode($event.value)" hideSingleSelectionIndicator aria-label="Direction">
+      <mat-button-toggle value="csv">CSV <mat-icon class="ic-14">arrow_forward</mat-icon> JSON</mat-button-toggle>
+      <mat-button-toggle value="json">JSON <mat-icon class="ic-14">arrow_forward</mat-icon> CSV</mat-button-toggle>
+    </mat-button-toggle-group>
+    <button matIconButton disabledInteractive (click)="swap()" [disabled]="!result?.output" matTooltip="Swap — use the output as the new input (Alt+Shift+S)" aria-label="Swap">
+      <mat-icon>swap_horiz</mat-icon>
+    </button>
+    <button [matButton]="popover === 'options' ? 'tonal' : 'text'" class="pop-toggle" (click)="toggle('options')" matTooltip="Conversion options">
+      <mat-icon>tune</mat-icon> Options
+      @if (changedOptions) { <span class="cnt">{{ changedOptions }}</span> }
+    </button>
+    <button matIconButton class="pop-toggle" [class.open]="popover === 'help'" (click)="toggle('help')" matTooltip="Help" aria-label="Help"><mat-icon>help</mat-icon></button>
+
+    @if (popover === 'options') {
+      <div class="pop">
+        @if (mode === 'csv') {
+          <section>
+            <h4>Delimiter</h4>
+            <mat-button-toggle-group class="dense" [value]="csvOpts.delimiter" (change)="setCsv('delimiter', $event.value)" hideSingleSelectionIndicator aria-label="Delimiter">
+              <mat-button-toggle value="auto" matTooltip="Detect from the data">
+                Auto{{ csvOpts.delimiter === 'auto' && result?.delimiter ? ' (' + label(result!.delimiter!) + ')' : '' }}
+              </mat-button-toggle>
+              @for (d of DELIMS; track d.value) {
+                <mat-button-toggle [value]="d.value" [matTooltip]="d.name">{{ d.label }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </section>
+          <section>
+            <h4>Reading</h4>
+            <div class="sw">
+              <span class="txt" (click)="setCsv('header', !csvOpts.header)"><span>First row is the header</span><small>Its values become the field names</small></span>
+              <mat-slide-toggle [checked]="csvOpts.header" (change)="setCsv('header', $event.checked)" aria-label="First row is the header" /></div>
+            <div class="sw">
+              <span class="txt" (click)="setCsv('types', !csvOpts.types)"><span>Detect numbers &amp; true/false</span><small>Empty cells become null. Codes like 0042 stay text.</small></span>
+              <mat-slide-toggle [checked]="csvOpts.types" (change)="setCsv('types', $event.checked)" aria-label="Detect numbers &amp; true/false" /></div>
+            <div class="sw">
+              <span class="txt" (click)="setCsv('nest', !csvOpts.nest)"><span>Nest dotted headers</span><small>customer.name → {{ '{ "customer": { "name": … } }' }}</small></span>
+              <mat-slide-toggle [checked]="csvOpts.nest" (change)="setCsv('nest', $event.checked)" aria-label="Nest dotted headers" /></div>
+            <div class="sw">
+              <span class="txt" (click)="setCsv('trim', !csvOpts.trim)"><span>Trim spaces</span><small>Remove spaces around each value</small></span>
+              <mat-slide-toggle [checked]="csvOpts.trim" (change)="setCsv('trim', $event.checked)" aria-label="Trim spaces" /></div>
+          </section>
+          <section>
+            <h4>JSON output</h4>
+            <mat-button-toggle-group class="dense" [value]="csvOpts.shape" (change)="setCsv('shape', $event.value)" hideSingleSelectionIndicator aria-label="Output shape">
+              @for (s of SHAPES; track s.value) {
+                <mat-button-toggle [value]="s.value" [matTooltip]="s.title">{{ s.label }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </section>
+        } @else {
+          <section>
+            <h4>Delimiter</h4>
+            <mat-button-toggle-group class="dense" [value]="jsonOpts.delimiter" (change)="setJson('delimiter', $event.value)" hideSingleSelectionIndicator aria-label="Delimiter">
+              @for (d of DELIMS; track d.value) {
+                <mat-button-toggle [value]="d.value" [matTooltip]="d.name">{{ d.label }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </section>
+          <section>
+            <h4>Writing</h4>
+            <div class="sw">
+              <span class="txt" (click)="setJson('flatten', !jsonOpts.flatten)"><span>Flatten nested objects</span><small>Into customer.name style columns, instead of JSON text</small></span>
+              <mat-slide-toggle [checked]="jsonOpts.flatten" (change)="setJson('flatten', $event.checked)" aria-label="Flatten nested objects" /></div>
+            <div class="sw">
+              <span class="txt" (click)="setJson('excelSafe', !jsonOpts.excelSafe)"><span>Excel-safe</span><small>Cells starting with = + - &#64; can't run as formulas; downloads open cleanly in Excel</small></span>
+              <mat-slide-toggle [checked]="jsonOpts.excelSafe" (change)="setJson('excelSafe', $event.checked)" aria-label="Excel-safe" /></div>
+          </section>
+        }
+        @if (changedOptions) {
+          <button matButton="outlined" class="reset" (click)="resetOptions()">Reset to defaults</button>
+        }
+      </div>
+    }
+    @if (popover === 'help') {
+      <div class="pop">
+        <b>CSV ⇄ JSON</b>
+        <p>Paste, drop or open a file — CSV or JSON is detected and the direction switches for you.
+           Everything runs in your browser; nothing is uploaded.</p>
+        <ul>
+          <li>Open the <b style="display:inline">Table</b> tab to see the data as columns. Click a column name to leave it out; click its type (Abc / 123 / T/F / {{ '{ }' }}) to change it.</li>
+          <li>Click a warning or a table row to jump to that line in the input.</li>
+          <li><b style="display:inline">Swap</b> uses the output as the new input, for a round trip.</li>
+        </ul>
+        <div><kbd>Alt+Shift+S</kbd> Swap &nbsp; <kbd>Alt+Shift+T</kbd> Text / Table</div>
+      </div>
+    }
+  </app-tool-header>
+
+  <!-- Panes -->
+  <div class="panes">
+    <!-- Input -->
+    <div class="pane">
+      <app-drop-zone message="Drop to load the file" (files)="readFile($event[0])" />
+      <div class="pane-head">
+        <span class="label">{{ mode === 'csv' ? 'CSV' : 'JSON' }}</span>
+        @if (input) { <span class="meta" [title]="fileName">{{ fileName ? fileName + ' · ' : '' }}{{ lineCount | number }} lines</span> }
+        <span class="spacer"></span>
+        @if (input.trim()) {
+          @if (result?.error; as err) {
+            @if (wrongWay) {
+              <button matButton="tonal" class="pill warn" (click)="setMode('csv')" matTooltip="This isn't JSON — click to convert it as CSV"><span>Looks like CSV — switch</span></button>
+            } @else {
+              <button matButton="tonal" class="pill bad" (click)="err.line ? jumpTo(err.line) : null" [matTooltip]="err.message">
+                <mat-icon>error</mat-icon><span>{{ err.line ? 'Error on line ' + err.line : 'Invalid JSON' }}</span>
+              </button>
+            }
+          } @else if (result && (result.issues.length || result.notes.length)) {
+            <button matButton="tonal" class="pill pop-toggle" [class.warn]="result.issues.length" [class.info]="!result.issues.length" (click)="toggle('issues')" matTooltip="Show details">
+              <mat-icon>{{ result.issues.length ? 'warning' : 'info' }}</mat-icon>
+              <span>{{ result.issues.length ? result.issues.length + (result.issues.length === 1 ? ' issue' : ' issues') : result.notes.length + (result.notes.length === 1 ? ' note' : ' notes') }}</span>
+            </button>
+          }
+          <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button>
+        } @else {
+          <button matButton (click)="paste()" matTooltip="Paste from clipboard"><mat-icon>content_paste_go</mat-icon> Paste</button>
+          <button matButton (click)="fileInput.click()" matTooltip="Open a .csv, .tsv or .json file"><mat-icon>upload_file</mat-icon> Open</button>
+          <button matButton (click)="loadSample()" matTooltip="Load made-up sample data"><mat-icon>star_shine</mat-icon> Sample</button>
+        }
+        <input #fileInput type="file" accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,text/csv,application/json" hidden (change)="handleFile($event)">
+
+        @if (popover === 'issues' && result) {
+          <div class="pop">
+            @if (result.issues.length) {
+              <b>Rows to check</b>
+              @for (it of result.issues; track $index) {
+                <button class="issue" (click)="jumpTo(it.line)"><span class="ln">line {{ it.line }}</span><span>{{ it.message }}</span></button>
+              }
+            }
+            @for (n of result.notes; track $index) {
+              <div class="note"><mat-icon class="ic-14">info</mat-icon><span>{{ n }}</span></div>
+            }
+          </div>
+        }
+      </div>
+      <div class="body">
+        <div class="editor">
+          @if (input) {
+            <div class="gutter" #gutter aria-hidden="true">
+              <div class="gutter-inner">
+                @for (m of marks; track m.line) {
+                  <div class="mark" [class.err]="m.err" [style.top.px]="(m.line - 1) * LINE_H">{{ m.line }}</div>
+                }
+                <pre>{{ gutterText }}</pre>
+              </div>
+            </div>
+          }
+          <textarea
+            #ta class="text" wrap="off" spellcheck="false" [attr.aria-label]="mode === 'csv' ? 'CSV input' : 'JSON input'"
+            placeholder="Paste, type or drop CSV or JSON here…"
+            [value]="input"
+            (paste)="onPaste()"
+            (input)="onInput($any($event.target).value)"
+            (scroll)="syncGutter()"
+          ></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output -->
+    <div class="pane">
+      <div class="pane-head out">
+        <mat-button-toggle-group class="dense" [value]="view" (change)="view = $event.value" hideSingleSelectionIndicator aria-label="Output view">
+          <mat-button-toggle value="text" matTooltip="Output (Alt+Shift+T)">{{ mode === 'csv' ? 'JSON' : 'CSV' }}</mat-button-toggle>
+          <mat-button-toggle value="table" matTooltip="Table preview & columns (Alt+Shift+T)">Table</mat-button-toggle>
+        </mat-button-toggle-group>
+        <span class="spacer"></span>
+        <button matIconButton disabledInteractive [class.done]="copied()" (click)="copy()" [disabled]="!result?.output" [matTooltip]="copied() ? 'Copied!' : 'Copy'" aria-label="Copy">
+          <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+        <button matIconButton disabledInteractive (click)="download()" [disabled]="!result?.output" [matTooltip]="'Download ' + downloadName" aria-label="Download">
+          <mat-icon>download</mat-icon></button>
+      </div>
+
+      <div class="body">
+        @if (view === 'text') {
+          @if (result?.output) {
+            <textarea class="text" readonly wrap="off" spellcheck="false" aria-label="Output" [value]="result!.output" (keydown)="selectAll($event)"></textarea>
+          } @else if (result?.error; as err) {
+            <div class="placeholder err">
+              @if (wrongWay) {
+                This doesn't look like JSON — it looks like CSV.
+                <div style="margin-top: 12px"><button matButton="outlined" (click)="setMode('csv')">Convert it as CSV → JSON</button></div>
+              } @else {
+                {{ err.line ? 'Line ' + err.line + ': ' : '' }}{{ err.message }}
+              }
+            </div>
+          } @else {
+            <div class="placeholder">{{ mode === 'csv' ? 'JSON' : 'CSV' }} appears here as you type.</div>
+          }
+        } @else {
+          @if (result && result.table.total) {
+            <div class="tip">Click a column name to leave it out · click its type to change it</div>
+            <div class="grid-wrap">
+              <table>
+                <thead class="dense">
+                  <tr>
+                    <th class="n">{{ mode === 'csv' ? 'line' : '#' }}</th>
+                    @for (c of result.table.columns; track c.name) {
+                      <th [class.off]="!c.included">
+                        <div class="th">
+                          <button matButton class="name" (click)="toggleColumn(c)" [matTooltip]="(c.included ? 'Leave out ' : 'Include ') + c.name">{{ c.name }}</button>
+                          <button matButton disabledInteractive class="type" [class]="'t-' + c.type" [class.set]="c.overridden" (click)="cycleType(c)" [disabled]="mode === 'json' || !c.included"
+                                  [matTooltip]="typeTitle(c)">{{ TYPE_LABEL[c.type] }}</button>
+                        </div>
+                      </th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of result.table.rows; track $index; let r = $index) {
+                    <tr [class.jump]="mode === 'csv'" (click)="mode === 'csv' && jumpTo(result.table.lines[r])"
+                        [title]="mode === 'csv' ? 'Line ' + result.table.lines[r] + ' — click to show in the input' : ''">
+                      <td class="n">{{ mode === 'csv' ? result.table.lines[r] : r + 1 }}</td>
+                      @for (c of result.table.columns; track c.name; let i = $index) {
+                        @if (row[i] === '') {
+                          <td class="nil" [class.off]="!c.included">{{ mode === 'csv' && csvOpts.types ? 'null' : 'empty' }}</td>
+                        } @else {
+                          <td [class]="'t-' + c.type" [class.num]="c.type === 'number'" [class.off]="!c.included" [title]="row[i].length > 40 ? row[i] : ''">{{ row[i] }}</td>
+                        }
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              @if (result.table.total > PREVIEW_ROWS) {
+                <div class="more">Showing the first {{ PREVIEW_ROWS }} of {{ result.table.total | number }} rows — the output has them all.</div>
+              }
+            </div>
+          } @else {
+            <div class="placeholder">{{ result?.error ? 'Fix the input to see the table.' : 'Your data appears here as a table.' }}</div>
+          }
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status dense">
+    @if (flash) {
+      <span class="flash">{{ flash }}</span>
+      @if (undoMode) { <button matButton (click)="undoAutoSwitch()">Undo</button> }
+    } @else if (result && !result.error) {
+      <span>{{ result.table.total | number }} {{ result.table.total === 1 ? 'row' : 'rows' }} × {{ includedCount }} {{ includedCount === 1 ? 'column' : 'columns' }}</span>
+      @if (result.delimiter) { <span>{{ delimLabel(result.delimiter) }}-separated{{ mode === 'csv' && csvOpts.delimiter === 'auto' ? ' (auto)' : '' }}</span> }
+    } @else {
+      <span>Everything stays in your browser</span>
+    }
+    @if (result?.output) { <span class="right">{{ bytes(input) }} → {{ bytes(result!.output) }}</span> }
+  </div>
+</div>

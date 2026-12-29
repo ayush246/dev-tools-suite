@@ -1,0 +1,26 @@
+<div class="wd">@for (w of weekdays(); track w) { <div>{{ w }}</div> }</div>
+<div #grid class="grid6" role="grid" aria-label="Month">
+  @for (d of store.days(); track d) {
+    @let items = (store.itemsByDay().get(d) ?? []);
+    @let rest = items.filter(isNotHoliday);
+    <div class="cell" role="gridcell" [class.out]="d.slice(0, 7) !== month()" [class.off]="isOff(d)" [class.today]="d === store.today()" [class.sel]="d === store.cursor()"
+         [class.drop]="over() === d" (click)="store.newEvent(d)"
+         (dragover)="onOver($event, d)" (dragleave)="over.set('')" (drop)="onDrop($event, d)">
+      <div class="top">
+        <span class="num" (click)="$event.stopPropagation(); store.go(d, 'day')" [matTooltip]="'Open ' + d" matTooltipShowDelay="600">{{ dayLabel(d) }}</span>
+        @if (holiday(items); as h) { <span class="hol" [title]="h">{{ h }}</span> }
+      </div>
+      @for (it of rest.slice(0, rest.length > max() + 1 ? max() : max() + 1); track it.key) {
+        <div class="chip" [class.all]="it.allDay && it.kind === 'event'" [class.task]="it.kind === 'task'" [class.cont]="!it.first" [class.cont-r]="!it.last" [style.--c]="it.color"
+             [draggable]="it.kind === 'event'" (dragstart)="onDrag($event, it)" (click)="$event.stopPropagation(); open(it)"
+             [title]="tip(it)">
+          @if (it.kind === 'task') { <mat-icon>task_alt</mat-icon> }
+          @else if (!it.allDay) { <span class="dot"></span><span class="tm">{{ short(it.start) }}</span> }
+          @else if (it.ev?.repeat !== 'none' && it.ev?.cat === 'birthday') { <mat-icon>cake</mat-icon> }
+          <span class="tt">{{ it.first || isWeekStart(d) ? it.title : '' }}&nbsp;</span>
+        </div>
+      }
+      @if (rest.length > max() + 1) { <button class="more" (click)="$event.stopPropagation(); store.go(d, 'day')">+{{ rest.length - max() }} more</button> }
+    </div>
+  }
+</div>

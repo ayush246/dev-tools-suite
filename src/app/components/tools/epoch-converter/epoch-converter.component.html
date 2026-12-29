@@ -1,0 +1,109 @@
+<div class="page">
+  <!-- Header -->
+  <app-tool-header tool="/epoch-converter" subtitle="Live UTC and local clock — convert Unix timestamps"></app-tool-header>
+
+  <div class="content">
+
+    <!-- Step 1: the one place to paste -->
+    <section class="block">
+      <label class="step" for="epoch-input">
+        <span class="step-num">1</span>
+        Paste or type a timestamp or date here
+      </label>
+      <div class="line">
+        <mat-form-field class="grow" appearance="outline" subscriptSizing="dynamic">
+          <input class="epoch" matInput id="epoch-input" type="text" autofocus autocomplete="off" spellcheck="false"
+            [value]="input"
+            (input)="setInput($any($event.target).value)"
+            (paste)="handlePaste($event)"
+            placeholder="e.g. 1713600000000  ·  1713600000  ·  2024-04-20T08:00:00Z  ·  Apr 20 2024 13:30"
+           >
+        </mat-form-field>
+        <button matButton="outlined" (click)="paste()"><mat-icon>content_paste</mat-icon> Paste</button>
+        <button matButton (click)="clear()" [disabled]="!input"><mat-icon>close</mat-icon> Clear</button>
+      </div>
+
+      <!-- What we understood -->
+      @if (error) {
+        <div class="problem">
+          <mat-icon class="ic-14">error</mat-icon> {{ error }}
+        </div>
+      } @else if (result) {
+        <div class="read-as">
+          <span class="dim">Read as:</span>
+          @if (kind === 'number') {
+            <mat-button-toggle-group class="dense" [value]="unit" (change)="setUnit($event.value)" hideSingleSelectionIndicator aria-label="Read number as">
+              <mat-button-toggle value="s">Unix seconds</mat-button-toggle>
+              <mat-button-toggle value="ms">Unix milliseconds</mat-button-toggle>
+            </mat-button-toggle-group>
+            <span class="dim">{{ unitAuto ? '(auto-detected from length)' : '' }}</span>
+          } @else {
+            <span class="chip">Date / time</span>
+            <span class="dim">{{ tzNote }}</span>
+          }
+        </div>
+      } @else {
+        <p class="hint">
+          Accepts Unix time in seconds or milliseconds, ISO 8601, or most written dates. Results update as you type.
+        </p>
+      }
+    </section>
+
+    <!-- Step 2: results -->
+    <section class="block">
+      <div class="step">
+        <span class="step-num">2</span>
+        Converted results
+      </div>
+      <div class="two">
+        @for (r of resultRows; track r.key) {
+          <div class="result">
+            <div class="shrink">
+              <p class="small">{{ r.label }}</p>
+              <p class="value" [class.dim]="!r.value">{{ r.value || '—' }}</p>
+            </div>
+            <button class="fixed" matButton="outlined" (click)="copy(r.value, r.key)" [disabled]="!r.value" [class.done]="copiedKey() === r.key">
+              <mat-icon>{{ copiedKey() === r.key ? 'check' : 'content_copy' }}</mat-icon>
+              {{ copiedKey() === r.key ? 'Copied!' : 'Copy' }}
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Current Time (reference) -->
+    <section class="current">
+      <div class="between">
+        <h2 class="now">Current Time</h2>
+        <button matButton="outlined" (click)="useNow()">Convert current time</button>
+      </div>
+      <div class="zones">
+        <div>
+          <p class="col">UTC</p>
+          <div class="block">
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'UTC Date', value: utcDate }"></ng-container>
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'UTC Time', value: utcTime }"></ng-container>
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'Unix Time (milliseconds)', value: unixMs }"></ng-container>
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'Unix Time (seconds)', value: unixSec }"></ng-container>
+          </div>
+        </div>
+        <div>
+          <p class="col">Local</p>
+          <div class="block">
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'Local Date', value: localDate }"></ng-container>
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'Local Time', value: localTime }"></ng-container>
+            <ng-container *ngTemplateOutlet="infoCard; context: { label: 'Timezone', value: tz }"></ng-container>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Reusable info card template -->
+<ng-template #infoCard let-label="label" let-value="value">
+  <div class="stat">
+    <p class="small">{{ label }}</p>
+    <p class="reading">{{ value }}</p>
+  </div>
+</ng-template>

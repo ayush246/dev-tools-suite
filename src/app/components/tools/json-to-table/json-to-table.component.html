@@ -1,0 +1,155 @@
+<div class="wrap">
+  <app-tool-header tool="/json-to-table" [subtitle]="subtitle()">
+    @if (store.loaded()) {
+      <mat-button-toggle-group #modeGroup="matButtonToggleGroup" [value]="mode()" (change)="setMode($event.value); modeGroup.value = mode()" hideSingleSelectionIndicator aria-label="View">
+        <mat-button-toggle value="table" matTooltip="See and edit the data as a table">Table</mat-button-toggle>
+        <mat-button-toggle value="json" matTooltip="See and edit the raw JSON text">Raw JSON</mat-button-toggle>
+      </mat-button-toggle-group>
+      <mat-divider vertical />
+      <button matIconButton disabledInteractive [disabled]="!store.canUndo()" (click)="store.undo()" matTooltip="Undo (Ctrl+Z)" aria-label="Undo"><mat-icon>undo</mat-icon></button>
+      <button matIconButton disabledInteractive [disabled]="!store.canRedo()" (click)="store.redo()" matTooltip="Redo (Ctrl+Shift+Z)" aria-label="Redo"><mat-icon>redo</mat-icon></button>
+      <button matButton="outlined" [matMenuTriggerFor]="exportMenu"><mat-icon>download</mat-icon>Export</button>
+      <mat-menu #exportMenu="matMenu" xPosition="before">
+        <div class="mh">Copy this table</div>
+        <div class="mp">{{ store.rows().length.toLocaleString() }} {{ store.rows().length === 1 ? 'row' : 'rows' }} shown × {{ store.cols().length }} visible columns</div>
+        @for (f of COPY; track f.id) {
+          <button mat-menu-item (click)="copyAs(f.id, f.label)"><mat-icon>content_copy</mat-icon>{{ f.label }}@if (f.hint) { <small>{{ f.hint }}</small> }</button>
+        }
+        <mat-divider />
+        <div class="mh">Download</div>
+        <button mat-menu-item (click)="download('doc')"><mat-icon>download</mat-icon>Whole document (.json)<small>with your edits</small></button>
+        <button mat-menu-item (click)="download('csv')"><mat-icon>download</mat-icon>This table (.csv)</button>
+        <button mat-menu-item (click)="download('xlsx')"><mat-icon>download</mat-icon>This table (.xlsx)<small>Excel</small></button>
+        <mat-divider />
+        <button mat-menu-item (click)="copyDoc()"><mat-icon>data_object</mat-icon>Copy whole document as JSON</button>
+      </mat-menu>
+      <button matIconButton (click)="fileIn.click()" matTooltip="Open another file" aria-label="Open file"><mat-icon>upload_file</mat-icon></button>
+      <button matIconButton (click)="clear()" matTooltip="Close and start over" aria-label="Clear"><mat-icon>close</mat-icon></button>
+    }
+    <div style="position: relative">
+      <button matIconButton [class.open]="pop() === 'help'" data-pop (click)="toggle('help')" matTooltip="How to use this tool" aria-label="Help"><mat-icon>help</mat-icon></button>
+      @if (pop() === 'help') {
+        <div class="pop help" style="right: 0" data-pop>
+          <h4>How it works</h4>
+          <ol>
+            <li><b>Paste, drop or open</b> JSON. Lists of records become rows; the biggest list opens automatically.</li>
+            <li><b>Nested data</b> shows as <span class="mini">3 items ›</span> or <span class="mini obj">4 fields ›</span>. Click it to open it as its own table, then use <b>Back</b> or the path above the table to return.</li>
+            <li><b>Column header</b>: click the name to sort; click <b>▾</b> for filters, stats (min / max / sum), rename, hide or delete.</li>
+            <li><b>Edit</b> like a spreadsheet: double-click a cell or just start typing. Edited cells get an amber dot. <b>Ctrl+Z</b> undoes.</li>
+            <li><b>Select rows</b> by clicking their numbers (Shift / Ctrl for more) to copy or delete them.</li>
+            <li><b>Export</b> copies the table for Excel, CSV, Markdown or JSON, or downloads it — including your edits.</li>
+          </ol>
+          <h4>Column types</h4>
+          <div class="types">
+            @for (t of TYPES; track t.badge) { <span class="bd">{{ t.badge }}</span><span>{{ t.name }}</span> }
+          </div>
+          <h4>Keyboard</h4>
+          <div class="types">
+            <kbd>Ctrl+Enter</kbd><span>Open the pasted JSON</span>
+            <kbd>Enter</kbd><span>Edit cell / open nested data</span>
+            <kbd>Alt+↑</kbd><span>Back to the parent table</span>
+            <kbd>Ctrl+F</kbd><span>Search this table</span>
+            <kbd>Ctrl+Z</kbd><span>Undo (Ctrl+Shift+Z redo)</span>
+          </div>
+          <p style="margin-top: 12px">Everything stays in your browser — nothing is uploaded.</p>
+        </div>
+      }
+    </div>
+    <input #fileIn type="file" hidden accept=".json,.jsonl,.ndjson,.txt,application/json" (change)="openFile(fileIn)" />
+  </app-tool-header>
+
+  @if (!store.loaded()) {
+    <!-- Start: paste, open or try the example -->
+    <div class="src">
+      <div class="hint">
+        Paste any JSON below (an API response, a list of records, JSON Lines) and it opens as a table. Or
+        <button matButton="outlined" (click)="pasteClipboard()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+        <button matButton="outlined" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>Open file</button>
+        <button matButton (click)="tryExample()"><mat-icon>star_shine</mat-icon>Try an example</button>
+      </div>
+      <textarea #input [value]="draft()" (input)="draft.set($any($event.target).value); parseError.set(null)" (paste)="onPasteInput($event)"
+                placeholder='Paste or drop JSON here, e.g. [{ "id": 1, "name": "Emma" }, { "id": 2, "name": "Lucas" }]' spellcheck="false" aria-label="JSON input"></textarea>
+      @if (parseError(); as e) { <div class="err"><mat-icon class="ic-16">error</mat-icon>{{ e }}</div> }
+      @else if (draft().trim()) { <div class="hint"><button matButton="filled" (click)="loadDraft()">Open as table</button> <span>Ctrl+Enter</span></div> }
+    </div>
+  } @else if (mode() === 'json') {
+    <!-- Source of the whole document; edits apply back to the table -->
+    <div class="src">
+      <textarea [value]="source()" (input)="onSourceInput($any($event.target).value)" spellcheck="false" aria-label="JSON source"></textarea>
+      @if (sourceError(); as e) { <div class="err"><mat-icon class="ic-16">error</mat-icon>{{ e }}</div> }
+      @else if (sourceDirty()) { <div class="ok"><mat-icon class="ic-16">check</mat-icon>Valid JSON · <button matButton="filled" (click)="applySource()">Apply to table</button> <span class="count">or switch back to Table</span></div> }
+      @else { <div class="count">This is the whole file as JSON, including your table edits. Edit it here and switch back to Table (or press Ctrl+Enter) to apply.</div> }
+    </div>
+  } @else {
+    <div class="bar">
+      <div class="crumbs dense" aria-label="Where you are in the JSON">
+        @if (store.path().length && parentName(); as pn) {
+          <button matButton="outlined" class="back" (click)="upLevel()" matTooltip="Back to the parent table (Alt+↑)"><mat-icon>arrow_back</mat-icon>Back to {{ pn }}</button>
+        }
+        @for (c of crumbs(); track $index; let last = $last; let first = $first) {
+          @if (last) {
+            <span class="last" [matTooltip]="c.title">{{ c.label }}</span>
+          } @else {
+            <button matButton (click)="store.go(c.path)" [matTooltip]="c.title">@if (first) { <mat-icon>home</mat-icon> }{{ c.label }}</button>
+            <mat-icon class="ic-16">chevron_right</mat-icon>
+          }
+        }
+      </div>
+        @if (store.tables().length > 1) {
+          <button matButton [matMenuTriggerFor]="tablesMenu" matTooltip="Jump to another list in this JSON"><mat-icon>table_chart</mat-icon>{{ store.tables().length }} tables in this file</button>
+          <mat-menu #tablesMenu="matMenu">
+            <div class="mh">Tables in this file</div>
+            <div class="mp">Every list of records found in the JSON. Pick one to open it.</div>
+            @for (t of store.tables(); track $index) {
+              <button mat-menu-item [class.cur]="same(t.path)" (click)="store.go(t.path)">
+                <mat-icon>{{ same(t.path) ? 'check' : 'table' }}</mat-icon>{{ niceName(t.path) }} <code>{{ label(t.path) }}</code><small>{{ t.rows.toLocaleString() }} {{ t.rows === 1 ? 'row' : 'rows' }} × {{ t.cols }} cols</small>
+              </button>
+            }
+          </mat-menu>
+        }
+      <span class="count" style="margin-left: auto">{{ countText() }}</span>
+      <mat-form-field class="search dense" appearance="outline" subscriptSizing="dynamic">
+        <mat-icon matPrefix class="ic-18">search</mat-icon>
+        <input matInput #search type="text" placeholder="Search this table… (Ctrl+F)" [value]="store.query()" (input)="store.query.set($any($event.target).value)"
+               (keydown.escape)="store.query.set('')" (keydown.enter)="grid()?.focus()" aria-label="Search this table" />
+      </mat-form-field>
+      <div style="position: relative">
+        <button matButton [class.open]="pop() === 'cols'" data-pop (click)="toggle('cols')"><mat-icon>view_column</mat-icon>Columns
+          @if (store.hidden().size) { <span class="badge-n">{{ store.hidden().size }}</span> }
+        </button>
+        @if (pop() === 'cols') {
+          <div class="pop" style="right: 0" data-pop>
+            @if (store.view().kind === 'objects') {
+              <mat-checkbox [checked]="store.flatten()" (change)="store.setFlatten($event.checked)">
+                Spread nested fields into columns<br><small style="margin: 0">customer.name, customer.email… instead of one “fields” cell</small>
+              </mat-checkbox>
+              <mat-divider />
+            }
+            <h4>Show columns</h4><p>Hidden columns are left out of copies and downloads too.</p>
+            @for (c of store.view().cols; track c.id) {
+              <div class="cl">
+                <mat-checkbox class="t" [checked]="!store.hidden().has(c.id)" (change)="$event.checked ? store.show(c.id) : store.hide(c.id)">{{ c.label }}</mat-checkbox>
+                <span class="bd">{{ BADGE[c.type] }}</span>
+              </div>
+            }
+            @if (store.hidden().size) { <mat-divider /><button matButton (click)="store.hidden.set(emptySet)">Show all columns</button> }
+          </div>
+        }
+      </div>
+    </div>
+    @if (store.filters().length) {
+      <div class="chips">
+        <span class="count">Showing only rows where</span>
+        <mat-chip-set aria-label="Filters">
+          @for (f of store.filters(); track f) {
+            <mat-chip (removed)="store.removeFilter(f)">{{ f.label }}<button matChipRemove [attr.aria-label]="'Remove filter ' + f.label"><mat-icon>cancel</mat-icon></button></mat-chip>
+          }
+        </mat-chip-set>
+        <button matButton (click)="store.filters.set([])">Clear filters</button>
+      </div>
+    }
+    <app-data-grid #dataGrid (up)="upLevel()" />
+  }
+
+  <app-drop-zone message="Drop a JSON file to open it" (files)="readDropped($event[0])" />
+</div>

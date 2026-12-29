@@ -1,0 +1,169 @@
+<div class="page">
+  <app-tool-header tool="/text-comparator" subtitle="Paste two versions of a text to see exactly what changed">
+    @if (textA || textB) {
+      <button matButton (click)="swap()" matTooltip="Swap Before and After"><mat-icon>swap_horiz</mat-icon>Swap</button>
+      <button matButton (click)="clearAll()"><mat-icon>restart_alt</mat-icon>Start over</button>
+    }
+  </app-tool-header>
+
+  <div class="body">
+    @if (inputsHidden) {
+      <div class="folded">
+        <mat-icon class="ic-18">description</mat-icon>
+        <span>Before: {{ lineCount(textA) }} lines · After: {{ lineCount(textB) }} lines</span>
+        <span class="sp"></span>
+        <button matButton="outlined" (click)="inputsHidden = false"><mat-icon>edit</mat-icon>Edit the texts</button>
+      </div>
+    } @else {
+      <div class="inputs">
+        @for (side of sides; track side) {
+          <div class="pane" [class.drag]="dragOver === side" (dragover)="onDragOver($event, side)" (dragleave)="dragOver = null" (drop)="onDrop($event, side)">
+            <div class="pane-h">
+              <span class="pane-title">{{ side === 'a' ? 'Before' : 'After' }}<small>{{ side === 'a' ? 'the original' : 'the new version' }}</small></span>
+              <span class="sp"></span>
+              @if (side === 'a' ? textA : textB) {
+                <button matIconButton (click)="setText(side, '')" matTooltip="Clear this box" aria-label="Clear this box"><mat-icon>close</mat-icon></button>
+              } @else {
+                <button matButton (click)="paste(side)"><mat-icon>content_paste_go</mat-icon>Paste</button>
+                <button matButton (click)="side === 'a' ? fileA.click() : fileB.click()" matTooltip="Open a text file, or drop one on this box"><mat-icon>upload_file</mat-icon>Open file</button>
+              }
+            </div>
+            <textarea spellcheck="false" [value]="side === 'a' ? textA : textB" (input)="setText(side, $any($event.target).value)"
+              [attr.aria-label]="side === 'a' ? 'Before' : 'After'"
+              [placeholder]="side === 'a' ? 'Paste the original text here…' : 'Paste the changed text here…'"></textarea>
+          </div>
+        }
+      </div>
+      <input #fileA type="file" hidden accept="text/*,.txt,.csv,.json,.xml,.md,.log,.html,.yml,.yaml" (change)="onFile($event, 'a')">
+      <input #fileB type="file" hidden accept="text/*,.txt,.csv,.json,.xml,.md,.log,.html,.yml,.yaml" (change)="onFile($event, 'b')">
+    }
+
+    @if (!textA || !textB) {
+      <div class="diff-wrap">
+        <div class="empty">
+          <mat-icon class="ic-32" style="color: var(--mat-sys-outline)">difference</mat-icon>
+          <h3>{{ textA || textB ? 'Now paste the ' + (textA ? 'After' : 'Before') + ' text' : 'Paste a text into each box' }}</h3>
+          <span>The differences appear here straight away, with changes highlighted in colour:</span>
+          <div class="legend">
+            <span><i style="background: linear-gradient(90deg, var(--mat-sys-error) 50%, var(--app-green) 50%)"></i>changed (old words red, new words green)</span>
+            <span><i style="background: var(--app-green)"></i>added</span>
+            <span><i style="background: var(--mat-sys-error)"></i>removed</span>
+            <span><i style="background: var(--app-data-purple)"></i>moved</span>
+          </div>
+          @if (!textA && !textB) { <button matButton="filled" (click)="loadSample()"><mat-icon>star_shine</mat-icon>Try an example</button> }
+        </div>
+      </div>
+    } @else if (result; as r) {
+      <!-- The answer, in one line -->
+      <div class="verdict">
+        @if (!hasChanges) {
+          <mat-icon class="ic-24 good">check_circle</mat-icon>
+          <span class="big">{{ rawIdentical ? 'The two texts are exactly the same' : 'No differences found' }}</span>
+          @if (!rawIdentical) { <span class="sub">{{ sameReason }}</span> }
+        } @else {
+          <span class="big">{{ headline }}</span>
+          <span class="sub">· {{ simWord }}</span>
+          <span class="sp"></span>
+          <div class="counts">
+            @if (r.stats.changed) { <span><i style="background: linear-gradient(90deg, var(--mat-sys-error) 50%, var(--app-green) 50%)"></i><b>{{ r.stats.changed }}</b> changed</span> }
+            @if (r.stats.added) { <span><i style="background: var(--app-green)"></i><b>{{ r.stats.added }}</b> added</span> }
+            @if (r.stats.removed) { <span><i style="background: var(--mat-sys-error)"></i><b>{{ r.stats.removed }}</b> removed</span> }
+            @if (r.stats.moved) { <span><i style="background: var(--app-data-purple)"></i><b>{{ r.stats.moved }}</b> moved</span> }
+          </div>
+        }
+      </div>
+
+      @if (notice; as n) {
+        <div class="notice">
+          <mat-icon class="ic-18">lightbulb</mat-icon><span>{{ n.text }}</span>
+          @if (n.action) { <button class="act" matButton (click)="n.action.run()">{{ n.action.label }}</button> }
+        </div>
+      }
+
+      <div class="bar">
+        <mat-button-toggle-group hideSingleSelectionIndicator aria-label="Layout" [value]="view" (change)="view = $event.value">
+          <mat-button-toggle value="split" matTooltip="Before on the left, After on the right">Side by side</mat-button-toggle>
+          <mat-button-toggle value="unified" matTooltip="One column: removed lines, then added lines">One column</mat-button-toggle>
+        </mat-button-toggle-group>
+        <button [matButton]="optCount ? 'tonal' : 'outlined'" [matMenuTriggerFor]="optMenu"><mat-icon>tune</mat-icon>Options@if (optCount) {<span class="badge">{{ optCount }}</span>}</button>
+        <mat-menu #optMenu>
+          @for (o of OPTIONS; track o.key) {
+            <button mat-menu-item (click)="$event.stopPropagation(); setOpt(o.key, !opt[o.key])" [matTooltip]="o.hint" matTooltipPosition="right">
+              <mat-icon class="chk">{{ opt[o.key] ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ o.label }}
+            </button>
+          }
+          <mat-divider></mat-divider>
+          <button mat-menu-item (click)="$event.stopPropagation(); setCollapse(!collapse)" matTooltip="Show only the changed parts, with a few lines around them" matTooltipPosition="right">
+            <mat-icon class="chk">{{ collapse ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>Hide unchanged parts
+          </button>
+          <button mat-menu-item (click)="$event.stopPropagation(); setOpt('granularity', opt.granularity === 'char' ? 'word' : 'char')" matTooltip="Mark single changed letters instead of whole words, e.g. for codes and numbers" matTooltipPosition="right">
+            <mat-icon class="chk">{{ opt.granularity === 'char' ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>Highlight single letters
+          </button>
+          <button mat-menu-item (click)="$event.stopPropagation(); showWs = !showWs" matTooltip="Show spaces as · and tabs as →" matTooltipPosition="right">
+            <mat-icon class="chk">{{ showWs ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>Show spaces
+          </button>
+        </mat-menu>
+        <span class="sp"></span>
+        @if (groups.length) {
+          <button matIconButton (click)="go(-1)" matTooltip="Previous change (Alt+↑)" aria-label="Previous change"><mat-icon>keyboard_arrow_up</mat-icon></button>
+          <span class="nav-label">Change {{ current + 1 }} of {{ groups.length }}</span>
+          <button matIconButton (click)="go(1)" matTooltip="Next change (Alt+↓)" aria-label="Next change"><mat-icon>keyboard_arrow_down</mat-icon></button>
+        }
+        <button matIconButton (click)="inputsHidden = !inputsHidden" [matTooltip]="inputsHidden ? 'Show the text boxes' : 'Hide the text boxes to see more of the result'"
+                [attr.aria-label]="inputsHidden ? 'Show the text boxes' : 'Hide the text boxes'"><mat-icon>{{ inputsHidden ? 'expand_content' : 'collapse_content' }}</mat-icon></button>
+        <button matIconButton [matMenuTriggerFor]="moreMenu" matTooltip="Copy or download" aria-label="Copy or download"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #moreMenu xPosition="before">
+          <button mat-menu-item (click)="copyText('b')"><mat-icon>content_copy</mat-icon>Copy the After text</button>
+          <mat-divider></mat-divider>
+          <button mat-menu-item [disabled]="!hasChanges" (click)="copyPatch()"><mat-icon>code</mat-icon>Copy as patch (for developers)</button>
+          <button mat-menu-item [disabled]="!hasChanges" (click)="downloadPatch()"><mat-icon>download</mat-icon>Download patch (.diff)</button>
+        </mat-menu>
+      </div>
+
+      @if (hasChanges) {
+        <div class="diff-wrap">
+          <div class="diff" [class.split]="view === 'split'">
+            @if (view === 'split') {
+              <div class="diff-head"><div></div><div>Before</div><div></div><div>After</div></div>
+              @for (it of display; track trackItem(it)) {
+                @if (it.t === 'fold') {
+                  <div class="fold" (click)="expand(it.runStart)"><mat-icon class="ic-16">unfold_more</mat-icon>{{ it.count }} unchanged lines · click to show</div>
+                } @else {
+                  @let row = r.rows[it.i];
+                  <div class="r" [class]="'r k-' + row.kind" [class.cur]="groupOf[it.i] === current" [id]="'tc-r-' + it.i">
+                    @if (row.aNo != null) {
+                      <div class="ln lna">{{ row.aNo }}</div>
+                      <div class="code a">@for (s of row.a; track $index) {<span [class.del]="s.ch && row.kind === 'changed'">{{ show(s.text) }}</span>}</div>
+                    } @else {
+                      <div class="ln filler"></div>
+                      <div class="code a filler">@if (row.movedFrom != null) {<span class="filler-note">moved here from line {{ row.movedFrom }}</span>}</div>
+                    }
+                    @if (row.bNo != null) {
+                      <div class="ln lnb">{{ row.bNo }}</div>
+                      <div class="code b">@for (s of row.b; track $index) {<span [class.ins]="s.ch && row.kind === 'changed'">{{ show(s.text) }}</span>}@if (row.wsOnly) {<span class="note">only spaces differ</span>}@if (row.caseOnly) {<span class="note">only capitals differ</span>}</div>
+                    } @else {
+                      <div class="ln filler"></div>
+                      <div class="code b filler">@if (row.movedTo != null) {<span class="filler-note">moved to line {{ row.movedTo }}</span>}</div>
+                    }
+                  </div>
+                }
+              }
+            } @else {
+              @for (u of unified; track $index) {
+                @if (u.t === 'fold') {
+                  <div class="fold" (click)="expand(u.runStart)"><mat-icon class="ic-16">unfold_more</mat-icon>{{ u.count }} unchanged lines · click to show</div>
+                } @else {
+                  <div class="r u" [class]="'r u ' + u.cls" [class.cur]="groupOf[u.rowIdx] === current" [attr.id]="u.anchor != null ? 'tc-r-' + u.anchor : null">
+                    <div class="ln">{{ u.no }}</div>
+                    <div class="sign">{{ u.sign === ' ' ? '' : u.sign === '-' ? '−' : '+' }}</div>
+                    <div class="code">@for (s of u.segs; track $index) {<span [class.del]="s.ch && u.inline && u.sign === '-'" [class.ins]="s.ch && u.inline && u.sign === '+'">{{ show(s.text) }}</span>}@if (u.note) {<span class="note" [class.mov]="u.cls === 'u-mov'">{{ u.note }}</span>}</div>
+                  </div>
+                }
+              }
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>

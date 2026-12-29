@@ -1,0 +1,12 @@
+{
+  "name": "dev-tools-suite-paste-guard-trainer",
+  "private": true,
+  "description": "Trains Notepad's Paste Guard network with brain.js. Kept apart from the app's package.json because brain.js pulls in gpu.js and the native 'gl' build; the app ships only the trained weights.",
+  "type": "module",
+  "scripts": {
+    "train": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON train.mjs"
+  },
+  "devDependencies": {
+    "brain.js": "2.0.0-beta.24"
+  }
+}

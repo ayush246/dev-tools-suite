@@ -1,0 +1,149 @@
+<div class="wrap">
+  <app-tool-header tool="/email-check" subtitle="Paste an email you're unsure about to see if it looks like a scam — links are never opened">
+    <button matButton [matMenuTriggerFor]="ex"><mat-icon>star_shine</mat-icon> Try an example</button>
+    <mat-menu #ex="matMenu">
+      @for (e of EXAMPLES; track e.label) { <button mat-menu-item (click)="load(e.text)">{{ e.label }}</button> }
+    </mat-menu>
+    @if (text()) { <button matButton (click)="clear()"><mat-icon>delete_sweep</mat-icon> Clear</button> }
+    <button matButton="filled" (click)="paste()"><mat-icon>content_paste</mat-icon> Paste email</button>
+    <app-org-settings #settings />
+  </app-tool-header>
+
+  <div class="body">
+    <section class="in" [class.drag]="dragging()" (dragover)="$event.preventDefault(); dragging.set(true)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+      <textarea [value]="text()" (input)="onInput($any($event.target).value)" spellcheck="false" aria-label="Email to check"
+                placeholder="Paste the email here"></textarea>
+      @if (fileNote()) { <div class="fnote"><mat-icon class="ic-16">info</mat-icon>{{ fileNote() }}</div> }
+      <div class="eml">Saved as a file? <button class="link" (click)="file.click()">Open an .eml file</button> or drop it here.</div>
+      <input #file type="file" accept=".eml,.txt,message/rfc822,text/plain,.msg" hidden (change)="onPick($event)">
+
+      <div class="help">
+        <button class="help-t" (click)="help.set(!help())" [attr.aria-expanded]="help()">
+          <mat-icon class="ic-18">help</mat-icon> How do I copy the full email? <span class="sp"></span>
+          <mat-icon class="ic-18">{{ help() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}</mat-icon>
+        </button>
+        @if (help()) {
+          <div class="help-b">
+            <p>The full email includes hidden details that show who really sent it. Just the message text works too.</p>
+            <h4>Outlook on the web / new Outlook</h4>
+            <ol><li>Open the email.</li><li>Click <b>…</b> → <b>View</b> → <b>View message source</b>.</li><li>Press <kbd>Ctrl</kbd>+<kbd>A</kbd>, then <kbd>Ctrl</kbd>+<kbd>C</kbd>, and paste here.</li></ol>
+            <h4>Outlook for Windows (classic)</h4>
+            <ol><li>Double-click the email to open it in its own window.</li><li><b>File</b> → <b>Properties</b>. Copy the <b>Internet headers</b> box and paste it here.</li><li>Press <kbd>Enter</kbd> twice, then copy and paste the message text below it.</li></ol>
+            <h4>Gmail</h4>
+            <ol><li>Open the email, click <b>⋮</b> → <b>Show original</b>.</li><li>Click <b>Copy to clipboard</b> and paste here.</li></ol>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="out" aria-live="polite">
+      @if (report(); as r) {
+        <app-verdict-banner [level]="r.verdict" [heading]="emailVerdictText(r.verdict)" [text]="summary()" />
+
+        <div class="todo" [class]="r.verdict">
+          <h4><mat-icon class="ic-18">{{ r.verdict === 'ok' ? 'lightbulb' : 'report' }}</mat-icon> What to do</h4>
+          <ul>@for (t of todo().main; track $index) { <li [innerHTML]="t"></li> }</ul>
+          @if (todo().more.length) {
+            <details class="more-adv"><summary>More advice</summary><ul>@for (t of todo().more; track $index) { <li [innerHTML]="t"></li> }</ul></details>
+          }
+        </div>
+
+        @if (mainReasons().length) {
+          <h3 class="sec">Why</h3>
+          <div class="card pad"><app-reason-list [reasons]="mainReasons()" [limit]="3" /></div>
+        }
+
+        @if (r.links.length) {
+          <h3 class="sec">Links in this email <span class="n">{{ r.links.length }}</span></h3>
+          @if (riskyLinks().length > 1 || (riskyLinks().length && okLinks().length)) { <p class="muted small">Click a link to see why.</p> }
+          <div class="links">
+            @for (l of riskyLinks(); track l.href) {
+              @if (l.mismatch) {
+                <div class="mis"><mat-icon class="ic-18">cancel</mat-icon><span>Shows <code>{{ l.mismatch }}</code> but really opens <code>{{ realName(l) }}</code></span></div>
+              }
+              <app-link-card [report]="l.report" [expanded]="false" />
+            }
+            @if (okLinks().length) {
+              @if (showOkLinks() || !riskyLinks().length) {
+                @for (l of okLinks(); track l.href) { <app-link-card [report]="l.report" [expanded]="false" /> }
+              } @else {
+                <button matButton (click)="showOkLinks.set(true)"><mat-icon>keyboard_arrow_down</mat-icon> Show {{ okLinks().length }} link{{ okLinks().length > 1 ? 's' : '' }} that look{{ okLinks().length > 1 ? '' : 's' }} safe</button>
+              }
+            }
+          </div>
+        }
+
+        @if (r.parsed.attachments.length) {
+          <h3 class="sec">Attachments <span class="n">{{ r.parsed.attachments.length }}</span></h3>
+          <div class="card">
+            @for (a of r.parsed.attachments; track $index) {
+              <div class="att"><mat-icon class="ic-18">attach_file</mat-icon><code>{{ a.filename }}</code><span class="muted">{{ size(a.size) }}</span></div>
+            }
+          </div>
+        }
+
+        @if (!orgDomains().length) {
+          <p class="tip"><mat-icon class="ic-16">lightbulb</mat-icon><span>Tip: add your company's web address in <button class="link" (click)="settings.open()">Settings</button> so fakes of it are caught.</span></p>
+        }
+
+        <div class="xps">
+          @if (r.parsed.hasHeaders) {
+            <details class="xp">
+              <summary>Who sent it</summary>
+              <div class="card">
+                <table class="kv">
+                  <tr><th>From</th><td>@if (r.parsed.from; as f) { @if (f.name) { <span class="nm">{{ f.name }}</span> } <code>{{ f.address }}</code> } @else { <span class="muted">Not found</span> }</td></tr>
+                  @if (r.parsed.replyTo; as rt) { <tr><th>Replies go to</th><td><code>{{ rt.address }}</code></td></tr> }
+                  @if (r.parsed.to) { <tr><th>To</th><td class="wrapc">{{ r.parsed.to }}</td></tr> }
+                  @if (r.parsed.subject) { <tr><th>Subject</th><td class="wrapc">{{ r.parsed.subject }}</td></tr> }
+                  @if (r.parsed.date) { <tr><th>Date</th><td>{{ r.parsed.date }}</td></tr> }
+                  <tr><th>Sender check</th><td><span class="ac" [class]="authLevel(r.parsed.auth.dmarc)">{{ plainCheck(r.parsed.auth.dmarc) }}</span></td></tr>
+                </table>
+              </div>
+            </details>
+          }
+
+          @if (r.parsed.text) {
+            <details class="xp">
+              <summary>The email as text</summary>
+              <p class="muted small">Shown as plain text — nothing in it can run or load.@if (hasMarks()) { Highlighted: <span class="hl bad">serious</span> <span class="hl warn">be careful</span> <span class="hl ok">safe link</span>}</p>
+              <div class="msg">@for (s of r.segments; track $index) {@if (s.level) {<mark [class]="s.level">{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</div>
+            </details>
+          }
+
+          @if (r.parsed.hasHeaders) {
+            <details class="xp">
+              <summary>Technical details</summary>
+              <div class="card">
+                <table class="kv">
+                  <tr><th>SPF</th><td><span class="ac" [class]="authLevel(r.parsed.auth.spf)">{{ authLabel(r.parsed.auth.spf) }}</span> <span class="muted">Was it sent from a server the domain allows?</span></td></tr>
+                  <tr><th>DKIM</th><td><span class="ac" [class]="authLevel(r.parsed.auth.dkim)">{{ authLabel(r.parsed.auth.dkim) }}</span> <span class="muted">Does the domain's digital seal match?</span></td></tr>
+                  <tr><th>DMARC</th><td><span class="ac" [class]="authLevel(r.parsed.auth.dmarc)">{{ authLabel(r.parsed.auth.dmarc) }}</span> <span class="muted">Does the From address pass the domain's own rules?</span></td></tr>
+                  @if (r.parsed.auth.source) { <tr><th>Checked by</th><td class="wrapc"><code>{{ r.parsed.auth.source }}</code></td></tr> }
+                  @if (r.parsed.returnPath; as rp) { <tr><th>Return-Path</th><td><code>{{ rp.address }}</code></td></tr> }
+                  <tr><th>Received hops</th><td>{{ hops() }}</td></tr>
+                  @for (a of r.parsed.attachments; track $index) { <tr><th>Attachment</th><td class="wrapc"><code>{{ a.filename }}</code> <span class="muted">{{ a.contentType }}</span></td></tr> }
+                </table>
+              </div>
+            </details>
+          }
+        </div>
+      } @else {
+        <div class="empty">
+          <mat-icon class="big">phishing</mat-icon>
+          <h3>Not sure about an email?</h3>
+          <p>Paste it on the left. You'll get a clear answer in plain words.</p>
+          <h4>What it checks</h4>
+          <div class="signs">
+            <div><mat-icon class="ic-18">person_alert</mat-icon><span><b>Fake sender</b> — familiar name, strange address</span></div>
+            <div><mat-icon class="ic-18">link_off</mat-icon><span><b>Hidden links</b> — says one site, opens another</span></div>
+            <div><mat-icon class="ic-18">schedule</mat-icon><span><b>Pressure</b> — "within 24 hours", "account suspended"</span></div>
+            <div><mat-icon class="ic-18">account_balance</mat-icon><span><b>Money</b> — new bank details, gift cards</span></div>
+          </div>
+          <p class="muted small">Nothing is sent anywhere and no link is opened.</p>
+          <p><button class="link" [matMenuTriggerFor]="ex">Try an example</button></p>
+        </div>
+      }
+    </section>
+  </div>
+</div>

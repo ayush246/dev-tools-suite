@@ -1,0 +1,135 @@
+<div class="wrap">
+  <app-tool-header tool="/url-json" subtitle="Paste a link or encoded text — the JSON hidden inside is found, decoded and formatted"></app-tool-header>
+
+  <div class="cols">
+    <!-- Left: input + what's inside the URL -->
+    <div class="left">
+      <div class="card">
+        <div class="card-head">
+          <span class="label">URL or encoded text</span>
+          <span class="spacer"></span>
+          @if (input) {
+            <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button>
+          } @else {
+            <button matButton (click)="paste()" matTooltip="Paste from clipboard"><mat-icon>content_paste_go</mat-icon> Paste</button>
+          }
+        </div>
+        <textarea #ta class="input" spellcheck="false" aria-label="URL or encoded text"
+          placeholder="https://example.com/search?filters=%7B%22city%22%3A%22Goa%22%7D"
+          [value]="input" (input)="setInput($any($event.target).value)"></textarea>
+      </div>
+
+      @if (!a) {
+        <div class="hint">
+          Works with full links, paths, bare query strings, percent-encoded text and base64 values.
+          <button (click)="loadSample()">Try an example</button>
+        </div>
+      } @else if (a.isUrl) {
+        <div class="card">
+          <div class="card-head">
+            <span class="label">Inside this URL</span>
+            <span class="meta">{{ a.jsonParts.length ? a.jsonParts.length + ' with JSON' : 'no JSON' }}</span>
+            <span class="spacer"></span>
+            <button matButton [class.done]="copied() === 'decoded'" (click)="copy(a.decoded, 'decoded')" matTooltip="Copy the whole URL, decoded">
+              <mat-icon>{{ copied() === 'decoded' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'decoded' ? 'Copied' : 'Copy decoded' }}
+            </button>
+          </div>
+          <div class="anat">
+            @if (origin; as o) {
+              <div class="part">
+                <span class="k plain"><mat-icon class="ic-14">public</mat-icon> site</span>
+                <span class="v" [title]="o.value">{{ o.value }}</span>
+                <span class="actions"></span>
+              </div>
+            }
+            @if (pathParts.length) {
+              <div class="sec">Path</div>
+              <div class="crumbs">
+                @for (p of pathParts; track p.id) {
+                  <span class="slash">/</span>
+                  <span class="crumb" [class.has-json]="p.json !== undefined" [class.sel]="p.id === sel?.id" [title]="p.json !== undefined ? 'Show this JSON' : p.value"
+                        (click)="p.json !== undefined && pick(p)">{{ p.json !== undefined ? '{ JSON }' : p.value }}</span>
+                }
+              </div>
+            }
+            @if (params.length) {
+              <div class="sec">Query · {{ params.length }}</div>
+              @for (p of params; track p.id) {
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: p, key: p.key }"></ng-container>
+              }
+            }
+            @if (hash; as h) {
+              <div class="sec">Fragment</div>
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: h, key: '#' }"></ng-container>
+            }
+          </div>
+        </div>
+      }
+
+      <ng-template #row let-p let-key="key">
+        <div class="part" [class.has-json]="p.json !== undefined" [class.sel]="p.id === sel?.id" (click)="p.json !== undefined && pick(p)"
+             [title]="p.json !== undefined ? 'Show this JSON' : ''">
+          <span class="k">{{ key }}</span>
+          <span class="v" [title]="p.value">{{ p.value || '(empty)' }}</span>
+          <span class="actions">
+            @if (p.json !== undefined) { <span class="badge">JSON{{ p.via ? ' · ' + p.via : '' }}</span> }
+            <button matIconButton class="copy" [class.done]="copied() === 'p' + p.id" (click)="$event.stopPropagation(); copy(p.value, 'p' + p.id)" matTooltip="Copy value" aria-label="Copy value">
+              <mat-icon>{{ copied() === 'p' + p.id ? 'check' : 'content_copy' }}</mat-icon>
+            </button>
+          </span>
+        </div>
+      </ng-template>
+    </div>
+
+    <!-- Right: the JSON -->
+    <div class="card grow">
+      <div class="card-head">
+        <span class="label">JSON</span>
+        @if (sel) {
+          <span class="from" [title]="sourceText">
+            from <code>{{ sourceText }}</code>
+            @if (a!.jsonParts.length > 1) { <span>· {{ selIndex + 1 }} of {{ a!.jsonParts.length }}</span> }
+          </span>
+        }
+        <span class="spacer"></span>
+        @if (sel) {
+          <mat-button-toggle-group aria-label="View" hideSingleSelectionIndicator [value]="view" (change)="setView($event.value)">
+            <mat-button-toggle value="tree">Tree</mat-button-toggle>
+            <mat-button-toggle value="code">Code</mat-button-toggle>
+          </mat-button-toggle-group>
+        }
+        <button matIconButton [class.done]="copied() === 'json'" (click)="copy(jsonText, 'json')" [disabled]="!sel" disabledInteractive matTooltip="Copy formatted JSON" aria-label="Copy JSON">
+          <mat-icon>{{ copied() === 'json' ? 'check' : 'content_copy' }}</mat-icon>
+        </button>
+      </div>
+
+      @if (sel) {
+        @if (view === 'tree') {
+          <div class="tree">
+            <app-json-node [value]="sel.json" [isLast]="true" [depth]="0" path="$"></app-json-node>
+          </div>
+          <div class="pathbar">
+            @if (ctx.selected(); as s) {
+              <mat-icon class="ic-16">route</mat-icon>
+              <code [title]="s.path">{{ s.path }}</code>
+              <button matButton [class.done]="copied() === 'path'" (click)="copy(s.path, 'path')"><mat-icon>{{ copied() === 'path' ? 'check' : 'content_copy' }}</mat-icon> Path</button>
+              <button matButton [class.done]="copied() === 'value'" (click)="copyValue(s.value)"><mat-icon>{{ copied() === 'value' ? 'check' : 'content_copy' }}</mat-icon> Value</button>
+            } @else {
+              <span class="hint">Click a row to get its path</span>
+            }
+          </div>
+        } @else {
+          <textarea class="code" readonly wrap="off" spellcheck="false" aria-label="Formatted JSON" [value]="jsonText" (keydown)="selectAll($event)"></textarea>
+        }
+      } @else if (a) {
+        <div class="empty">
+          <b><mat-icon class="ic-18">search_off</mat-icon> No JSON found</b>
+          <span>Looked in the whole text, every query value, path segment and the fragment — plain, percent-encoded or base64.</span>
+          @if (a.isUrl) { <span>The decoded parts are listed on the left, with a copy button on each.</span> }
+        </div>
+      } @else {
+        <div class="empty"><span>The JSON appears here, formatted, as soon as you paste.</span></div>
+      }
+    </div>
+  </div>
+</div>

@@ -1,0 +1,74 @@
+<canvas #cv [style.width.px]="w" [style.height.px]="h"></canvas>
+<svg #ov class="ov" [class]="'ov ' + tool + (matching ? ' matching' : '')" [attr.width]="w" [attr.height]="h"
+     (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drag = null" (dblclick)="dbl($event)">
+  @if (vp) {
+    <g [attr.transform]="matrix">
+      @for (m of marks; track m.id) {
+        @switch (m.kind) {
+          @case ('highlight') { <rect [attr.data-mark]="m.id" data-kind="rect" [attr.x]="m.x" [attr.y]="m.y" [attr.width]="m.w" [attr.height]="m.h" [attr.fill]="m.color" fill-opacity=".45" style="mix-blend-mode: multiply"></rect> }
+          @case ('redact') { <rect [attr.data-mark]="m.id" data-kind="rect" class="redact" [attr.x]="m.x" [attr.y]="m.y" [attr.width]="m.w" [attr.height]="m.h"></rect> }
+          @case ('erase') { <rect [attr.data-mark]="m.id" data-kind="rect" [attr.x]="m.x" [attr.y]="m.y" [attr.width]="m.w" [attr.height]="m.h" [attr.fill]="m.color"></rect> }
+          @case ('text') {
+            <g [attr.data-mark]="m.id" data-kind="text" [attr.transform]="textTf(m)" [style.opacity]="editing === m ? 0 : 1">
+              <rect class="hit" x="-2" [attr.y]="-m.size * ASCENT" [attr.width]="textW(m) + 4" [attr.height]="textH(m)"></rect>
+              <text [attr.font-size]="m.size" [attr.fill]="m.color" [style.font-family]="fontCss(m)" [style.font-weight]="m.bold ? 700 : 400"
+                    [style.font-style]="m.italic ? 'italic' : null" [style.text-decoration]="m.underline ? 'underline' : null" style="white-space: pre">
+                @let offs = offsets(m);
+                @for (l of lines(m); track $index) { <tspan [attr.x]="offs[$index]" [attr.dy]="$index ? m.size * LINE : 0">{{ l || ' ' }}</tspan> }
+              </text>
+            </g>
+          }
+          @case ('ink') {
+            <g [attr.data-mark]="m.id" data-kind="ink">
+              @for (s of m.strokes; track $index) {
+                <polyline class="ink-hit" [attr.points]="s.join(' ')" [attr.stroke-width]="hitW(m)"></polyline>
+                <polyline [attr.points]="s.join(' ')" fill="none" [attr.stroke]="m.color" [attr.stroke-width]="m.width" stroke-linecap="round" stroke-linejoin="round"></polyline>
+              }
+            </g>
+          }
+        }
+      }
+      @for (b of found; track $index) { <rect class="found" [attr.x]="b[0]" [attr.y]="b[1]" [attr.width]="b[2] - b[0]" [attr.height]="b[3] - b[1]"></rect> }
+    </g>
+    @if (drag?.k === 'rect') {
+      <rect class="tmp" [class.redact-tmp]="rectKind === 'redact'" [class.erase-tmp]="rectKind === 'erase'" [attr.x]="tmpRect[0]" [attr.y]="tmpRect[1]" [attr.width]="tmpRect[2]" [attr.height]="tmpRect[3]"></rect>
+    }
+    @if (drag?.k === 'ink') {
+      <polyline [attr.points]="inkDisp" fill="none" [attr.stroke]="pen.color" [attr.stroke-width]="pen.width * zoom" stroke-linecap="round" stroke-linejoin="round"></polyline>
+    }
+    @if (selBox; as b) {
+      <rect class="sel" [attr.x]="b[0] - 3" [attr.y]="b[1] - 3" [attr.width]="b[2] - b[0] + 6" [attr.height]="b[3] - b[1] + 6"></rect>
+      @if (canResize) { <circle class="handle" data-handle="1" [attr.cx]="b[2] + 3" [attr.cy]="b[3] + 3" r="5"></circle> }
+    }
+  }
+</svg>
+@if (widgets.length) {
+  <div class="fields" [class.on]="tool === 'select' || tool === 'text'">
+    @for (f of widgets; track f.id) {
+      @switch (f.type) {
+        @case ('check') {
+          <input class="fld" type="checkbox" [style]="pos(f)" [checked]="val(f) === true" [disabled]="f.readOnly" [title]="f.name" (change)="setField(f, $any($event.target).checked)">
+        }
+        @case ('radio') {
+          <input class="fld" type="radio" [name]="item.id + f.name" [style]="pos(f)" [checked]="val(f) === f.on" [disabled]="f.readOnly" [title]="f.name" (change)="setField(f, f.on!)">
+        }
+        @case ('select') {
+          <select class="fld" [style]="pos(f)" [disabled]="f.readOnly" [title]="f.name" (change)="setField(f, $any($event.target).value)">
+            <option value=""></option>
+            @for (o of f.options; track o.v) { <option [value]="o.v" [selected]="val(f) === o.v">{{ o.t }}</option> }
+          </select>
+        }
+        @case ('area') {
+          <textarea class="fld" [style]="pos(f)" [value]="val(f)" [readOnly]="f.readOnly" [title]="f.name" (input)="setField(f, $any($event.target).value)"></textarea>
+        }
+        @default {
+          <input class="fld" [style]="pos(f)" [value]="val(f)" [readOnly]="f.readOnly" [title]="f.name" spellcheck="false" (input)="setField(f, $any($event.target).value)">
+        }
+      }
+    }
+  </div>
+}
+@if (editing; as m) {
+  <textarea #ed class="edit" [style]="editStyle(m)" [value]="m.text" (input)="m.text = $any($event.target).value"
+            (blur)="commit()" (keydown)="edKey($event)" (pointerdown)="$event.stopPropagation()" spellcheck="false" aria-label="Text"></textarea>
+}

@@ -1,0 +1,122 @@
+<div class="wrap">
+  <app-tool-header tool="/excel-viewer" [subtitle]="book ? fileName + ' · ' + book.sheets.length + (book.sheets.length === 1 ? ' sheet' : ' sheets') : 'Open .xlsx, .xls, .ods or .csv files'">
+    @if (book) {
+      <button matButton (click)="fileInput.click()"><mat-icon>upload_file</mat-icon> Open another</button>
+      <button [matButton]="menuOpen ? 'tonal' : 'outlined'" (click)="menuOpen = !menuOpen" data-pop [attr.aria-expanded]="menuOpen"><mat-icon>download</mat-icon> Export</button>
+      <button matIconButton (click)="close()" matTooltip="Close file" aria-label="Close file"><mat-icon>close</mat-icon></button>
+    }
+    <input #fileInput type="file" hidden [accept]="ACCEPT" (change)="onFileChosen($event)">
+
+    @if (menuOpen && sheet) {
+      <div class="pop" data-pop>
+        <h4>"{{ sheet.name }}"{{ filtered ? ' · ' + view.length + ' matching rows' : '' }}</h4>
+        @for (x of EXPORTS; track x.id) {
+          <div class="mi">
+            <span class="t">{{ x.label }}<small>{{ x.hint }}</small></span>
+            <button matIconButton [class.done]="copied() === x.id" (click)="copyExport(x.id)" [matTooltip]="'Copy as ' + x.label" [attr.aria-label]="'Copy as ' + x.label">
+              <mat-icon>{{ copied() === x.id ? 'check' : 'content_copy' }}</mat-icon>
+            </button>
+            <button matIconButton (click)="downloadExport(x.id)" [matTooltip]="'Download .' + x.ext" [attr.aria-label]="'Download .' + x.ext"><mat-icon>download</mat-icon></button>
+          </div>
+        }
+        <hr>
+        <h4>Whole workbook</h4>
+        <button class="mi" (click)="downloadAllJson()"><span class="t">All sheets as JSON<small>{{ '{' }} "Sheet name": [rows…] {{ '}' }}</small></span><mat-icon class="ic-18">download</mat-icon></button>
+        <button class="mi" (click)="saveXlsx()"><span class="t">Save as .xlsx<small>Convert .xls, .ods or .csv to a modern Excel file</small></span><mat-icon class="ic-18">table_view</mat-icon></button>
+        <hr>
+        <h4>Open sheet in</h4>
+        <button class="mi" (click)="sendTo('/json-to-table')"><span class="t">JSON to Table<small>Edit cells and reshape</small></span><mat-icon class="ic-18">arrow_forward</mat-icon></button>
+        <button class="mi" (click)="sendTo('/csv-to-json')"><span class="t">CSV ⇄ JSON<small>Column types, nesting, NDJSON</small></span><mat-icon class="ic-18">arrow_forward</mat-icon></button>
+      </div>
+    }
+  </app-tool-header>
+
+  @if (!book) {
+    <div class="start">
+      <div class="drop">
+        <mat-icon class="ic-32">table</mat-icon>
+        <strong>{{ loading ? 'Reading ' + fileName + '…' : 'Drop a spreadsheet here' }}</strong>
+        <span>.xlsx · .xlsm · .xlsb · .xls · .ods · .csv</span>
+        <button matButton="filled" (click)="fileInput.click()" [disabled]="loading"><mat-icon>upload_file</mat-icon> Choose file</button>
+      </div>
+      <span class="or">or make an Excel file: paste CSV, TSV or a JSON array</span>
+      <mat-form-field class="paste" appearance="outline" subscriptSizing="dynamic">
+        <textarea matInput [value]="pasteText" (input)="pasteText = $any($event.target).value; pasteError = ''" spellcheck="false" aria-label="CSV, TSV or JSON to convert"
+                  placeholder='name,city,postcode&#10;Emma,London,SW1A 1AA&#10;&#10;or [{"name": "Emma", "city": "London"}]'></textarea>
+      </mat-form-field>
+      @if (pasteError) { <span class="err">{{ pasteError }}</span> }
+      <button matButton="outlined" (click)="fromPaste()" [disabled]="!pasteText.trim()"><mat-icon>table_view</mat-icon> Create workbook</button>
+      @if (loadError) { <span class="err">{{ loadError }}</span> }
+    </div>
+  } @else {
+    <div class="bar dense">
+      <mat-form-field class="q" appearance="outline" subscriptSizing="dynamic">
+        <mat-icon matPrefix class="ic-18">search</mat-icon>
+        <input matInput placeholder="Filter rows…" aria-label="Filter rows" [value]="query" (input)="setQuery($any($event.target).value)" (keydown.escape)="setQuery('')">
+      </mat-form-field>
+      <mat-slide-toggle [checked]="header" (change)="toggleHeader()" matTooltip="Use the first row as column names (affects JSON and SQL keys)">First row is header</mat-slide-toggle>
+      <span class="spacer"></span>
+      @if (sheet?.truncatedCols) { <span class="muted" style="color: var(--app-warn-ink);"><mat-icon class="ic-14" style="vertical-align: -2px;">warning</mat-icon> Showing the first 500 columns</span> }
+      <span class="muted">{{ filtered ? view.length.toLocaleString() + ' of ' : '' }}{{ dataRowCount.toLocaleString() }} rows · {{ sheet?.cols }} columns</span>
+    </div>
+
+    <mat-tab-nav-panel #sheetPanel>
+    <div class="grid" #grid tabindex="0" (scroll)="onScroll()" (keydown)="onGridKey($event)">
+      @if (sheet && sheet.cols) {
+        <table [style.width.px]="tableWidth">
+          <colgroup><col [style.width.px]="rnWidth">@for (w of widths; track $index) { <col [style.width.px]="w"> }</colgroup>
+          <thead>
+            <tr>
+              <th class="rn"></th>
+              @for (c of colIdx; track c) {
+                <th (click)="sortBy(c)" [title]="'Sort by ' + headLabel(c)">
+                  <small>{{ letter(c) }}</small>{{ header ? names[c] : '' }}
+                  @if (sortCol === c) { <mat-icon class="ic-14">{{ sortDir === 1 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon> }
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @if (padTop) { <tr [style.height.px]="padTop"><td [attr.colspan]="sheet.cols + 1" style="border: none; padding: 0;"></td></tr> }
+            @for (r of visible; track r) {
+              <tr>
+                <td class="rn">{{ sheet.r0 + r + 1 }}</td>
+                @for (c of colIdx; track c) {
+                  <td [class.num]="numeric[c]" [class.sel]="sel?.r === r && sel?.c === c" (click)="select(r, c)" [title]="sheet.text[r][c]">
+                    @if (query && hit(sheet.text[r][c]); as parts) { {{ parts[0] }}<mark>{{ parts[1] }}</mark>{{ parts[2] }} } @else { {{ sheet.text[r][c] }} }
+                  </td>
+                }
+              </tr>
+            }
+            @if (padBottom) { <tr [style.height.px]="padBottom"><td [attr.colspan]="sheet.cols + 1" style="border: none; padding: 0;"></td></tr> }
+          </tbody>
+        </table>
+        @if (!view.length) { <div class="muted" style="padding: 16px;">{{ query ? 'No rows match "' + query + '".' : 'No data rows.' }}</div> }
+      } @else {
+        <div class="muted" style="padding: 16px;">This sheet is empty.</div>
+      }
+    </div>
+
+    <div class="status">
+      @if (sel && sheet) {
+        <b>{{ selAddress }}</b><span>{{ selKind }}</span>
+        <span class="val" [title]="selValue">{{ selFormula ? '=' + selFormula + '  →  ' : '' }}{{ selValue }}</span>
+        <button matButton class="dense" [class.done]="copied() === 'cell'" (click)="copyCell()">{{ copied() === 'cell' ? 'Copied' : 'Copy value' }}</button>
+      } @else {
+        <span>Click a cell to see its value and formula. Click a column header to sort.</span>
+      }
+    </div>
+
+    </mat-tab-nav-panel>
+
+    <nav mat-tab-nav-bar class="tabs dense" [tabPanel]="sheetPanel" mat-stretch-tabs="false" aria-label="Sheets">
+      @for (s of book.sheets; track $index; let i = $index) {
+        <a mat-tab-link [active]="i === active" [class.hid]="s.hidden" (click)="setSheet(i)" [matTooltip]="s.hidden ? 'Hidden sheet' : s.name">
+          @if (s.hidden) { <mat-icon class="ic-14">visibility_off</mat-icon> }{{ s.name }}
+        </a>
+      }
+    </nav>
+  }
+
+  <app-drop-zone message="Drop to open" (files)="open($event[0])" />
+</div>

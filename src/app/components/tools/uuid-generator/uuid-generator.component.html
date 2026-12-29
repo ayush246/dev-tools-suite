@@ -1,0 +1,45 @@
+<div class="page">
+
+  <!-- Header -->
+  <app-tool-header tool="/uuid-generator" subtitle="Generate v4 UUIDs — single or bulk">
+    <div class="line">
+      @if (uuids.length > 0) {
+        <span class="dim">{{ uuids.length }} generated</span>
+        <button matButton="outlined" (click)="copyAll()" [class.done]="copied() === 'all'">
+          <mat-icon>{{ copied() === 'all' ? 'check' : 'content_copy' }}</mat-icon>
+          {{ copied() === 'all' ? 'Copied!' : 'Copy All' }}
+        </button>
+        <button matButton class="tone-bad" (click)="clear()">
+          <mat-icon>delete</mat-icon> Clear
+        </button>
+      }
+    </div>
+  </app-tool-header>
+
+  <!-- Generate controls -->
+  <div class="bar">
+    <button matButton="filled" (click)="generateOne()">Generate UUID</button>
+    <div class="line">
+      <mat-form-field class="count" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Count</mat-label>
+        <input matInput type="number" [(ngModel)]="count" min="1" max="10000">
+      </mat-form-field>
+      <button matButton="outlined" (click)="generateBulk()">Generate Bulk</button>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="content">
+    @if (uuids.length === 0) {
+      <p class="waiting">Generated UUIDs will appear here...</p>
+    }
+    @for (uuid of uuids; track uuid) {
+      <div class="row">
+        <span class="uuid">{{ uuid }}</span>
+        <button matIconButton (click)="copyOne(uuid)" [class.done]="copied() === uuid" matTooltip="Copy" aria-label="Copy UUID">
+          <mat-icon>{{ copied() === uuid ? 'check' : 'content_copy' }}</mat-icon>
+        </button>
+      </div>
+    }
+  </div>
+</div>

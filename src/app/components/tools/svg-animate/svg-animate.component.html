@@ -1,0 +1,54 @@
+<div class="wrap">
+  <app-tool-header tool="/svg-animate" subtitle="Make a logo or icon move, then save it for a website or email">
+    @if (art()) {
+      <button matButton (click)="close()"><mat-icon>close</mat-icon>Close file</button>
+      <button matButton="outlined" (click)="saveGif()" [disabled]="making() >= 0 || !moving()"><mat-icon>gif_box</mat-icon>Download GIF</button>
+      <button matButton="filled" (click)="saveSvg()" [disabled]="!moving()"><mat-icon>download</mat-icon>Download SVG</button>
+    } @else { <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+  @if (!art()) {
+    <div class="start"><app-file-drop icon="animation" heading="Drop an SVG logo or icon here" hint="The file name ends in .svg. If you only have a JPG or PNG logo, ask your designer for the SVG." action="Choose an SVG" accept=".svg,image/svg+xml" [error]="error()" (file)="open($event)">
+      <textarea rows="1" (paste)="onPaste($event)" placeholder="Or paste SVG code here" aria-label="Paste SVG code"></textarea>
+    </app-file-drop>
+      <app-tool-guide [steps]="['Drop in a logo or icon.', 'Pick how it should move and watch it play.', 'Download it.']" [gets]="[['gif_box', 'A GIF for email, chat and slides'], ['animation', 'An animated SVG for websites, sharp at any size']]">
+        <svg class="demo" viewBox="0 0 240 110" width="240"><g fill="#4c66f5"><circle class="d1" cx="48" cy="55" r="20"/><rect class="d2" x="100" y="35" width="40" height="40" rx="8"/><path class="d3" d="m192 32 7 14.5 16 2.3-11.6 11.2 2.800 16-14.2-7.6L177.800 76l2.800-16L169 48.800l16-2.300z"/></g></svg>
+      </app-tool-guide></div>
+  } @else {
+    <div class="split">
+      <aside class="side">
+        <section class="card"><h3><i>1</i>Pick a movement</h3>
+          <p class="hint">Changing: <b>{{ part()?.name ?? 'the whole drawing' }}</b>@if (part()) { · <button class="link" (click)="sel.set(-1)">change everything</button> }</p>
+          @for (g of GROUPS; track g.title) {
+            <span class="dim">{{ g.title }}</span>
+            <div class="fx" role="radiogroup" [attr.aria-label]="g.title">@for (e of g.list; track e.id) { @if (e.id !== 'draw' || !part() || part()!.outline) { <button class="pick" role="radio" [attr.aria-checked]="chosen() === e.id" [class.on]="chosen() === e.id" (click)="choose(e.id)"><mat-icon class="ic-24">{{ e.icon }}</mat-icon>{{ e.label }}</button> } }</div>
+          }
+        </section>
+        <section class="card"><h3><i>2</i>Set the speed</h3>
+          @if (chosen() !== 'none') {
+            <label class="f">{{ isLoop() ? 'One round takes' : 'Takes' }} {{ speed() }} seconds<mat-slider min="0.2" max="5" step="0.1"><input matSliderThumb [value]="speed()" (valueChange)="set({ length: $event })" aria-label="How long it takes"></mat-slider></label>
+            @if (!isLoop()) {
+              @if (part(); as p) { <label class="f">Starts after {{ p.delay }} seconds<mat-slider min="0" max="6" step="0.1"><input matSliderThumb [value]="p.delay" (valueChange)="set({ delay: $event })" aria-label="Starts after"></mat-slider></label> }
+              @else if (parts().length > 1) { <label class="f">Wait {{ gap() }} seconds between parts<mat-slider min="0" max="1.5" step="0.05"><input matSliderThumb [value]="gap()" (valueChange)="setGap($event)" aria-label="Wait between parts"></mat-slider></label> }
+            }
+          }
+          <mat-button-toggle-group [value]="repeat()" (change)="repeat.set($event.value)" hideSingleSelectionIndicator aria-label="Play"><mat-button-toggle [value]="true">Play again and again</mat-button-toggle><mat-button-toggle [value]="false">Play once</mat-button-toggle></mat-button-toggle-group>
+          @if (repeat()) { <label class="f">Rest {{ pause() }} seconds before repeating<mat-slider min="0" max="5" step="0.5"><input matSliderThumb [value]="pause()" (valueChange)="pause.set($event)" aria-label="Rest before repeating"></mat-slider></label> }
+        </section>
+        @if (parts().length > 1) { <section class="card"><h3><i>3</i>Change one part only</h3><p class="hint">Optional. Click a part here or in the drawing.</p>
+          <div class="parts"><button class="pick" [class.on]="sel() < 0" (click)="sel.set(-1)"><mat-icon class="ic-20">select_all</mat-icon>Everything</button>
+            @for (p of parts(); track p.id) { <button class="pick" [class.on]="sel() === p.id" (click)="sel.set(p.id)" (mouseenter)="spot(p.id)" (mouseleave)="spot(-1)"><mat-icon class="ic-20">{{ icon(p) }}</mat-icon><span>{{ p.name }}<span>{{ effect(p) }}</span></span></button> }</div></section> }
+        <section class="card"><details class="more"><summary>GIF size and background</summary><div class="group"><mat-button-toggle-group [value]="width()" (change)="width.set($event.value)" hideSingleSelectionIndicator aria-label="GIF width"><mat-button-toggle [value]="240">Small</mat-button-toggle><mat-button-toggle [value]="480">Medium</mat-button-toggle><mat-button-toggle [value]="800">Large</mat-button-toggle></mat-button-toggle-group>
+          <label class="f row">Background<input #bg type="color" [value]="back()" (input)="back.set(bg.value)"></label></div></details></section>
+      </aside>
+      <section class="main">
+        @if (making() >= 0) { <div class="card"><p>Making the GIF…</p><mat-progress-bar [value]="making()" /></div> }
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        @if (art()!.removed) { <p class="note"><mat-icon class="ic-16">shield</mat-icon>Code or links to other websites were taken out of this file to keep it safe.</p> }
+        <div class="stage" [style.background]="back()"><div #host class="art" (click)="hit($event)" [style.aspect-ratio]="art()!.w + ' / ' + art()!.h"></div></div>
+        <div class="bar2"><button matButton="tonal" (click)="played.set(played() + 1)"><mat-icon>replay</mat-icon>Play again</button><span class="hint">{{ moving() ? length() + ' seconds long' : 'Nothing moves yet' }}. Click a part of the drawing to change only that part.</span></div>
+        <p class="hint">Use the SVG on a website, where it stays sharp at any size. Use the GIF in email, chat and slides, which don't play animated SVGs.@if (length() > 12) { The GIF stops at 12 seconds. }</p>
+      </section>
+    </div>
+  }
+  <app-drop-zone message="Drop an SVG to open it" (files)="open($event[0])" />
+</div>

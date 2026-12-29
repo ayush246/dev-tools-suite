@@ -1,0 +1,13 @@
+:host { display: block; padding: 8px 16px 12px; font-size: 14px; color: var(--mat-sys-on-surface-variant); }
+.top { display: flex; align-items: center; gap: 6px; }
+.top b { font-weight: 500; color: var(--mat-sys-on-surface); }
+.why { margin: 4px 0 8px; line-height: 16px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 4px 0 12px; border-radius: 6px; font: 500 12px var(--app-mono, monospace);
+  color: var(--mat-sys-on-secondary-container); background: var(--mat-sys-secondary-container); }
+.chip button { display: inline-flex; border: none; background: none; padding: 2px; cursor: pointer; color: inherit; border-radius: 999px; }
+.chip button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+input { flex: 1; min-width: 160px; height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--mat-sys-outline-variant); outline: none;
+  font: 14px var(--app-mono, monospace); color: var(--mat-sys-on-surface); background: var(--mat-sys-surface-container-lowest); }
+input:focus { border-color: var(--mat-sys-primary); }
+.err { color: var(--mat-sys-error); font-size: 12px; margin-top: 4px; }

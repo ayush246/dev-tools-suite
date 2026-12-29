@@ -1,0 +1,324 @@
+<div class="wrap" tabindex="-1">
+  <app-tool-header tool="/stopwatch" subtitle="Focus sessions, time tracking, stopwatch and countdown">
+    <mat-button-toggle-group [value]="tab" (change)="setTab($event.value)" hideSingleSelectionIndicator aria-label="Mode">
+      <mat-button-toggle value="focus" matTooltip="Pomodoro-style focus sessions with breaks">
+        Focus @if (focus.status === 'running' && tab !== 'focus') { <span class="live"></span> }
+      </mat-button-toggle>
+      <mat-button-toggle value="track" matTooltip="Track time spent on tasks">
+        Track @if (track && tab !== 'track') { <span class="live"></span> }
+      </mat-button-toggle>
+      <mat-button-toggle value="stopwatch">
+        Stopwatch @if (sw.status === 'running' && tab !== 'stopwatch') { <span class="live"></span> }
+      </mat-button-toggle>
+      <mat-button-toggle value="countdown">
+        Countdown @if (cd.status === 'running' && tab !== 'countdown') { <span class="live"></span> }
+        @if (cd.status === 'done' && tab !== 'countdown') { <span class="live alert"></span> }
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+    <button matIconButton (click)="settingsOpen = !settingsOpen" matTooltip="Settings & shortcuts" aria-label="Settings & shortcuts" data-pop
+            [style.background]="settingsOpen ? 'color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent)' : null">
+      <mat-icon>tune</mat-icon>
+    </button>
+
+    @if (settingsOpen) {
+      <div class="pop" data-pop>
+        <section>
+          <h4>Focus sessions (minutes)</h4>
+          <div class="nums dense">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Focus</mat-label>
+              <input matInput type="number" min="1" max="180" [value]="settings.focusMin" (change)="setNum('focusMin', $event, 1, 180)"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Short break</mat-label>
+              <input matInput type="number" min="1" max="60" [value]="settings.shortMin" (change)="setNum('shortMin', $event, 1, 60)"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Long break</mat-label>
+              <input matInput type="number" min="1" max="90" [value]="settings.longMin" (change)="setNum('longMin', $event, 1, 90)"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Long break every</mat-label>
+              <input matInput type="number" min="2" max="12" [value]="settings.longEvery" (change)="setNum('longEvery', $event, 2, 12)"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Daily focus goal (hours)</mat-label>
+              <input matInput type="number" min="0.5" max="16" step="0.5" [value]="settings.goalMin / 60" (change)="setGoal($event)"></mat-form-field>
+          </div>
+        </section>
+        <section>
+          <div class="sw">
+            <label class="txt" for="fs-auto-break-button"><span>Start breaks automatically</span><small>When a focus session ends</small></label>
+            <mat-slide-toggle id="fs-auto-break" [checked]="settings.autoBreak" (change)="toggle('autoBreak')"></mat-slide-toggle>
+          </div>
+          <div class="sw">
+            <label class="txt" for="fs-auto-focus-button"><span>Start focus automatically</span><small>When a break ends</small></label>
+            <mat-slide-toggle id="fs-auto-focus" [checked]="settings.autoFocus" (change)="toggle('autoFocus')"></mat-slide-toggle>
+          </div>
+          <div class="sw">
+            <label class="txt" for="fs-sound-button"><span>Sound</span><small>Chime when a session or countdown ends</small></label>
+            <mat-slide-toggle id="fs-sound" [checked]="settings.sound" (change)="toggle('sound')"></mat-slide-toggle>
+          </div>
+          <div class="sw">
+            <label class="txt" for="fs-notify-button"><span>Desktop notifications</span><small>{{ notifyHint }}</small></label>
+            <mat-slide-toggle id="fs-notify" [checked]="settings.notify" (change)="toggleNotify($event.source)"></mat-slide-toggle>
+          </div>
+          <button matButton (click)="testChime()"><mat-icon>volume_up</mat-icon> Test sound</button>
+        </section>
+        <section>
+          <h4>Shortcuts</h4>
+          <div class="keys">
+            <kbd>Space</kbd><span>Start / pause (Track: stop)</span>
+            <kbd>N</kbd><span>Skip to next focus phase</span>
+            <kbd>+</kbd><span>Add 5 min (countdown: 1 min)</span>
+            <kbd>L</kbd><span>Lap (stopwatch)</span>
+            <span><kbd>1</kbd>–<kbd>4</kbd></span><span>Switch tabs</span>
+          </div>
+        </section>
+        <section class="hint" style="text-align: left;">Your log and settings stay in this browser only. Timers keep running when you switch tools or reload.</section>
+      </div>
+    }
+  </app-tool-header>
+
+  <div class="body">
+    <main class="stage">
+      <!-- ── FOCUS ── -->
+      @if (tab === 'focus') {
+        <mat-button-toggle-group class="dense" [value]="focus.phase" (change)="setPhase($event.value)" hideSingleSelectionIndicator aria-label="Phase">
+          @for (p of PHASES; track p) {
+            <mat-button-toggle [value]="p" [disabled]="focus.status !== 'idle' && focus.phase !== p">{{ PHASE_LABEL[p] }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+
+        <div class="dial">
+          <svg viewBox="0 0 120 120">
+            <circle class="bg" cx="60" cy="60" r="54"></circle>
+            <circle class="fg" cx="60" cy="60" r="54" [attr.stroke]="PHASE_COLOR[focus.phase]"
+                    [attr.stroke-dasharray]="RING" [attr.stroke-dashoffset]="RING * (1 - focusProgress)"></circle>
+          </svg>
+          <div class="in">
+            <div class="clock" [class.blink]="focus.status === 'paused'">{{ fmtClock(focusRemaining, true) }}</div>
+            <div class="sub">{{ focus.phase === 'focus' ? (focus.status === 'idle' ? 'Ready to focus' : 'Focusing') : PHASE_LABEL[focus.phase] }}</div>
+            <div class="dots" [matTooltip]="'Session ' + sessionInCycle + ' of ' + settings.longEvery + ' before a long break'">
+              @for (d of cycleDots; track $index) { <span [class.on]="d"></span> }
+            </div>
+          </div>
+        </div>
+
+        @if (focus.phase === 'focus') {
+          <mat-form-field class="intent" appearance="outline" subscriptSizing="dynamic">
+            <input matInput list="focus-recents" placeholder="What are you focusing on?" aria-label="What are you focusing on?" [value]="focus.intent"
+                   (input)="setIntent($any($event.target).value)" (keydown.enter)="focus.status === 'idle' && focusToggle()" maxlength="120">
+          </mat-form-field>
+        }
+
+        @if (notice) { <div class="notice">
+          <mat-icon class="ic-18">{{ focus.phase === 'focus' ? 'target' : 'coffee' }}</mat-icon>{{ notice }}
+        </div> }
+
+        <div class="row">
+          <button matIconButton (click)="resetFocus()" matTooltip="Reset this session" aria-label="Reset this session" [disabled]="focus.status === 'idle' && focus.remaining === focus.duration" disabledInteractive>
+            <mat-icon>rotate_left</mat-icon>
+          </button>
+          <button matButton="filled" class="main" (click)="focusToggle()">
+            <mat-icon>{{ focus.status === 'running' ? 'pause' : 'play_arrow' }}</mat-icon>
+            {{ focus.status === 'running' ? 'Pause' : focus.status === 'paused' ? 'Resume' : (focus.phase === 'focus' ? 'Start focus' : 'Start break') }}
+          </button>
+          <button matIconButton (click)="extendFocus()" matTooltip="Add 5 minutes (+)" aria-label="Add 5 minutes"><mat-icon>add</mat-icon></button>
+          <button matIconButton (click)="skipPhase()" [matTooltip]="focus.phase === 'focus' ? 'End focus now and take a break (N) — time so far is logged' : 'Skip break (N)'"
+                  [attr.aria-label]="focus.phase === 'focus' ? 'End focus now' : 'Skip break'">
+            <mat-icon>skip_next</mat-icon>
+          </button>
+        </div>
+        <div class="hint">{{ settings.focusMin }} min focus · {{ settings.shortMin }} min break · {{ settings.longMin }} min long break every {{ settings.longEvery }}</div>
+      }
+
+      <!-- ── TRACK ── -->
+      @if (tab === 'track') {
+        @if (track) {
+          <div class="now">
+            <span class="label">Tracking</span>
+            <div class="task">{{ track.label }}</div>
+            <div class="clock">{{ fmtClock(now - track.start) }}</div>
+            <div class="sub">since {{ fmtTime(track.start) }}</div>
+            <button matButton="filled" class="main stop" (click)="stopTask()"><mat-icon>stop</mat-icon> Stop</button>
+          </div>
+        } @else {
+          <div class="clock xl" style="color: var(--mat-sys-on-surface-variant);">0:00:00</div>
+          <div class="sub">Start a timer for what you're working on. Switching tasks stops the previous one.</div>
+        }
+
+        <form class="startrow" (submit)="$event.preventDefault(); startTask()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput list="focus-recents" [placeholder]="track ? 'Switch to another task…' : 'What are you working on? e.g. Write the monthly report'" aria-label="Task"
+                   [value]="trackInput" (input)="trackInput = $any($event.target).value" maxlength="120">
+          </mat-form-field>
+          <button matButton="filled" type="submit" [disabled]="!trackInput.trim()">
+            <mat-icon>play_arrow</mat-icon> {{ track ? 'Switch' : 'Start' }}
+          </button>
+        </form>
+
+        @if (recents.length) {
+          <div class="chips">
+            @for (r of recents; track r) {
+              <button [matButton]="track?.label === r ? 'tonal' : 'outlined'" (click)="startTask(r)" [matTooltip]="track?.label === r ? 'Running' : 'Track ' + r">
+                <mat-icon>play_arrow</mat-icon><span>{{ r }}</span>
+              </button>
+            }
+          </div>
+        }
+      }
+
+      <!-- ── STOPWATCH ── -->
+      @if (tab === 'stopwatch') {
+        <div class="clock xl">{{ swClock.main }}<span class="cs">.{{ swClock.cs }}</span></div>
+        <div class="row">
+          <button matIconButton (click)="resetSW()" matTooltip="Reset" aria-label="Reset" [disabled]="swElapsed === 0" disabledInteractive><mat-icon>rotate_left</mat-icon></button>
+          <button matButton="filled" class="main" (click)="toggleSW()">
+            <mat-icon>{{ sw.status === 'running' ? 'pause' : 'play_arrow' }}</mat-icon>
+            {{ sw.status === 'running' ? 'Pause' : (swElapsed > 0 ? 'Resume' : 'Start') }}
+          </button>
+          <button matIconButton (click)="lap()" matTooltip="Lap (L)" aria-label="Lap" [disabled]="sw.status !== 'running'" disabledInteractive><mat-icon>flag</mat-icon></button>
+        </div>
+        @if (sw.laps.length) {
+          <div class="laps">
+            <div class="laps-head">
+              <span class="label">{{ sw.laps.length }} laps</span>
+              <button matButton [class.done]="copied === 'laps'" (click)="copyLaps()">
+                <mat-icon>{{ copied === 'laps' ? 'check' : 'content_copy' }}</mat-icon> {{ copied === 'laps' ? 'Copied' : 'Copy' }}
+              </button>
+            </div>
+            <div class="laps-list">
+              @for (l of lapRows; track l.n) {
+                <div class="lap" [class.best]="l.best" [class.worst]="l.worst">
+                  <span>Lap {{ l.n }}</span><span>{{ l.total }}</span><span>{{ l.split }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+
+      <!-- ── COUNTDOWN ── -->
+      @if (tab === 'countdown') {
+        @if (cd.status === 'idle') {
+          <div class="chips">
+            @for (m of CD_PRESETS; track m) {
+              <button matButton="outlined" (click)="startCountdown(m * 60000)">{{ presetLabel(m) }}</button>
+            }
+          </div>
+          <form class="startrow" (submit)="$event.preventDefault(); startCountdown()" style="flex-wrap: wrap;">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" style="flex: 1 1 180px;">
+              <input matInput placeholder="Duration: 90, 1h30m, 2:30" aria-label="Duration" [value]="cdInput" (input)="cdInput = $any($event.target).value">
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" style="flex: 1 1 160px;">
+              <input matInput placeholder="Label (optional)" aria-label="Label" [value]="cd.label" (input)="cd.label = $any($event.target).value" maxlength="60">
+            </mat-form-field>
+            <button matButton="filled" type="submit" [disabled]="!cdParsed"><mat-icon>play_arrow</mat-icon> Start</button>
+          </form>
+          <div class="hint" [class.bad]="cdInput.trim() && !cdParsed">
+            {{ cdInput.trim() ? (cdParsed ? fmtDur(cdParsed) + ' — press Enter to start' : 'Try 25, 1h30m, 90s or 2:30') : 'Pick a preset or type a duration. Bare numbers are minutes.' }}
+          </div>
+        } @else {
+          <div class="dial">
+            <svg viewBox="0 0 120 120">
+              <circle class="bg" cx="60" cy="60" r="54"></circle>
+              <circle class="fg" cx="60" cy="60" r="54" [attr.stroke]="cd.status === 'done' ? 'var(--mat-sys-error)' : cdRemaining <= 10000 ? 'var(--app-warn)' : 'var(--app-blue)'"
+                      [attr.stroke-dasharray]="RING" [attr.stroke-dashoffset]="RING * (1 - cdProgress)"></circle>
+            </svg>
+            <div class="in">
+              @if (cd.status === 'done') {
+                <div class="clock over">+{{ fmtClock(now - cd.doneAt) }}</div>
+                <div class="sub bad" style="font-weight: 500;">Time's up{{ cd.label ? ' — ' + cd.label : '' }}</div>
+              } @else {
+                <div class="clock" [class.blink]="cd.status === 'paused'">{{ fmtClock(cdRemaining, true) }}</div>
+                <div class="sub">{{ cd.label || fmtDur(cd.duration) + ' timer' }}</div>
+              }
+            </div>
+          </div>
+          <div class="row">
+            <button matIconButton (click)="resetCountdown()" matTooltip="Reset" aria-label="Reset"><mat-icon>rotate_left</mat-icon></button>
+            @if (cd.status === 'done') {
+              <button matButton="filled" class="main" (click)="restartCountdown()"><mat-icon>play_arrow</mat-icon> Again</button>
+            } @else {
+              <button matButton="filled" class="main" (click)="toggleCountdown()">
+                <mat-icon>{{ cd.status === 'running' ? 'pause' : 'play_arrow' }}</mat-icon>
+                {{ cd.status === 'running' ? 'Pause' : 'Resume' }}
+              </button>
+            }
+            <button matIconButton (click)="extendCountdown()" matTooltip="Add 1 minute (+)" aria-label="Add 1 minute"><mat-icon>add</mat-icon></button>
+          </div>
+        }
+      }
+    </main>
+
+    <!-- ── DAY LOG ── -->
+    @if (tab === 'focus' || tab === 'track') {
+      <aside class="log">
+        <div class="lh">
+          <button matIconButton (click)="shiftDay(-1)" matTooltip="Previous day" aria-label="Previous day"><mat-icon>chevron_left</mat-icon></button>
+          <span class="day">{{ dayTitle(viewDay, now) }}</span>
+          <button matIconButton (click)="shiftDay(1)" [disabled]="isToday" disabledInteractive matTooltip="Next day" aria-label="Next day"><mat-icon>chevron_right</mat-icon></button>
+        </div>
+
+        <div class="sec">
+          <div class="big">{{ fmtDur(dayTotal) }}</div>
+          <div class="meta">tracked · {{ daySessions }} focus {{ daySessions === 1 ? 'session' : 'sessions' }}</div>
+          <div class="goal" [matTooltip]="'Daily focus goal: ' + fmtDur(settings.goalMin * 60000) + ' (change in Settings)'">
+            <div class="bar"><div [class.met]="dayFocus >= settings.goalMin * 60000" [style.width.%]="goalPct"></div></div>
+            <div class="meta"><span>{{ fmtDur(dayFocus) }} focused</span><span>goal {{ fmtDur(settings.goalMin * 60000) }}</span></div>
+          </div>
+        </div>
+
+        @if (dayTotals.length) {
+          <div class="sec">
+            @for (t of dayTotals.slice(0, 6); track t.label) {
+              <div class="tot">
+                <div class="t"><span [matTooltip]="t.label">{{ t.label }}</span><span>{{ fmtDur(t.ms) }}</span></div>
+                <div class="bar"><div [style.width.%]="t.ms / dayTotals[0].ms * 100"></div></div>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="divider"></div>
+        <div class="lh" style="padding: 8px 12px 4px 24px;">
+          <span class="label" style="flex: 1;">Log</span>
+          <button matIconButton [class.done]="copied === 'summary'" (click)="copySummary()" [disabled]="!dayEntries.length" disabledInteractive matTooltip="Copy summary (for stand-up or timesheet)" aria-label="Copy summary">
+            <mat-icon>{{ copied === 'summary' ? 'check' : 'content_copy' }}</mat-icon>
+          </button>
+          <button matIconButton (click)="downloadCsv()" [disabled]="!dayEntries.length" disabledInteractive matTooltip="Download this day as CSV" aria-label="Download this day as CSV">
+            <mat-icon>download</mat-icon>
+          </button>
+          <button matIconButton (click)="clearDay()" [disabled]="!dayEntries.length" disabledInteractive matTooltip="Clear this day's log" aria-label="Clear this day's log">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </div>
+
+        @if (isToday && track) {
+          <div class="ent running">
+            <span class="when">{{ fmtTime(track.start) }} – now</span>
+            <span class="what"><span class="k"><mat-icon class="ic-14" style="color: var(--app-green-ink)">play_arrow</mat-icon></span><span>{{ track.label }}</span></span>
+            <span class="dur">{{ fmtDur(now - track.start) }}</span>
+          </div>
+        }
+        @for (e of dayEntriesDesc; track e.id) {
+          <div class="ent">
+            <span class="when">{{ fmtTime(e.start) }} – {{ fmtTime(e.end) }}</span>
+            <span class="what">
+              <span class="k" [matTooltip]="e.kind === 'focus' ? (e.partial ? 'Focus session (ended early)' : 'Focus session') : 'Tracked'">
+                <mat-icon class="ic-14" [style.color]="e.kind === 'focus' ? 'var(--app-accent-ink)' : 'var(--app-blue-ink)'">{{ e.kind === 'focus' ? 'target' : 'timer' }}</mat-icon>
+              </span>
+              @if (editing === e.id) {
+                <input [value]="e.label" (keydown.enter)="rename(e, $any($event.target).value)" (keydown.escape)="editing = null"
+                       (blur)="rename(e, $any($event.target).value)" maxlength="120">
+              } @else {
+                <button class="name" (click)="startEdit(e)" matTooltip="Click to rename">{{ e.label }}</button>
+              }
+            </span>
+            <span class="dur">{{ fmtDur(e.ms) }}</span>
+            <button matIconButton class="del dense" (click)="deleteEntry(e)" matTooltip="Delete entry" aria-label="Delete entry"><mat-icon>close</mat-icon></button>
+          </div>
+        }
+        @if (!dayEntries.length && !(isToday && track)) {
+          <div class="empty">{{ isToday ? 'Nothing logged yet. Finished focus sessions and tracked tasks appear here.' : 'Nothing logged this day.' }}</div>
+        }
+      </aside>
+    }
+  </div>
+
+  <datalist id="focus-recents">
+    @for (r of recents; track r) { <option [value]="r"></option> }
+  </datalist>
+</div>

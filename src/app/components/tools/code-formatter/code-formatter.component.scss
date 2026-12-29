@@ -1,0 +1,8 @@
+@use '../shared/tool';
+.bar mat-form-field { width: 200px; }
+.panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+.panes .card { min-width: 0; min-height: 0; padding: 16px; gap: 12px; }
+.panes h3 { min-height: 40px; }
+.panes textarea { flex: 1; min-height: 0; resize: none; padding: 12px 16px; font: 14px/20px var(--app-mono); tab-size: 4; font-variant-ligatures: none; }
+.head { display: flex; align-items: center; gap: 8px; }
+@container (max-width: 900px) { .panes { flex: none; grid-template-columns: minmax(0, 1fr); } .panes textarea { flex: none; height: 320px; } }

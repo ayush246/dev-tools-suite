@@ -1,0 +1,194 @@
+<app-tool-header tool="/flowchart" subtitle="Draw a process and use it in Word, PowerPoint or an SOP">
+  <button matButton [matMenuTriggerFor]="files"><mat-icon>folder_open</mat-icon>My charts</button>
+  <button matButton [class.on]="panel()" (click)="panel() ? panel.set(false) : openPanel()"><mat-icon>format_list_bulleted</mat-icon>Write as a list</button>
+  <button matButton="filled" [matMenuTriggerFor]="out" [disabled]="!chart().nodes.length"><mat-icon>download</mat-icon>Download</button>
+</app-tool-header>
+
+<mat-menu #files="matMenu" class="wide">
+  <button mat-menu-item (click)="blank()"><mat-icon>add</mat-icon>New blank chart</button>
+  <button mat-menu-item [matMenuTriggerFor]="tpl"><mat-icon>shapes</mat-icon>New from a template</button>
+  <button mat-menu-item (click)="file.click()"><mat-icon>upload_file</mat-icon>Open a chart file</button>
+  @if (saved().length) {
+    <mat-divider />
+    @for (c of saved(); track c.id) {
+      <button mat-menu-item (click)="open(c)" [disabled]="c.id === chart().id"><mat-icon>{{ c.id === chart().id ? 'check' : 'account_tree' }}</mat-icon>{{ c.name }} <span class="when">{{ when(c.updated) }}</span></button>
+    }
+  }
+</mat-menu>
+<mat-menu #tpl="matMenu">
+  @for (t of TEMPLATES; track t.id) { <button mat-menu-item (click)="useTemplate(t)"><mat-icon>{{ t.icon }}</mat-icon>{{ t.name }}</button> }
+</mat-menu>
+<mat-menu #out="matMenu">
+  <button mat-menu-item (click)="save('copy')"><mat-icon>content_copy</mat-icon>Copy picture</button>
+  <button mat-menu-item (click)="save('png')"><mat-icon>image</mat-icon>Picture (PNG)</button>
+  <button mat-menu-item (click)="save('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF, one A4 page</button>
+  <button mat-menu-item (click)="save('svg')"><mat-icon>polyline</mat-icon>Sharp at any size (SVG)</button>
+  <mat-divider />
+  <button mat-menu-item (click)="save('file')"><mat-icon>save</mat-icon>Chart file, to edit or share</button>
+</mat-menu>
+<input #file type="file" accept=".flowchart,.json" class="nofile" (change)="openFile($event)" aria-hidden="true" tabindex="-1">
+
+<div class="body">
+  <nav class="rail" aria-label="Shapes">
+    <span class="cap">Click or drag</span>
+    @for (s of SHAPES; track s.id) {
+      <button (pointerdown)="paletteDown($event, s.id)" (click)="paletteClick(s.id)" [matTooltip]="s.hint" matTooltipPosition="right">
+        <svg viewBox="-2 -2 48 32" width="48" height="32" aria-hidden="true">
+          @let o = outline({ shape: s.id, x: 4, y: 2, w: 36, h: 24 });
+          @if (s.id === 'step' || s.id === 'start' || s.id === 'decision') { <path [attr.d]="o.d" [attr.fill]="colourOf(s.colour).fill" [attr.stroke]="colourOf(s.colour).line" stroke-width="1.5" /> }
+          @else {
+            @let big = outline({ shape: s.id, x: 0, y: 0, w: 108, h: 72 });
+            <g transform="translate(4 2) scale(.3333)"><path [attr.d]="big.d" [attr.fill]="colourOf(s.colour).fill" [attr.stroke]="colourOf(s.colour).line" stroke-width="4.5" />@if (big.extra) { <path [attr.d]="big.extra" fill="none" [attr.stroke]="colourOf(s.colour).line" stroke-width="4.5" /> }</g>
+          }
+        </svg>{{ s.label }}
+      </button>
+    }
+  </nav>
+
+  @if (panel()) {
+    <section class="panel" aria-label="Write as a list">
+      <header><h3>Write as a list</h3><button matIconButton (click)="panel.set(false)" aria-label="Close"><mat-icon>close</mat-icon></button></header>
+      <div class="seg" role="group" aria-label="Kind of chart">
+        <button [class.on]="mode() === 'steps'" [attr.aria-pressed]="mode() === 'steps'" (click)="mode.set('steps')">Process</button>
+        <button [class.on]="mode() === 'tree'" [attr.aria-pressed]="mode() === 'tree'" (click)="mode.set('tree')">Organisation chart</button>
+      </div>
+      <textarea class="steps" [value]="draft()" (input)="draft.set($any($event.target).value)" (keydown)="stepKey($event)" spellcheck="true" aria-label="Your list"
+        [placeholder]="mode() === 'steps' ? 'Order comes in\nIs the item in stock?\n  No: Order more\nPack the parcel\nSend it to the customer' : 'Managing Director\n  Head of Sales\n    Sales team\n  Head of Finance'"></textarea>
+      <ul class="tips">
+        @if (mode() === 'steps') {
+          <li>One step on each line</li>
+          <li>End a question with <b>?</b></li>
+          <li>Below it, write <b>Yes:</b> or <b>No:</b> and what happens</li>
+          <li>To loop back, write <b>Go to</b> and the step’s name</li>
+        } @else {
+          <li>One person or team on each line</li>
+          <li>Press Tab to place someone under the line above</li>
+        }
+      </ul>
+      <footer>
+        <button matButton (click)="example()">Try an example</button>
+        <button matButton="filled" [disabled]="!draft().trim()" (click)="fromText()">{{ chart().nodes.length ? 'Replace chart' : 'Make chart' }}</button>
+      </footer>
+    </section>
+  }
+
+  <main class="stage">
+    <svg #svg class="cv" tabindex="0" [attr.font-family]="FONT" aria-label="Chart" role="application" [class.panning]="drag()?.kind === 'pan'" [class.linking]="drag()?.kind === 'link' || drag()?.kind === 'end'"
+      (pointerdown)="down($event)" (dblclick)="dbl($event)" (wheel)="wheel($event)">
+      @let v = view();
+      <defs><pattern id="fc-dots" patternUnits="userSpaceOnUse" [attr.width]="20 * v.z" [attr.height]="20 * v.z" [attr.x]="v.x" [attr.y]="v.y"><circle cx="1" cy="1" r="1" fill="#d3d7de" /></pattern></defs>
+      <rect width="100%" height="100%" fill="#f8f9fb" />
+      @if (v.z > 0.45) { <rect width="100%" height="100%" fill="url(#fc-dots)" /> }
+      <g [attr.transform]="'translate(' + v.x + ' ' + v.y + ') scale(' + v.z + ')'">
+        @for (e of chart().edges; track e.id) {
+          @let r = routes().get(e.id);
+          @if (r) {
+            @let d = pathOf(r.pts);
+            <g [attr.data-edge]="e.id" class="edge" [class.on]="selEdge() === e.id">
+              <path [attr.d]="d" class="hit" />
+              <path [attr.d]="d" class="wire" [attr.stroke-dasharray]="e.dashed ? '6 5' : null" />
+              @if (!e.plain) { <path [attr.d]="arrowOf(r)" class="arrow" /> }
+            </g>
+          }
+        }
+        @for (n of chart().nodes; track n.id) {
+          @let o = outline(n); @let c = colourOf(n.colour); @let m = textCentre(n); @let ls = linesOf(n);
+          <g [attr.data-node]="n.id" class="node" [class.on]="sel().has(n.id)">
+            <path [attr.d]="o.d" [attr.fill]="c.fill" [attr.stroke]="c.line" stroke-width="1.5" stroke-linejoin="round" />
+            @if (o.extra) { <path [attr.d]="o.extra" fill="none" [attr.stroke]="c.line" stroke-width="1.5" /> }
+            @if (editing()?.id !== n.id) {
+              <text font-size="14" text-anchor="middle" [attr.fill]="INK">@for (l of ls; track $index) {<tspan [attr.x]="m.x" [attr.y]="m.y - (ls.length - 1) * LINE / 2 + 5 + $index * LINE">{{ l }}</tspan>}</text>
+            }
+            @if (sel().has(n.id)) { <path [attr.d]="o.d" class="ring-sel" [attr.stroke-width]="2.5 / v.z" /> }
+          </g>
+        }
+        @for (e of chart().edges; track e.id) {
+          @let r = routes().get(e.id);
+          @if (r && e.label && editing()?.id !== e.id) {
+            @let l = labelBox(r, e.label);
+            <g [attr.data-edge]="e.id" class="lab"><rect [attr.x]="l.x" [attr.y]="l.y" [attr.width]="l.w" [attr.height]="l.h" rx="4" fill="#f8f9fb" /><text [attr.x]="l.x + l.w / 2" [attr.y]="l.y + 14.5" font-size="13" text-anchor="middle" [attr.fill]="INK">{{ e.label }}</text></g>
+          }
+        }
+        @if (target(); as t) { <path [attr.d]="outline(t).d" class="target" [attr.stroke-width]="4 / v.z" /> }
+        @if (linkPath()) { <path [attr.d]="linkPath()" class="link" [attr.stroke-width]="2 / v.z" /> }
+        @for (g of guides(); track $index) {
+          @if (g.x !== undefined) { <line class="guide" [attr.x1]="g.x" [attr.x2]="g.x" [attr.y1]="g.a" [attr.y2]="g.b" [attr.stroke-width]="1 / v.z" /> } @else { <line class="guide" [attr.y1]="g.y" [attr.y2]="g.y" [attr.x1]="g.a" [attr.x2]="g.b" [attr.stroke-width]="1 / v.z" /> }
+        }
+        @if (handles(); as n) {
+          @if (drag()?.kind !== 'link') {
+            @for (s of SIDES; track s) {
+              @let p = handleAt(n, s);
+              <g [attr.data-add]="s" class="plus" [attr.transform]="'translate(' + p.x + ' ' + p.y + ') scale(' + 1 / v.z + ')'"><title>Click to add a step {{ sideName(s) }}. Drag to join another shape.</title><circle r="14" fill="transparent" /><circle r="9" class="dot" /><path d="M-4 0H4M0 -4V4" /></g>
+            }
+            <rect [attr.data-size]="n.id" class="grip" [attr.x]="n.x + n.w - 5 / v.z" [attr.y]="n.y + n.h - 5 / v.z" [attr.width]="10 / v.z" [attr.height]="10 / v.z" rx="2"><title>Drag to resize</title></rect>
+          }
+        }
+        @if (edge(); as e) {
+          @if (routes().get(e.id); as r) { @for (x of ends(r); track x.which) { <circle [attr.data-end]="x.which" class="endp" [attr.cx]="x.p.x" [attr.cy]="x.p.y" [attr.r]="6 / v.z" [attr.stroke-width]="2 / v.z"><title>Drag to join a different shape</title></circle> } }
+        }
+        @if (drag(); as d) { @if (d.kind === 'box') { @let b = rect(d.start, d.end); <rect class="band" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" [attr.stroke-width]="1 / v.z" /> } }
+      </g>
+    </svg>
+
+    @if (editBox(); as b) {
+      <textarea class="edit" [class.lab]="editing()?.edge" [value]="editing()!.text" (input)="typed($event)" (keydown)="editKey($event)" (blur)="stopEdit()" aria-label="Text"
+        [placeholder]="editing()?.edge ? 'Yes, No…' : 'Type here'" [style.left.px]="b.x" [style.top.px]="b.y" [style.width.px]="b.w" [style.height.px]="b.h" [style.font-size.px]="b.font" [style.line-height.px]="b.line" [style.padding.px]="b.pad"></textarea>
+    }
+
+    <div class="float top">
+      <input class="name" [value]="chart().name" (change)="rename($event)" (keydown.enter)="$any($event.target).blur()" maxlength="80" aria-label="Chart name" matTooltip="Rename this chart">
+      <span class="vr"></span>
+      <button matIconButton (click)="undo()" [disabled]="!canUndo()" matTooltip="Undo (Ctrl+Z)" aria-label="Undo"><mat-icon>undo</mat-icon></button>
+      <button matIconButton (click)="redo()" [disabled]="!canRedo()" matTooltip="Redo (Ctrl+Y)" aria-label="Redo"><mat-icon>redo</mat-icon></button>
+      @if (chart().nodes.length) {
+        <span class="vr"></span>
+        <button matButton [matMenuTriggerFor]="arr" matTooltip="Arrange the shapes neatly"><mat-icon>automation</mat-icon>Tidy up</button>
+        <button matIconButton (click)="deleteChart()" matTooltip="Delete this chart" aria-label="Delete this chart"><mat-icon>delete</mat-icon></button>
+      }
+    </div>
+    <mat-menu #arr="matMenu">
+      <button mat-menu-item (click)="tidy('TB')"><mat-icon>arrow_downward</mat-icon>Top to bottom</button>
+      <button mat-menu-item (click)="tidy('LR')"><mat-icon>arrow_forward</mat-icon>Left to right</button>
+    </mat-menu>
+
+    <div class="float zoom">
+      <button matIconButton (click)="zoom(1 / 1.2)" matTooltip="Smaller" aria-label="Zoom out"><mat-icon>zoom_out</mat-icon></button>
+      <span>{{ (view().z * 100).toFixed(0) }}%</span>
+      <button matIconButton (click)="zoom(1.2)" matTooltip="Bigger" aria-label="Zoom in"><mat-icon>zoom_in</mat-icon></button>
+      <button matIconButton (click)="fitView()" matTooltip="See the whole chart" aria-label="See the whole chart"><mat-icon>fit_screen</mat-icon></button>
+    </div>
+
+    @if (bar(); as b) {
+      <div class="float bar" [class.up]="b.up" [style.left.px]="b.x" [style.top.px]="b.y" role="toolbar" aria-label="Selected">
+        @if (edge(); as e) {
+          @for (l of ['Yes', 'No']; track l) { <button class="tx" [class.on]="e.label === l" (click)="patchEdge({ label: e.label === l ? '' : l })">{{ l }}</button> }
+          <button matIconButton (click)="edit(e.id, true)" matTooltip="Write on this line" aria-label="Write on this line"><mat-icon>edit</mat-icon></button>
+          <button matIconButton (click)="insert(e)" matTooltip="Add a step here" aria-label="Add a step here"><mat-icon>add</mat-icon></button>
+          <button matIconButton (click)="flip()" matTooltip="Point the other way" aria-label="Point the other way"><mat-icon>swap_horiz</mat-icon></button>
+          <button matIconButton (click)="patchEdge({ dashed: !e.dashed })" matTooltip="Dashed line" aria-label="Dashed line"><mat-icon>line_style</mat-icon></button>
+        } @else {
+          @if (one(); as n) { <button matIconButton (click)="edit(n.id)" matTooltip="Change the words" aria-label="Change the words"><mat-icon>edit</mat-icon></button> }
+          <button matIconButton [matMenuTriggerFor]="shp" matTooltip="Change shape" aria-label="Change shape"><mat-icon>shapes</mat-icon></button>
+          <button matIconButton [matMenuTriggerFor]="col" matTooltip="Change colour" aria-label="Change colour"><mat-icon>palette</mat-icon></button>
+          <button matIconButton (click)="duplicate()" matTooltip="Make a copy" aria-label="Make a copy"><mat-icon>content_copy</mat-icon></button>
+        }
+        <button matIconButton (click)="del()" matTooltip="Delete" aria-label="Delete"><mat-icon>delete</mat-icon></button>
+      </div>
+    }
+    <mat-menu #shp="matMenu">@for (s of SHAPES; track s.id) { <button mat-menu-item (click)="setShape(s.id)"><mat-icon>{{ s.icon }}</mat-icon>{{ s.label }}</button> }</mat-menu>
+    <mat-menu #col="matMenu">@for (c of COLOURS; track c.id) { <button mat-menu-item (click)="setColour(c.id)"><span class="sw" [style.background]="c.fill" [style.border-color]="c.line"></span>{{ c.label }}</button> }</mat-menu>
+
+    @if (!chart().nodes.length && !panel() && !drag()) {
+      <div class="hello">
+        <h2>How do you want to start?</h2>
+        <button class="big" (click)="openPanel()"><mat-icon>format_list_bulleted</mat-icon><span><b>Write the steps as a list</b>The chart is drawn for you. This is the quickest way.</span></button>
+        <button class="big" (click)="addShape('start')"><mat-icon>draw</mat-icon><span><b>Draw it yourself</b>Begin with one shape and click + to add the next.</span></button>
+        <h3>Or change a ready-made chart</h3>
+        <div class="tpls">@for (t of TEMPLATES; track t.id) { <button (click)="useTemplate(t)"><mat-icon>{{ t.icon }}</mat-icon>{{ t.name }}</button> }</div>
+      </div>
+    }
+    @if (chart().nodes.length === 1 && !editing()) { <p class="tip">Click the shape, then a <b>+</b> to add the next step</p> }
+  </main>
+</div>
+
+@if (drag(); as d) { @if (d.kind === 'new' && d.on) { <div class="ghost" [style.left.px]="d.x" [style.top.px]="d.y">{{ shapeOf(d.shape).label }}</div> } }

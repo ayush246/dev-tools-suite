@@ -1,0 +1,34 @@
+@for (g of groups(); track g.d) {
+  <div class="day">
+    <div class="date" (click)="store.go(g.d, 'day')">
+      <span class="n">{{ +g.d.slice(8) }}</span>
+      <span class="w">{{ wd(g.d) }}<br>{{ mon(g.d) }}
+        @if (rel(g.d); as r) { <br><span class="rel" [class.soft]="r !== 'Today'">{{ r }}</span> }
+      </span>
+    </div>
+    <div class="items">
+      @for (it of g.items; track it.key) {
+        <div class="it" [style.--c]="it.color" (click)="open(it)" tabindex="0" (keydown.enter)="open(it)">
+          <span class="tm">{{ when(it) }}</span>
+          <span class="bar"></span>
+          <div class="tt">
+            <b [class.hol]="it.kind === 'holiday'">
+              @if (it.kind === 'task') { <mat-icon>task_alt</mat-icon> } @else if (it.kind === 'holiday') { <mat-icon class="hol">celebration</mat-icon> }
+              {{ it.title }}
+              @if (it.ev && it.ev.repeat !== 'none') { <mat-icon [title]="repeatLabel(it.ev.repeat, it.ev.date)">repeat</mat-icon> }
+              @if (it.ev && it.ev.remind >= 0) { <mat-icon title="Reminder set">notifications</mat-icon> }
+            </b>
+            <div>{{ sub(it) }}</div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+} @empty {
+  <div class="empty">
+    <mat-icon>event_available</mat-icon>
+    <b style="color: var(--mat-sys-on-surface)">Nothing planned in the next 60 days</b>
+    <span>Add an event with the box above, e.g. "Team lunch friday 1pm".</span>
+  </div>
+}
+<div class="foot"><button matButton (click)="store.step(1)">Show the next 30 days<mat-icon iconPositionEnd>keyboard_arrow_down</mat-icon></button></div>

@@ -1,0 +1,56 @@
+// Keep in step with ROW_H in the component.
+$row-height: 32px;
+
+:host { display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative; }
+.scroller { flex: 1; min-height: 0; overflow: auto; outline: none; }
+table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td {
+  height: $row-height; box-sizing: border-box; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-right: 1px solid var(--mat-sys-surface-container-highest); border-bottom: 1px solid var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface); position: relative;
+}
+thead th { position: sticky; top: 0; z-index: 2; text-align: left; font-weight: 500; background: var(--app-solid-raised); user-select: none; padding: 0 4px 0 12px; }
+.hc { display: flex; align-items: center; gap: 6px; height: 100%; }
+.hl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.badge { flex-shrink: 0; font: 500 10px/16px var(--app-mono); padding: 0 4px; border-radius: 6px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); }
+.hb { --mat-icon-button-state-layer-size: 24px; --mat-icon-button-icon-size: 16px; --mat-icon-button-icon-color: var(--mat-sys-on-surface-variant); }
+.hb.on { --mat-icon-button-icon-color: var(--mat-sys-on-surface); background: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent); }
+.sorted { color: var(--app-accent-ink); display: flex; }
+.grip { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; }
+.grip:hover { background: color-mix(in srgb, var(--mat-sys-primary) 40%, transparent); }
+.rn { position: sticky; left: 0; z-index: 1; text-align: right; color: var(--mat-sys-outline); background: var(--app-solid); cursor: pointer; padding: 0 8px; }
+thead .rn { z-index: 3; background: var(--mat-sys-surface-container-high); cursor: default; }
+tr.picked td { background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent); }
+tr.picked .rn { color: var(--mat-sys-on-secondary-container); background: var(--mat-sys-secondary-container); }
+td.num { text-align: right; }
+td.sel { outline: 2px solid var(--mat-sys-primary); outline-offset: -2px; }
+td.ed::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 999px; background: var(--app-warn); }
+td.key { color: var(--app-blue-ink); font-family: var(--app-mono); font-size: 12px; }
+.null { color: var(--mat-sys-outline); font-style: italic; }
+.date { color: var(--app-data-teal); }
+.bool { font: 500 12px/16px var(--app-mono); padding: 1px 8px; border-radius: 6px; }
+.bool.t { color: var(--app-green-ink); background: var(--app-green-container); }
+.bool.f { color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; border: none; cursor: pointer;
+  font-size: 12px; color: var(--app-data-purple); background: var(--app-data-purple-container);
+}
+.chip.obj { color: var(--app-data-cyan); background: var(--app-data-cyan-container); }
+.chip:hover { filter: brightness(1.2); }
+.chip .go { font-size: 14px; line-height: 1; margin-left: 1px; }
+.chip.zero { color: var(--mat-sys-outline); background: var(--mat-sys-surface-container-highest); cursor: default; }
+mark { background: color-mix(in srgb, var(--mat-sys-primary) 35%, transparent); color: inherit; border-radius: 2px; }
+input.edit {
+  position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 0 8px; border: 2px solid var(--mat-sys-primary);
+  outline: none; font: inherit; color: var(--mat-sys-on-surface); background: var(--app-solid-raised); z-index: 1;
+}
+.add { margin: 8px 0 16px 8px; }
+.none { padding: 16px; font-size: 14px; color: var(--mat-sys-on-surface-variant); }
+
+.status { display: flex; gap: 12px; align-items: center; padding: 6px 16px; min-height: 22px; font-size: 12px; color: var(--mat-sys-on-surface-variant); border-top: 1px solid var(--mat-sys-outline-variant); flex-shrink: 0; }
+.status code { font: 12px var(--app-mono); color: var(--app-blue-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.status .val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mat-sys-on-surface); font-family: var(--app-mono); }
+.status button { flex-shrink: 0; }
+.status .ok { --mat-button-outlined-label-text-color: var(--app-green); }
+.status .danger { --mat-button-outlined-label-text-color: var(--mat-sys-error); }
+kbd { padding: 0 4px; border-radius: 6px; font: 12px var(--app-mono); background: var(--mat-sys-surface-container-high); border: 1px solid var(--mat-sys-outline-variant); }

@@ -1,0 +1,9 @@
+<button matIconButton [matMenuTriggerFor]="menu" matTooltip="Settings" aria-label="Settings">
+  <mat-icon>tune</mat-icon>
+  @if (!domains().length) { <span class="dot" aria-hidden="true"></span> }
+</button>
+<mat-menu #menu="matMenu" xPosition="before" class="org-settings-menu">
+  <div (click)="$event.stopPropagation()" (keydown)="keydown($event)" style="width: 340px">
+    <app-org-domains />
+  </div>
+</mat-menu>

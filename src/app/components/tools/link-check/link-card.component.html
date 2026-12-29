@@ -1,0 +1,39 @@
+@let r = report();
+@let rs = real();
+<div class="h" role="button" tabindex="0" [attr.aria-expanded]="open()" (click)="open.set(!open())" (keydown.enter)="open.set(!open())" (keydown.space)="$event.preventDefault(); open.set(!open())">
+  <span class="pill"><mat-icon class="ic-16">{{ ICON[r.verdict] }}</mat-icon>{{ verdictText(r.verdict) }}</span>
+  <div class="txt">
+    <div class="goes">
+      @if (r.valid) { Really goes to <b>{{ rs.name }}</b>@if (rs.looksLike) { <span class="like"> · made to look like <b>{{ r.imitates ? imitatesSite() : rs.looksLike }}</b></span> } }
+      @else { <b>{{ r.input.length > 80 ? r.input.slice(0, 80) + '…' : r.input }}</b> }
+    </div>
+    @if (!open() && r.reasons[0]; as top) { <div class="top">{{ top.title }}</div> }
+  </div>
+  <button matIconButton (click)="$event.stopPropagation(); copy(r.input)" (keydown.enter)="$event.stopPropagation()" [matTooltip]="copied() ? 'Copied' : 'Copy the link (as text)'" aria-label="Copy link"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+  <mat-icon class="chev">{{ open() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}</mat-icon>
+</div>
+@if (open()) {
+  <div class="b">
+    @if (r.valid) {
+      <div class="anat" aria-label="Parts of the address">
+        {{ r.anatomy.scheme }}@if (r.anatomy.userinfo) {<span class="user" title="Ignored by the browser">{{ r.anatomy.userinfo }}</span>}@for (p of subPieces(); track $index) {@if (p.odd) {<span class="odd" title="Not an English letter">{{ p.t }}</span>} @else {<span>{{ p.t }}</span>}}<span class="site">@for (p of sitePieces(); track $index) {@if (p.odd) {<span class="odd" title="Not an English letter">{{ p.t }}</span>} @else {<span>{{ p.t }}</span>}}</span>{{ r.anatomy.port }}<span class="rest">{{ short(r.anatomy.rest) }}</span>
+      </div>
+      @if (legend()) { <div class="legend">The highlighted part is the real website. Everything else can be chosen by whoever owns it.</div> }
+      @if (r.disguised) {
+        <div class="real"><mat-icon class="ic-18">visibility</mat-icon><span>The underlined letters only look like English letters. The real address is <code>{{ r.site }}</code>.</span></div>
+      }
+    }
+    <app-reason-list [reasons]="r.reasons" [limit]="3" />
+    @if (r.nested.length) {
+      <div class="nest">
+        @for (n of r.nested; track $index) {
+          <div class="nest-l"><mat-icon class="ic-18">subdirectory_arrow_right</mat-icon> Then passes you on to:</div>
+          <app-link-card [report]="n" [depth]="depth() + 1" />
+        }
+      </div>
+    }
+    @if (depth() === 0) {
+      <details><summary>Technical details</summary><ul>@for (t of allTech(); track $index) { <li>{{ t }}</li> }</ul></details>
+    }
+  </div>
+}

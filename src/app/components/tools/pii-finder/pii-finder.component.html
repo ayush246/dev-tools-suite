@@ -1,0 +1,196 @@
+<div class="wrap">
+  <app-tool-header tool="/pii-finder" subtitle="Find card numbers, ID numbers, bank details, phone numbers and other personal data before you share or keep a file">
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+    @if (active()) {
+      <button matButton (click)="clear()"><mat-icon>close</mat-icon>Clear</button>
+    }
+    <button matButton="filled" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>Open files</button>
+    <input #fileIn type="file" hidden multiple (change)="pick(fileIn)"
+           accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv,.docx,.docm,.pptx,.pptm,.pdf,.txt,.log,.json,.jsonl,.ndjson,.xml,.eml,.html,.htm,.md,.yaml,.yml,.vcf,.sql,text/*" />
+  </app-tool-header>
+  <div class="prog">@if (busy(); as b) { <mat-progress-bar mode="determinate" [value]="b.pct" aria-label="Checking" /> }</div>
+
+  <div class="body" [class.empty]="!active()">
+    <aside class="side">
+      <section class="card input-card">
+        <div class="ch">
+          <mat-icon class="ic-18">content_paste</mat-icon><span class="cht">Paste text here, or drop files (Excel, Word, PDF…)</span>
+          <span class="sp"></span>
+          @if (pasteSrc(); as ps) {
+            <span class="badge" [class.zero]="!ps.found.length" [matTooltip]="ps.found.length ? ps.found.length + ' found in the pasted text' : 'Nothing found in the pasted text'">{{ ps.found.length || '✓' }}</span>
+            @if (ps.found.length) {
+              <button matIconButton (click)="downloadMasked(ps)" matTooltip="Download the text with these details masked" aria-label="Download a masked copy"><mat-icon>download</mat-icon></button>
+            }
+          }
+          @if (paste()) {
+            <button matIconButton (click)="openInMasker()" matTooltip="Open this text in Data Masker to swap the details for fake ones" aria-label="Open in Data Masker"><mat-icon>domino_mask</mat-icon></button>
+          }
+        </div>
+        <textarea [value]="paste()" (input)="setPaste($any($event.target).value)" spellcheck="false" aria-label="Text to check"
+                  placeholder="Paste an email, a customer list, a chat or any text — it's checked as you type."></textarea>
+
+        @if (sources().length) {
+          <div class="fh"><mat-icon class="ic-18">folder_open</mat-icon><span>Files</span><span class="ct">{{ sources().length }}</span></div>
+          <div class="flist">
+            @for (s of sources(); track s.id) {
+              <div class="file" [class.err]="s.status === 'error'">
+                <mat-icon class="fi">{{ ICON[s.kind] }}</mat-icon>
+                <div class="fm">
+                  <div class="fn" [title]="s.name">{{ s.name }}</div>
+                  <div class="fs">
+                    @switch (s.status) {
+                      @case ('reading') { Checking… }
+                      @case ('error') { <span class="bad">{{ s.error }}</span> }
+                      @default {
+                        {{ sizeText(s.size) }}@if (partsText(s); as pt) { · {{ pt }} } · {{ checkedText(s) }} checked
+                      }
+                    }
+                  </div>
+                  @for (n of s.notes; track n) { <div class="fnote"><mat-icon class="ic-16">info</mat-icon>{{ n }}</div> }
+                </div>
+                @if (s.status === 'done') {
+                  <span class="badge" [class.zero]="!s.found.length" [matTooltip]="s.found.length ? s.found.length + ' found' : 'Nothing found'">{{ s.found.length || '✓' }}</span>
+                }
+                @if (canMask(s)) {
+                  <button matIconButton (click)="downloadMasked(s)" matTooltip="Download a masked copy" aria-label="Download a masked copy"><mat-icon>download</mat-icon></button>
+                }
+                <button matIconButton (click)="remove(s)" matTooltip="Remove" aria-label="Remove file"><mat-icon>close</mat-icon></button>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="cf">
+          <button matButton="outlined" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>Open files</button>
+          <span>Excel, CSV, Word, PowerPoint, PDF, emails and text. Several at once is fine.</span>
+        </div>
+      </section>
+    </aside>
+
+    <main class="main">
+      @if (!all().length && !busy()) {
+        <section class="intro">
+          <h3>What it looks for</h3>
+          <div class="grp">
+            <span class="rk r-high">High risk</span>
+            <div class="chips">
+              @for (t of TYPES; track t.id) { @if (t.risk === 'high') { <span class="chip">{{ t.label }}</span> } }
+              @if (!moreTypes()) {
+                <button class="chip more-chip" (click)="moreTypes.set(true)" [attr.aria-expanded]="false">and {{ otherCount }} more<mat-icon class="ic-16">keyboard_arrow_down</mat-icon></button>
+              }
+            </div>
+          </div>
+          @if (moreTypes()) {
+            @for (g of GROUPS; track g.risk) { @if (g.risk !== 'high') {
+              <div class="grp">
+                <span class="rk" [class]="'r-' + g.risk">{{ g.label }}</span>
+                <div class="chips">
+                  @for (t of TYPES; track t.id) { @if (t.risk === g.risk) { <span class="chip">{{ t.label }}</span> } }
+                </div>
+              </div>
+            } }
+          }
+          <p class="how"><mat-icon class="ic-18">lock</mat-icon><span>Read on this computer only. Values stay hidden until you choose to show them.</span></p>
+          <button class="link" (click)="example()"><mat-icon class="ic-18">wand_stars</mat-icon>Try it with made-up data</button>
+        </section>
+      } @else {
+        <section class="verdict" [class.ok]="!found().length" [class.bad]="highCount() > 0">
+          <mat-icon class="vi">{{ !found().length ? 'check_circle' : highCount() ? 'dangerous' : 'warning' }}</mat-icon>
+          <div>
+            <b>{{ busy() && !found().length ? 'Checking…' : verdict() }}</b>
+            @if (highCount()) {
+              <span>{{ highCount() }} {{ highCount() === 1 ? 'is' : 'are' }} high risk. Remove or mask {{ highCount() === 1 ? 'it' : 'them' }} before sharing.</span>
+            } @else if (found().length) {
+              <span>Nothing high risk. Share only with people who need these details.</span>
+            } @else if (!busy()) {
+              <span>It can't spot names or addresses in free text, so still give it a quick read.</span>
+            }
+          </div>
+        </section>
+
+        @if (tiles().length) {
+          <div class="tiles">
+            @for (x of tiles(); track x.t.id) {
+              <button class="tile" [class.on]="filter() === x.t.id" (click)="setFilter(x.t.id)" [attr.aria-pressed]="filter() === x.t.id">
+                <span class="dot" [class]="'r-' + x.t.risk"></span>
+                <b>{{ x.n.toLocaleString() }}</b>
+                <span class="tl">{{ x.t.label }}</span>
+              </button>
+            }
+          </div>
+
+          @if (filter(); as f) {
+            @if (f !== 'high') {
+              <p class="advice"><mat-icon class="ic-18">lightbulb</mat-icon>{{ PII[f].advice }}</p>
+            }
+          } @else if (found().length) {
+            <div class="advice">
+              <mat-icon class="ic-18">lightbulb</mat-icon>
+              <div>
+                <b>What to do</b>
+                <ul>
+                  @if (highCount()) {
+                    <li>Delete card numbers and CVVs — never keep them in files or email.</li>
+                    <li>Mask ID and account numbers to the last 4 characters.</li>
+                    <li>Keep personal data only as long as you need it.</li>
+                  } @else {
+                    <li>Share this only with people who need these details.</li>
+                    <li>Delete details you no longer need.</li>
+                    <li>Use "Download a masked copy" before sending it outside the team.</li>
+                  }
+                </ul>
+                @if (moreAdvice()) {
+                  <ul class="more-adv">
+                    <li>Card rules (PCI DSS) forbid storing card numbers or CVVs in spreadsheets, documents or email.</li>
+                    <li>Privacy laws such as GDPR say to collect only what you need and delete it when the job is done.</li>
+                    <li>Click a box above for advice on each type.</li>
+                  </ul>
+                } @else {
+                  <button class="link" (click)="moreAdvice.set(true)">More advice</button>
+                }
+              </div>
+            </div>
+          }
+
+          <div class="bar">
+            <button class="fchip" [class.on]="!filter()" (click)="filter.set(null)">All <span>{{ found().length.toLocaleString() }}</span></button>
+            @if (highCount()) { <button class="fchip" [class.on]="filter() === 'high'" (click)="setFilter('high')">High risk <span>{{ highCount() }}</span></button> }
+            <span class="sp"></span>
+            <mat-slide-toggle [checked]="reveal()" (change)="reveal.set($event.checked)">Show full values</mat-slide-toggle>
+            <button matButton="outlined" (click)="exportCsv()" matTooltip="A CSV of this list with values masked — safe to share"><mat-icon>download</mat-icon>Report</button>
+          </div>
+
+          <div class="tw">
+            <table>
+              <thead><tr><th>What</th><th>Value</th><th>Where</th><th>How sure</th></tr></thead>
+              <tbody>
+                @for (f of shown().slice(0, limit()); track $index) {
+                  <tr>
+                    <td><div class="ty"><span class="dot" [class]="'r-' + PII[f.m.type].risk"></span>{{ typeName(f.m.type) }}@if (f.m.note) { <span class="nt">{{ f.m.note }}</span> }</div></td>
+                    <td class="val">
+                      @let sn = snippet(f);
+                      <span class="ctx">{{ sn.pre }}</span><mark>{{ sn.val }}</mark><span class="ctx">{{ sn.post }}</span>
+                    </td>
+                    <td class="wh"><span class="src">{{ f.src.name }}</span>{{ f.seg.where }}</td>
+                    <td class="ck">
+                      @if (f.m.checked) { <span class="good" matTooltip="Its built-in check digit is correct, so this is almost certainly real"><mat-icon class="ic-16">verified</mat-icon>Confirmed</span> }
+                      @else { <span matTooltip="It has the right format, but there's no check digit to confirm it">Possible</span> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (shown().length > limit()) {
+              <div class="more">
+                Showing {{ limit().toLocaleString() }} of {{ shown().length.toLocaleString() }}.
+                <button matButton (click)="limit.set(limit() + 1000)">Show more</button>
+              </div>
+            }
+          </div>
+        }
+      }
+    </main>
+  </div>
+
+  <app-drop-zone message="Drop files to check them" (files)="addFiles($event)" />
+</div>

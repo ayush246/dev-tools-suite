@@ -1,0 +1,51 @@
+<div class="wrap">
+  <app-tool-header tool="/link-check" subtitle="See where a link really goes before you open it — nothing is opened or sent anywhere">
+    <button matButton (click)="text.set(EXAMPLE)"><mat-icon>star_shine</mat-icon> Try an example</button>
+    @if (text()) { <button matButton (click)="text.set('')"><mat-icon>delete_sweep</mat-icon> Clear</button> }
+    <button matButton="filled" (click)="paste()"><mat-icon>content_paste</mat-icon> Paste a link</button>
+    <app-org-settings #settings />
+  </app-tool-header>
+  <div class="body">
+    <section class="in">
+      <textarea [value]="text()" (input)="text.set($any($event.target).value)" spellcheck="false" aria-label="Links to check"
+                placeholder="Paste a link here — or several, or a whole message"></textarea>
+      <div class="note"><mat-icon class="ic-16">info</mat-icon> In Outlook or Gmail, right-click a link → "Copy link", then paste it here.</div>
+    </section>
+
+    <section class="out" aria-live="polite">
+      @if (reports().length) {
+        <div class="sum">
+          <b>{{ reports().length }} link{{ reports().length === 1 ? '' : 's' }}</b>
+          @if (counts().bad) { <span class="cnt bad">{{ counts().bad }} dangerous</span> }
+          @if (counts().warn) { <span class="cnt warn">{{ counts().warn }} be careful</span> }
+          @if (counts().ok) { <span class="cnt ok">{{ counts().ok }} look{{ counts().ok === 1 ? 's' : '' }} safe</span> }
+          @if (truncated()) { <span>· only the first {{ MAX }} are shown</span> }
+        </div>
+        @if (reports().length > 1) { <p class="hint">Click a link to see why.</p> }
+        <div class="list">
+          @for (r of reports(); track $index) { <app-link-card [report]="r" [legend]="$first" [expanded]="reports().length === 1" /> }
+        </div>
+        @if (!orgDomains().length) {
+          <p class="tip"><mat-icon class="ic-16">lightbulb</mat-icon><span>Tip: add your company's web address in <button class="link" (click)="settings.open()">Settings</button> so fakes of it are caught.</span></p>
+        }
+      } @else if (text().trim()) {
+        <div class="empty"><h3>No links found</h3><p>Paste a web address such as https://example.com/page, or text that contains one.</p></div>
+      } @else {
+        <div class="empty">
+          <h3>Where does a link really go?</h3>
+          <p>Paste a link on the left. It is checked without opening it.</p>
+          <div class="demo">https://paypal.com.account-verify.<span class="site">xyz-login.com</span>/account</div>
+          <p class="cap">Not PayPal: the real website is the highlighted part.</p>
+          <h4>What it checks</h4>
+          <ul class="tips">
+            <li>Look-alike names such as b00king or rnicrosoft</li>
+            <li>Brand names put at the front to fool you</li>
+            <li>Short links that hide where they go</li>
+            <li>Links that pass you on somewhere else</li>
+          </ul>
+          <p><button class="link" (click)="text.set(EXAMPLE)">Try an example</button></p>
+        </div>
+      }
+    </section>
+  </div>
+</div>

@@ -1,0 +1,21 @@
+<nav id="app-tree" aria-label="All tools">
+  <a class="top" routerLink="/" [class.on]="path() === '/'" [attr.aria-current]="path() === '/' ? 'page' : null" (click)="nav.closeDrawer()">
+    <mat-icon class="ic-18">home</mat-icon>Home
+  </a>
+  <div class="tree">
+    @for (g of groups(); track g.name; let i = $index) {
+      @let open = isOpen(g.name);
+      <button class="top" type="button" [class.in]="!open && here() === g.name" [attr.aria-expanded]="open" [attr.aria-controls]="'tree-' + i" (click)="toggle(g.name)">
+        <mat-icon class="ic-18">{{ g.icon }}</mat-icon><span>{{ g.name }}</span><i>{{ g.tools.length }}</i><mat-icon class="ic-18 arrow">chevron_right</mat-icon>
+      </button>
+      @if (open) {
+        <ul [id]="'tree-' + i">
+          @for (t of g.tools; track t.path) {
+            <li><a [routerLink]="t.path" [class.on]="path() === t.path" [attr.aria-current]="path() === t.path ? 'page' : null"
+                   (pointerenter)="nav.warm(t.path)" (focus)="nav.warm(t.path)" (click)="nav.closeDrawer()">{{ t.label }}</a></li>
+          }
+        </ul>
+      }
+    }
+  </div>
+</nav>

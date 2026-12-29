@@ -1,0 +1,28 @@
+<div class="scrim">
+  <div class="bar">
+    <mat-button-toggle-group class="tools" [value]="tool" (change)="tool = $event.value" hideSingleSelectionIndicator aria-label="Drawing tool">
+      @for (t of TOOLS; track t.id) {
+        <mat-button-toggle [value]="t.id" [matTooltip]="t.label + ' (' + t.key + ')'">
+          <mat-icon class="ic-16">{{ t.icon }}</mat-icon>{{ t.label }}<kbd>{{ t.key }}</kbd>
+        </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <mat-divider vertical></mat-divider>
+    @for (c of COLORS; track c) { <button class="sw" [class.on]="color === c" [style.background]="c" (click)="color = c" [attr.aria-label]="'Colour ' + c"></button> }
+    <mat-divider vertical></mat-divider>
+    <button matIconButton (click)="undo()" [disabled]="!shapes.length" disabledInteractive matTooltip="Undo (Ctrl+Z)" aria-label="Undo"><mat-icon>undo</mat-icon></button>
+    <button matIconButton (click)="redo()" [disabled]="!redoStack.length" disabledInteractive matTooltip="Redo (Ctrl+Shift+Z)" aria-label="Redo"><mat-icon>redo</mat-icon></button>
+    <span class="spacer"></span>
+    <button matButton (click)="copy()" matTooltip="Copy the annotated image, to paste into Jira, Slack or Teams"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon> {{ copied() ? 'Copied' : 'Copy image' }}</button>
+    <button matButton="outlined" (click)="cancelled.emit()">Cancel</button>
+    <button matButton="filled" (click)="finish()">Done</button>
+  </div>
+  <div class="area">
+    <canvas #cv (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up()" (pointercancel)="up()"></canvas>
+  </div>
+  <div class="tip">Drag to draw · Number adds 1, 2, 3… markers you can refer to in the steps · Blur hides names, emails, card or ID numbers</div>
+  @if (textAt) {
+    <input #txt class="txt" [style.left.px]="textAt.cx" [style.top.px]="textAt.cy - 17" placeholder="Type, then Enter"
+           (keydown.enter)="commitText($any($event.target).value)" (keydown.escape)="textAt = null" (blur)="commitText($any($event.target).value)">
+  }
+</div>

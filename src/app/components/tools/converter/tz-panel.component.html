@@ -1,0 +1,64 @@
+<div class="card">
+  <div class="bar">
+    <mat-form-field class="zone" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Time in</mat-label>
+      <input matInput [value]="baseQuery()" (input)="baseQuery.set($any($event.target).value)" (focus)="$any($event.target).select()" [matAutocomplete]="baseAc" aria-label="Base time zone">
+      <mat-autocomplete #baseAc (optionSelected)="setBase($event.option.value)" (closed)="baseQuery.set(cityOf(base()))">
+        @for (o of baseOptions(); track o.zone) { <mat-option [value]="o.zone">{{ o.label }}@if (o.match) {<span class="opt-sub">{{ o.match }}</span>}</mat-option> }
+      </mat-autocomplete>
+    </mat-form-field>
+    <mat-form-field class="date" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Date</mat-label>
+      <input matInput type="date" [value]="dateStr()" (change)="setDate($any($event.target).value)">
+    </mat-form-field>
+    <mat-form-field class="time" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Time</mat-label>
+      <input matInput type="time" [value]="timeStr()" (change)="setTime($any($event.target).value)">
+    </mat-form-field>
+    @if (live()) { <span class="live" matTooltip="Showing the current time; pick a date or time to plan ahead"><i></i>Now</span> }
+    @else { <button matButton="outlined" (click)="live.set(true)"><mat-icon>schedule</mat-icon>Back to now</button> }
+    <span class="sp"></span>
+    <mat-button-toggle-group [value]="saved().h12 ? '12' : '24'" (change)="setH12($event.value === '12')" hideSingleSelectionIndicator aria-label="Clock format">
+      <mat-button-toggle value="12">12 h</mat-button-toggle><mat-button-toggle value="24">24 h</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+</div>
+
+<div class="card">
+  @for (r of rows(); track r.zone) {
+    <div class="row">
+      <div class="who">
+        <div class="txt">
+          <div class="city">@if (r.zone === base()) {<mat-icon class="ic-14" matTooltip="Times below are converted from here">my_location</mat-icon> }{{ r.city }}</div>
+          <div class="clock">{{ r.time }}<small>{{ r.abbr }}</small></div>
+          <div class="day">{{ r.date }}@if (r.dayDiff) { · <b>{{ r.dayDiff }}</b>} · {{ r.diff }}</div>
+        </div>
+        @if (r.zone !== base()) {
+          <button matIconButton (click)="setBase(r.zone)" matTooltip="Convert from this place" aria-label="Convert from this place"><mat-icon>my_location</mat-icon></button>
+        }
+        <button matIconButton (click)="remove(r.zone)" matTooltip="Remove" aria-label="Remove place"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="strip" role="group" [attr.aria-label]="'Hours in ' + r.city">
+        @for (c of r.cells; track $index) {
+          <div class="hr" [class.work]="c.kind === 'work'" [class.edge]="c.kind === 'edge'" [class.mid]="c.midnight" [class.sel]="$index === selHour()"
+               (click)="pickHour($index)" [title]="c.title">{{ c.label }}</div>
+        }
+      </div>
+    </div>
+  }
+  <div class="bar" style="margin-top: 12px">
+    <mat-form-field class="add" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Add a city or country, e.g. Dubai</mat-label>
+      <input #addIn matInput [value]="addQuery()" (input)="addQuery.set(addIn.value)" [matAutocomplete]="addAc" aria-label="Add a place">
+      <mat-autocomplete #addAc (optionSelected)="add($event.option.value); addIn.value = ''; addQuery.set('')">
+        @for (o of addOptions(); track o.zone) { <mat-option [value]="o.zone">{{ o.label }}@if (o.match) {<span class="opt-sub">{{ o.match }}</span>}</mat-option> }
+      </mat-autocomplete>
+    </mat-form-field>
+    <span class="sp"></span>
+    <div class="legend">
+      <span style="--k: color-mix(in srgb, var(--app-green) 40%, transparent)">Working hours 9–18</span>
+      <span style="--k: color-mix(in srgb, var(--app-warn) 30%, transparent)">Early or late 7–9, 18–22</span>
+      <span style="--k: var(--mat-sys-outline)">Night</span>
+    </div>
+  </div>
+</div>

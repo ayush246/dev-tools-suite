@@ -1,0 +1,17 @@
+<button type="button" class="badge" [class.open]="open()" cdkOverlayOrigin #origin="cdkOverlayOrigin" (click)="open.set(!open())"
+        [attr.aria-expanded]="open()" aria-haspopup="dialog" aria-label="Nothing leaves your computer" title="Nothing leaves your computer. Click to learn more.">
+  <mat-icon class="ic-16">lock</mat-icon><span class="lbl">Nothing leaves your computer</span>
+</button>
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()" [cdkConnectedOverlayPositions]="positions"
+             [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+             (backdropClick)="open.set(false)" (detach)="open.set(false)" (overlayKeydown)="$event.key === 'Escape' && open.set(false)">
+  <div class="panel" role="dialog" aria-label="How your data is handled">
+    <h3><mat-icon class="ic-20">verified_user</mat-icon>Your data stays on this computer</h3>
+    <ul>
+      <li><mat-icon class="ic-16">memory</mat-icon><span>Everything you <b>paste, type, open or drop</b> is handled inside this browser tab.</span></li>
+      <li><mat-icon class="ic-16">cloud_off</mat-icon><span>It is <b>never uploaded</b>, not to us and not to anyone else. The app only downloads its own program files.</span></li>
+      <li><mat-icon class="ic-16">save</mat-icon><span>My Tasks, My Calendar, Flowchart Maker, Notepad, Focus &amp; Time and Bug Report Builder keep your work <b>in this browser</b> so it is there next time. Other tools only remember your settings. Clearing your browser data removes them.</span></li>
+    </ul>
+    <p class="foot">Once you copy a result into email, chat or another app, that app's own privacy rules apply.</p>
+  </div>
+</ng-template>

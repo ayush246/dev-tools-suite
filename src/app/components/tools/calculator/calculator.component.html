@@ -1,0 +1,94 @@
+<ng-template #field let-key="key" let-label="label" let-hint="hint">
+  <label class="f fl"><span>{{ label }}</span><input #el class="in" inputmode="decimal" autocomplete="off" [value]="typed(key)" (input)="set(key, el.value)" [placeholder]="hint ?? ''"></label>
+</ng-template>
+
+<div class="wrap">
+  <app-tool-header tool="/calculator" subtitle="Percentages, discounts, tips, tax, loans, profit and age. Answers change as you type." />
+  <div class="split">
+    <aside class="side">
+      <div class="card jobs" role="radiogroup" aria-label="What do you want to work out?"><h3>What do you want to work out?</h3>
+        @for (j of JOBS; track j.id) {
+          <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="job.set(j.id)"><mat-icon class="ic-20">{{ j.icon }}</mat-icon><span>{{ j.label }}<span>{{ j.about }}</span></span></button>
+        }
+      </div>
+    </aside>
+
+    <section class="main" aria-live="polite">
+      @switch (job()) {
+        @case ('percent') {
+          <div class="card line"><span>What is</span><input #a class="in" inputmode="decimal" aria-label="Percent" [value]="v().p1" (input)="set('p1', a.value)"><span>% of</span><input #b class="in" inputmode="decimal" aria-label="Number" [value]="v().p2" (input)="set('p2', b.value)"><b>{{ num(percents().of) }}</b></div>
+          <div class="card line"><input #a class="in" inputmode="decimal" aria-label="Part" [value]="v().p3" (input)="set('p3', a.value)"><span>is what part of</span><input #b class="in" inputmode="decimal" aria-label="Whole" [value]="v().p4" (input)="set('p4', b.value)"><b>{{ num(percents().is) }}{{ percents().is === null ? '' : '%' }}</b></div>
+          <div class="card line"><span>From</span><input #a class="in" inputmode="decimal" aria-label="Before" [value]="v().p5" (input)="set('p5', a.value)"><span>to</span><input #b class="in" inputmode="decimal" aria-label="After" [value]="v().p6" (input)="set('p6', b.value)">
+            <b>@if (percents().change; as c) { {{ num(c < 0 ? -c : c) }}% {{ c < 0 ? 'less' : 'more' }} } @else { {{ percents().change === 0 ? 'No change' : '–' }} }</b></div>
+        }
+        @case ('discount') {
+          <div class="card"><div class="fields">
+            <ng-container *ngTemplateOutlet="field; context: { key: 'price', label: 'Price' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'off', label: 'Percent off' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'extra', label: 'Another percent off', hint: 'Optional' }" />
+          </div></div>
+          @if (sale(); as s) {
+            <div class="tiles"><div class="tile big"><b>{{ money(s.pay) }}</b><span>You pay</span></div><div class="tile"><b>{{ money(s.save) }}</b><span>You save</span></div><div class="tile"><b>{{ num(s.total) }}%</b><span>Off in total</span></div></div>
+            @if (v().extra) { <p class="hint">The second discount comes off the already lower price, so the two don't simply add up.</p> }
+          } @else { <p class="hint">Fill in a price, and a discount between 0 and 100.</p> }
+        }
+        @case ('tip') {
+          <div class="card"><div class="fields">
+            <ng-container *ngTemplateOutlet="field; context: { key: 'bill', label: 'Bill' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'tip', label: 'Tip, percent' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'people', label: 'People' }" />
+          </div>
+          <div class="quick">@for (p of ['10', '12.5', '15', '18', '20']; track p) { <button matButton="outlined" (click)="set('tip', p)">{{ p }}%</button> }</div></div>
+          @if (bill(); as s) {
+            <div class="tiles"><div class="tile big"><b>{{ money(s.each) }}</b><span>{{ s.people === 1 ? 'You pay' : 'Each person pays' }}</span></div><div class="tile"><b>{{ money(s.tip) }}</b><span>Tip</span></div><div class="tile"><b>{{ money(s.total) }}</b><span>Bill with tip</span></div></div>
+          } @else { <p class="hint">Fill in the bill and the tip.</p> }
+        }
+        @case ('tax') {
+          <div class="card">
+            <mat-button-toggle-group [value]="inside()" (change)="inside.set($event.value)" hideSingleSelectionIndicator aria-label="What to do"><mat-button-toggle [value]="false">Add tax</mat-button-toggle><mat-button-toggle [value]="true">Take tax out</mat-button-toggle></mat-button-toggle-group>
+            <div class="fields">
+              <ng-container *ngTemplateOutlet="field; context: { key: 'amount', label: inside() ? 'Price with tax' : 'Price without tax' }" />
+              <ng-container *ngTemplateOutlet="field; context: { key: 'rate', label: 'Tax rate, percent' }" />
+            </div></div>
+          @if (taxed(); as s) {
+            <div class="tiles"><div class="tile" [class.big]="inside()"><b>{{ money(s.net) }}</b><span>Without tax</span></div><div class="tile"><b>{{ money(s.tax) }}</b><span>Tax</span></div><div class="tile" [class.big]="!inside()"><b>{{ money(s.gross) }}</b><span>With tax</span></div></div>
+          } @else { <p class="hint">Fill in a price and a tax rate.</p> }
+        }
+        @case ('loan') {
+          <div class="card"><div class="fields">
+            <ng-container *ngTemplateOutlet="field; context: { key: 'loan', label: 'Amount borrowed' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'yearly', label: 'Yearly interest, percent' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'years', label: 'Years to pay back' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'more', label: 'Extra each month', hint: 'Optional' }" />
+          </div></div>
+          @if (loan(); as l) {
+            <div class="tiles"><div class="tile big"><b>{{ money(l.monthly) }}</b><span>Every month{{ v().more ? ', before the extra' : '' }}</span></div><div class="tile"><b>{{ money(l.interest) }}</b><span>Interest in total</span></div><div class="tile"><b>{{ money(l.total) }}</b><span>Paid back in total</span></div></div>
+            @if (saved(); as s) { <div class="verdict ok"><mat-icon class="ic-24">savings</mat-icon><div>The extra payments save {{ money(s.interest) }} in interest, and you finish {{ span(s.months) }} sooner.</div></div> }
+            <div class="card sheet"><div class="tbl"><table><thead><tr><th>Year</th><th class="r">Paid</th><th class="r">Of which interest</th><th class="r">Still owed</th></tr></thead>
+              <tbody>@for (y of l.years; track y.year) { <tr><td>{{ y.year }}</td><td class="r">{{ money(y.paid) }}</td><td class="r">{{ money(y.interest) }}</td><td class="r">{{ money(y.left) }}</td></tr> }</tbody></table></div></div>
+            <p class="hint">For a loan with a fixed rate and equal monthly payments. A lender may add fees or round differently.</p>
+          } @else { <p class="hint">Fill in the amount, the interest and up to 100 years.</p> }
+        }
+        @case ('margin') {
+          <div class="card"><h3>From the prices</h3><div class="fields">
+            <ng-container *ngTemplateOutlet="field; context: { key: 'cost', label: 'It costs you' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'sell', label: 'You sell it for' }" />
+          </div></div>
+          @if (earn(); as s) {
+            <div class="tiles"><div class="tile big"><b>{{ num(s.margin) }}{{ s.margin === null ? '' : '%' }}</b><span>Margin: profit as part of the price</span></div><div class="tile" [class.bad]="s.profit < 0"><b>{{ money(s.profit) }}</b><span>{{ s.profit < 0 ? 'Loss' : 'Profit' }} on each one</span></div><div class="tile"><b>{{ num(s.markup) }}{{ s.markup === null ? '' : '%' }}</b><span>Markup: profit on top of the cost</span></div></div>
+          } @else { <p class="hint">Fill in both prices.</p> }
+          <div class="card line"><span>To keep a margin of</span><input #w class="in" inputmode="decimal" aria-label="Margin you want" [value]="v().want" (input)="set('want', w.value)"><span>%, sell it for</span><b>{{ target() === null ? '–' : money(target()!) }}</b></div>
+        }
+        @case ('age') {
+          <div class="card"><div class="fields">
+            <label class="f fl"><span>Date of birth, or first day</span><input #b class="in" type="date" [value]="born()" (input)="born.set(b.value)"></label>
+            <label class="f fl"><span>On this day</span><input #o class="in" type="date" [value]="on()" (input)="on.set(o.value)"></label>
+          </div></div>
+          @if (age(); as a) {
+            <div class="tiles"><div class="tile big"><b>{{ count(a.years, 'year') }}</b><span>{{ count(a.months, 'month') }} and {{ count(a.days, 'day') }}</span></div><div class="tile"><b>{{ count(a.total, 'day') }}</b><span>In total</span></div><div class="tile"><b>{{ a.until ? count(a.until, 'day') : 'Today!' }}</b><span>Until the next birthday, {{ formatDay(a.next) }}</span></div></div>
+          } @else { <p class="hint">Choose two days, the earlier one first.</p> }
+        }
+      }
+    </section>
+  </div>
+</div>

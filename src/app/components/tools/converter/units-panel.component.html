@@ -1,0 +1,55 @@
+<nav class="cats" aria-label="What to convert">
+  @for (c of CATS; track c.id) {
+    <button class="cat" [class.on]="c.id === cat().id" (click)="setCat(c.id)"><mat-icon class="ic-20">{{ c.icon }}</mat-icon>{{ c.label }}</button>
+  }
+</nav>
+<div class="main">
+  <div class="card">
+    <div class="calc">
+      <div class="side">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Value</mat-label>
+          <input matInput class="val" inputmode="decimal" [value]="raw()" (input)="raw.set($any($event.target).value)" (focus)="$any($event.target).select()" aria-label="Value to convert">
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>From</mat-label>
+          <mat-select [value]="from().id" (selectionChange)="setPair($event.value, to().id)">
+            @for (x of cat().units; track x.id) { <mat-option [value]="x.id">{{ x.label }} ({{ x.sym }})</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <button matIconButton (click)="swap()" matTooltip="Swap units" aria-label="Swap units"><mat-icon>swap_horiz</mat-icon></button>
+      <div class="side">
+        <div class="res" (click)="copy(result(), 'main')" [matTooltip]="copied() === 'main' ? 'Copied' : 'Click to copy'">
+          <b>{{ value() === null ? '—' : fmt(result()) }}</b><span>{{ to().sym }}</span>
+          @if (copied() === 'main') { <mat-icon class="ic-16 ok">check</mat-icon> }
+        </div>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>To</mat-label>
+          <mat-select [value]="to().id" (selectionChange)="setPair(from().id, $event.value)">
+            @for (x of cat().units; track x.id) { <mat-option [value]="x.id">{{ x.label }} ({{ x.sym }})</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    @if (value() === null && raw().trim()) { <p class="formula" style="color: var(--mat-sys-error)">Type a number, e.g. 12.5</p> }
+    @else if (rate(); as r) { <p class="formula">1 {{ from().sym }} = {{ r }} {{ to().sym }}{{ from().note ? ' · ' + from().label + ' = ' + from().note : '' }}</p> }
+  </div>
+
+  <div class="card">
+    <div class="lh">
+      <h3>{{ fmt(value() ?? 0) }} {{ from().sym }} in other units</h3>
+      <mat-slide-toggle [checked]="all()" (change)="setAll($event.checked)">Show all units</mat-slide-toggle>
+    </div>
+    <div class="list">
+      @for (x of shown(); track x.id) {
+        <div class="item" [class.to]="x.id === to().id" (click)="setPair(from().id, x.id)" [title]="x.note ?? ''">
+          <div class="n"><b>{{ fmt(conv(x)) }} {{ x.sym }}</b><small>{{ x.label }}</small></div>
+          <button matIconButton [class.ok]="copied() === x.id" (click)="$event.stopPropagation(); copy(conv(x), x.id)" [matTooltip]="copied() === x.id ? 'Copied' : 'Copy number'" aria-label="Copy number">
+            <mat-icon>{{ copied() === x.id ? 'check' : 'content_copy' }}</mat-icon>
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>

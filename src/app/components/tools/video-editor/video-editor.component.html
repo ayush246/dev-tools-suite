@@ -1,0 +1,73 @@
+<div class="wrap">
+  <app-tool-header tool="/video-editor" subtitle="Cut a video, make it smaller, turn it into a GIF or save only its sound">
+    @if (m()) { <button matButton (click)="close()"><mat-icon>close</mat-icon>Close file</button> } @else { <button matButton (click)="example()" [disabled]="opening()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+  @if (m(); as v) {
+    <div class="split">
+      <aside class="side">
+        <div class="about"><mat-icon class="ic-24">{{ v.video ? 'movie' : 'music_note' }}</mat-icon><div><b class="file" [title]="name()">{{ name() }}</b><p class="hint">{{ fmt(v.duration) }}, {{ kb(size()) }}@if (v.video) {, {{ v.width }} × {{ v.height }}}</p></div></div>
+        <div class="card" role="radiogroup" aria-label="What do you need?"><h3><i>1</i>What do you need?</h3>
+          @for (j of JOBS; track j.id) { <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="pick(j.id)" [disabled]="j.id === 'sound' ? !v.sound : !v.video"><mat-icon class="ic-20">{{ j.icon }}</mat-icon>{{ j.label }}</button> }
+          @if (!v.sound) { <p class="hint">This video has no sound.</p> }
+        </div>
+        <div class="card"><h3><i>2</i>{{ job() === 'trim' ? 'Save it' : 'Choose how' }}</h3>
+          @switch (job()) {
+            @case ('trim') { <p class="hint">Drag the two ends under the video, or type the times. The quality stays as it is.</p> }
+            @case ('small') {
+              @for (o of [['1080', 'Full HD', 'Big screens; often still a lot smaller'], ['720', 'Good', 'Fine for most uses'], ['480', 'Small', 'For chat and slow internet'], ['mb', 'Fit a size limit', 'For email or an upload form']]; track o[0]) {
+                <button class="pick" [class.on]="how() === o[0]" (click)="how.set($any(o[0])); changed()"><span>{{ o[1] }}<span>{{ o[2] }}</span></span></button>
+              }
+              @if (how() === 'mb') { <label class="f fl"><span>At most, MB</span><input #s class="in" type="number" min="1" max="2000" [value]="mb()" (change)="mb.set(Math.min(2000, Math.max(1, +s.value || 10))); s.value = '' + mb(); changed()"></label> }
+            }
+            @case ('gif') {
+              <mat-button-toggle-group [value]="width()" (change)="width.set($event.value); changed()" hideSingleSelectionIndicator aria-label="Size"><mat-button-toggle [value]="320">Small</mat-button-toggle><mat-button-toggle [value]="480">Medium</mat-button-toggle><mat-button-toggle [value]="720">Large</mat-button-toggle></mat-button-toggle-group>
+              <mat-button-toggle-group [value]="fps()" (change)="fps.set($event.value); changed()" hideSingleSelectionIndicator aria-label="Movement"><mat-button-toggle [value]="8">Light file</mat-button-toggle><mat-button-toggle [value]="12">Normal</mat-button-toggle><mat-button-toggle [value]="20">Smooth</mat-button-toggle></mat-button-toggle-group>
+              @if (length() > 60) { <p class="err">Pick a part of 60 seconds or less.</p> } @else if (length() > 15) { <p class="hint">GIFs over 15 seconds get very big. A small video may be better.</p> }
+            }
+            @case ('sound') { <mat-button-toggle-group [value]="kind()" (change)="kind.set($event.value); changed()" hideSingleSelectionIndicator aria-label="Format"><mat-button-toggle value="mp3">MP3</mat-button-toggle><mat-button-toggle value="m4a">M4A</mat-button-toggle><mat-button-toggle value="wav">WAV</mat-button-toggle></mat-button-toggle-group><p class="hint">MP3 plays everywhere. WAV is large but loses nothing.</p> }
+          }
+          @if ((job() === 'trim' || job() === 'small') && v.sound) { <mat-checkbox [checked]="mute()" (change)="mute.set($event.checked); changed()">Without sound</mat-checkbox> }
+          @if (working()) { <button matButton="outlined" (click)="stop()">Stop</button> }
+          @else { <button matButton="filled" (click)="go()" [disabled]="job() === 'gif' && length() > 60"><mat-icon>{{ current().icon }}</mat-icon>{{ current().go }}</button> }
+        </div>
+      </aside>
+
+      <section class="main">
+        @if (working()) { <div class="card"><p>Working… keep this tab open.</p><mat-progress-bar [value]="progress()" /></div> }
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        @if (done(); as d) {
+          <div class="card" aria-live="polite">
+            <div class="result"><mat-icon class="ic-24 good">check_circle</mat-icon><div><b>{{ d.title }}</b><p class="hint">{{ d.note }}</p></div><button matButton="filled" (click)="save(d)"><mat-icon>download</mat-icon>Download</button></div>
+            @switch (d.show) { @case ('video') { <video [src]="d.url" controls playsinline></video> } @case ('image') { <img [src]="d.url" alt="Your GIF"> } @case ('audio') { <audio [src]="d.url" controls></audio> } }
+          </div>
+        }
+        <div class="card" [class.quiet]="done()"><h3>{{ done() ? 'The original' : v.video ? 'Your video' : 'Your sound' }}</h3>
+          @if (plays()) { <video #player [src]="url()" controls playsinline preload="auto" [class.sound]="!v.video" (error)="plays.set(false)"></video> } @else { <p class="hint">This browser can't play this file here, but it may still convert it. Type the times below.</p> }
+          <mat-slider min="0" [max]="round(v.duration)" step="0.1" class="range" [disabled]="working()">
+            <input matSliderStartThumb [value]="start()" (valueChange)="cut({ start: $event })" aria-label="Start">
+            <input matSliderEndThumb [value]="end()" (valueChange)="cut({ end: $event })" aria-label="End">
+          </mat-slider>
+          <div class="times">
+            <label class="f fl"><span>Start</span><input #a class="in" [value]="fmt(start())" (change)="typed('start', a)"></label>
+            <label class="f fl"><span>End</span><input #b class="in" [value]="fmt(end())" (change)="typed('end', b)"></label>
+            <span class="hint">{{ fmt(length()) }} chosen</span><span class="sp"></span>
+            @if (plays()) { <button matButton (click)="here('start')">Start here</button><button matButton (click)="here('end')">End here</button><button matButton="tonal" (click)="play()"><mat-icon>play_arrow</mat-icon>Play this part</button> }
+          </div>
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="start">
+      <div class="steps">
+        <section class="card"><h3><i>1</i>What do you need?</h3><div class="jobs" role="radiogroup" aria-label="What do you need?">
+          @for (j of JOBS; track j.id) { <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="job.set(j.id)"><mat-icon class="ic-24">{{ j.icon }}</mat-icon><span>{{ j.label }}<span>{{ j.about }}</span></span></button> }
+        </div></section>
+        <app-file-drop icon="movie_edit" heading="Now drop your video here" hint="MP4, MOV, WebM or MKV. Sound files work too. Nothing is uploaded." action="Choose a file" accept="video/*,audio/*,.mkv,.mov" [busy]="opening()" [error]="error() || (canWork ? '' : 'This browser can\'t convert video. Use the newest Chrome or Edge.')" (file)="open($event)" />
+      </div>
+      <app-tool-guide [steps]="['Pick what you need.', 'Drop in a video and choose the part to keep.', 'Press the main button, then download.']" [gets]="[['movie', 'An MP4 that plays on phones and computers'], ['gif_box', 'A GIF for chat, slides and help pages'], ['music_note', 'The sound on its own, as MP3']]">
+        <svg viewBox="0 0 240 110" width="240"><rect x="20" y="8" width="200" height="66" rx="8" fill="#4c66f5"/><circle cx="120" cy="41" r="18" fill="#fff"/><path d="M114 32v18l15-9z" fill="#4c66f5"/><rect x="20" y="84" width="200" height="16" rx="6" fill="#c9ccd2"/><rect x="66" y="84" width="96" height="16" fill="#8f5bf0"/><rect x="60" y="80" width="8" height="24" rx="4" fill="#fff" stroke="#5c6068"/><rect x="160" y="80" width="8" height="24" rx="4" fill="#fff" stroke="#5c6068"/></svg>
+      </app-tool-guide>
+    </div>
+  }
+  @if (!working()) { <app-drop-zone message="Drop a video to open it" (files)="open($event[0])" /> }
+</div>

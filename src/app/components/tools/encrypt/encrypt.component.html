@@ -1,0 +1,205 @@
+<div class="wrap">
+  <app-tool-header tool="/encrypt"
+                   subtitle="Lock a message or file with a password so it is safe to email">
+    <button matButton [matMenuTriggerFor]="exMenu"><mat-icon>wand_stars</mat-icon> Try an example</button>
+    <mat-menu #exMenu="matMenu">
+      <button mat-menu-item (click)="exampleLock()"><mat-icon>lock</mat-icon>Lock a sample message</button>
+      <button mat-menu-item (click)="exampleUnlock()"><mat-icon>lock_open</mat-icon>Unlock a sample message</button>
+    </mat-menu>
+    @if (hasAnything()) {
+      <button matButton (click)="reset()" matTooltip="Clear everything, including passwords"><mat-icon>delete_sweep</mat-icon> Clear</button>
+    }
+  </app-tool-header>
+
+  <div class="body">
+    <main (keydown)="onKey($event)">
+      <div class="modes" role="tablist" aria-label="What do you want to do?">
+        <button role="tab" class="mode" [class.on]="mode() === 'lock'" [attr.aria-selected]="mode() === 'lock'" (click)="setMode('lock')">
+          <mat-icon>lock</mat-icon><span><b>Lock something to send</b><small>Protect a message or file with a password</small></span>
+        </button>
+        <button role="tab" class="mode" [class.on]="mode() === 'unlock'" [attr.aria-selected]="mode() === 'unlock'" (click)="setMode('unlock')">
+          <mat-icon>lock_open</mat-icon><span><b>Unlock something I received</b><small>Open a locked message or .locked file</small></span>
+        </button>
+      </div>
+
+      @if (note()) { <div class="banner info"><mat-icon class="ic-18">info</mat-icon><span>{{ note() }}</span><button matIconButton (click)="note.set('')" aria-label="Dismiss"><mat-icon>close</mat-icon></button></div> }
+
+      @if (mode() === 'lock') {
+        <!-- ── 1. What ── -->
+        <section class="step">
+          <div class="step-h"><span class="num">1</span><h3>What do you want to lock?</h3>
+            <span class="flex"></span>
+            <mat-button-toggle-group class="dense" [value]="what()" (change)="what.set($event.value)" hideSingleSelectionIndicator aria-label="Message or files">
+              <mat-button-toggle value="message"><mat-icon class="ic-16">notes</mat-icon>A message</mat-button-toggle>
+              <mat-button-toggle value="files"><mat-icon class="ic-16">attach_file</mat-icon>Files</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+          @if (what() === 'message') {
+            <textarea class="box" rows="7" [value]="msg()" (input)="setMsg($any($event.target).value)" spellcheck="false"
+                      placeholder="Type or paste the private message, e.g. a Wi-Fi password, bank details or an account number." aria-label="Message to lock"></textarea>
+          } @else {
+            <div class="drop" role="button" tabindex="0" (click)="pick.click()" (keydown.enter)="pick.click()" (keydown.space)="$event.preventDefault(); pick.click()">
+              <mat-icon>upload_file</mat-icon>
+              <strong>Drop files here, or click to choose</strong>
+              <span>Any type: PDFs, spreadsheets, photos, ZIPs. Several files become one locked file.</span>
+            </div>
+            <input #pick type="file" multiple hidden (change)="addFiles($any($event.target).files); $any($event.target).value = ''">
+            @if (files().length) {
+              <ul class="files">
+                @for (f of files(); track f.name + f.size + f.lastModified; let i = $index) {
+                  <li><mat-icon class="ic-18">description</mat-icon><span class="fn">{{ f.name }}</span><span class="sz">{{ size(f.size) }}</span>
+                    <button matIconButton (click)="removeFile(i)" [attr.aria-label]="'Remove ' + f.name" matTooltip="Remove"><mat-icon>close</mat-icon></button></li>
+                }
+                <li class="tot">{{ files().length }} {{ files().length === 1 ? 'file' : 'files' }} · {{ size(totalSize()) }}
+                  @if (totalSize() > 1024 ** 3) { <span class="warn-t"> · very large files can take a while and use a lot of memory</span> }</li>
+              </ul>
+            }
+          }
+        </section>
+
+        <!-- ── 2. Password ── -->
+        <section class="step">
+          <div class="step-h"><span class="num">2</span><h3>Choose a password</h3>
+            <span class="flex"></span>
+            <button matButton (click)="suggest()"><mat-icon>wand_stars</mat-icon> Suggest a strong passphrase</button>
+          </div>
+          @if (suggested()) {
+            <div class="suggest">
+              <code>{{ suggested() }}</code>
+              <button matButton (click)="copy(suggested(), 'pp')"><mat-icon>{{ copied() === 'pp' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'pp' ? 'Copied' : 'Copy' }}</button>
+              <small>5 random words ≈ {{ suggestBits }} bits. Easy to read out on a call, very hard to guess.</small>
+            </div>
+          }
+          <div class="pw-row">
+            <label class="field">
+              <span>Password</span>
+              <div class="pw">
+                <input [type]="showPw() ? 'text' : 'password'" [value]="pw()" (input)="setPw($any($event.target).value)" autocomplete="new-password" spellcheck="false" aria-label="Password">
+                <button matIconButton (click)="showPw.set(!showPw())" [attr.aria-label]="showPw() ? 'Hide password' : 'Show password'" [matTooltip]="showPw() ? 'Hide' : 'Show'"><mat-icon>{{ showPw() ? 'visibility_off' : 'visibility' }}</mat-icon></button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Type it again</span>
+              <div class="pw" [class.bad]="mismatch()">
+                <input [type]="showPw() ? 'text' : 'password'" [value]="pw2()" (input)="setPw2($any($event.target).value)" autocomplete="new-password" spellcheck="false" aria-label="Confirm password">
+                @if (pw2() && !mismatch()) { <mat-icon class="ic-18 ok-i">check_circle</mat-icon> }
+              </div>
+            </label>
+          </div>
+          @if (pw()) {
+            <div class="meter" [attr.aria-label]="'Password strength: ' + strength().label">
+              @for (i of [0, 1, 2, 3]; track i) { <span [style.background]="i < strength().score || (i === 0 && strength().score === 0) ? STRENGTH_COLOR[strength().score] : null"></span> }
+              <b [style.color]="STRENGTH_COLOR[strength().score]">{{ strength().label }}</b>
+            </div>
+            @if (strength().tip) { <p class="tip">{{ strength().tip }}@if (strength().score === 0) { <b> A very weak password can't be used.</b> }</p> }
+          }
+          @if (mismatch()) { <p class="tip err">The two passwords don't match.</p> }
+        </section>
+
+        <!-- ── 3. Lock ── -->
+        <section class="step">
+          <div class="step-h"><span class="num">3</span><h3>Lock it</h3></div>
+          <div class="go">
+            <button matButton="filled" (click)="lock()" [disabled]="!canLock()" disabledInteractive><mat-icon>lock</mat-icon> Lock {{ what() === 'message' ? 'message' : files().length > 1 ? files().length + ' files' : 'file' }}</button>
+            @if (!canLock() && !busy()) { <span class="why">{{ lockHint() }}</span> }
+          </div>
+          @if (busy(); as b) { <div class="busy"><span>{{ b.label }}</span><mat-progress-bar [mode]="b.pct === null ? 'indeterminate' : 'determinate'" [value]="b.pct ?? 0"></mat-progress-bar></div> }
+          @if (error()) { <div class="banner err"><mat-icon class="ic-18">error</mat-icon><span>{{ error() }}</span></div> }
+
+          @if (lockedText()) {
+            <div class="result">
+              <div class="res-h"><mat-icon class="ic-20 ok-i">verified_user</mat-icon><b>Locked.</b> Paste this into your email or chat.</div>
+              <textarea class="box mono" rows="8" readonly [value]="lockedText()" aria-label="Locked message"></textarea>
+              <div class="acts">
+                <button matButton="filled" (click)="copy(lockedText(), 'locked')"><mat-icon>{{ copied() === 'locked' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'locked' ? 'Copied' : 'Copy locked message' }}</button>
+                <button matButton="outlined" (click)="downloadText()"><mat-icon>download</mat-icon> Save as .txt</button>
+              </div>
+            </div>
+          }
+          @if (lockedBlob(); as lb) {
+            <div class="result">
+              <div class="res-h"><mat-icon class="ic-20 ok-i">verified_user</mat-icon><b>Locked.</b> Attach this file to your email.</div>
+              <div class="acts">
+                <button matButton="filled" (click)="download(lb.blob, lb.name)"><mat-icon>download</mat-icon> Download {{ lb.name }}</button>
+                <span class="sz">{{ size(lb.blob.size) }}</span>
+              </div>
+            </div>
+          }
+        </section>
+      } @else {
+        <!-- ── Unlock ── -->
+        <section class="step">
+          <div class="step-h"><span class="num">1</span><h3>Paste the locked message, or open the locked file</h3>
+            <span class="flex"></span>
+            <button matButton (click)="openPick.click()"><mat-icon>folder_open</mat-icon> Open .locked file</button>
+            <input #openPick type="file" hidden accept=".locked,.txt" (change)="openLocked($any($event.target).files); $any($event.target).value = ''">
+          </div>
+          @if (inFile(); as f) {
+            <div class="lockedfile">
+              <mat-icon>lock</mat-icon>
+              <div><b>{{ f.file.name }}</b><small>{{ size(f.file.size) }} · locked {{ f.header.kind === 'files' ? 'files' : 'message' }}</small></div>
+              <span class="flex"></span>
+              <button matIconButton (click)="inFile.set(null); outFiles.set([])" aria-label="Close file" matTooltip="Close"><mat-icon>close</mat-icon></button>
+            </div>
+          } @else {
+            <textarea class="box" rows="7" [value]="input()" (input)="setInput($any($event.target).value)" spellcheck="false"
+                      placeholder="Paste the locked message you received here. It starts with -----BEGIN ENCRYPTED MESSAGE-----&#10;&#10;Got a .locked file instead? Drop it anywhere on this page." aria-label="Locked message"></textarea>
+            @if (input() && !canUnlock() && !upw() && !input().includes('-----BEGIN ')) { <p class="tip err">That doesn't look like a locked message. Copy everything from -----BEGIN to -----END.</p> }
+          }
+        </section>
+
+        <section class="step">
+          <div class="step-h"><span class="num">2</span><h3>Enter the password</h3></div>
+          <div class="pw-row">
+            <label class="field">
+              <span>Password</span>
+              <div class="pw">
+                <input [type]="showUpw() ? 'text' : 'password'" [value]="upw()" (input)="setUpw($any($event.target).value)" autocomplete="off" spellcheck="false" aria-label="Password">
+                <button matIconButton (click)="showUpw.set(!showUpw())" [attr.aria-label]="showUpw() ? 'Hide password' : 'Show password'"><mat-icon>{{ showUpw() ? 'visibility_off' : 'visibility' }}</mat-icon></button>
+              </div>
+            </label>
+            <button class="unl" matButton="filled" (click)="unlock()" [disabled]="!canUnlock()" disabledInteractive><mat-icon>lock_open</mat-icon> Unlock</button>
+          </div>
+          @if (busy(); as b) { <div class="busy"><span>{{ b.label }}</span><mat-progress-bar [mode]="b.pct === null ? 'indeterminate' : 'determinate'" [value]="b.pct ?? 0"></mat-progress-bar></div> }
+          @if (error()) { <div class="banner err"><mat-icon class="ic-18">error</mat-icon><span>{{ error() }}</span></div> }
+
+          @if (plain() !== null) {
+            <div class="result">
+              <div class="res-h"><mat-icon class="ic-20 ok-i">lock_open</mat-icon><b>Unlocked.</b> This is only shown here, and is cleared when you leave this tool.</div>
+              <textarea class="box" rows="7" readonly [value]="plain()" aria-label="Unlocked message"></textarea>
+              <div class="acts"><button matButton="outlined" (click)="copy(plain()!, 'plain')"><mat-icon>{{ copied() === 'plain' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'plain' ? 'Copied' : 'Copy' }}</button></div>
+            </div>
+          }
+          @if (outFiles().length) {
+            <div class="result">
+              <div class="res-h"><mat-icon class="ic-20 ok-i">lock_open</mat-icon><b>Unlocked {{ outFiles().length }} {{ outFiles().length === 1 ? 'file' : 'files' }}.</b></div>
+              <ul class="files">
+                @for (f of outFiles(); track $index) {
+                  <li><mat-icon class="ic-18">description</mat-icon><span class="fn">{{ f.name }}</span><span class="sz">{{ size(f.blob.size) }}</span>
+                    <button matButton (click)="download(f.blob, f.name)"><mat-icon>download</mat-icon> Save</button></li>
+                }
+              </ul>
+              @if (outFiles().length > 1) { <div class="acts"><button matButton="filled" (click)="downloadAll()"><mat-icon>download</mat-icon> Save all</button></div> }
+            </div>
+          }
+        </section>
+      }
+    </main>
+
+    <aside>
+      <h4><mat-icon class="ic-18">lightbulb</mat-icon> Sharing it safely</h4>
+      <ol>
+        <li><b>Send the password another way</b> — call or WhatsApp, never in the same email.</li>
+        <li><b>A forgotten password can't be recovered</b> — not even by us.</li>
+        <li>They open <b>DevTools Suite → Encrypt a File or Message</b> and choose <b>Unlock</b>.</li>
+      </ol>
+      <details class="tech">
+        <summary><mat-icon class="ic-16">expand_circle_down</mat-icon> Technical details</summary>
+        <p>AES-256-GCM encryption. The key is made from your password with PBKDF2-SHA256 (600,000 rounds), so guessing is very slow. Files are locked in 4 MB pieces and any change, missing piece or wrong order is detected.</p>
+        <p>Everything happens in this browser. Nothing is uploaded or saved; passwords and messages are wiped when you press Clear or switch to another tool.</p>
+      </details>
+    </aside>
+  </div>
+
+  <app-drop-zone [icon]="mode() === 'unlock' ? 'lock_open' : 'lock'" [message]="mode() === 'unlock' ? 'Drop the .locked file to unlock it' : 'Drop files to lock them'" (files)="onFiles($event)" />
+</div>

@@ -1,0 +1,23 @@
+:host { position: relative; display: inline-flex; }
+.badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; font-size: 12px; line-height: 16px; text-align: center; color: var(--mat-sys-on-primary); background: var(--mat-sys-primary); }
+.pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 440px; max-height: calc(100vh - 220px); overflow: auto;
+  padding: 6px 16px 16px; box-sizing: border-box; font-size: 14px; color: var(--mat-sys-on-surface);
+  background: var(--app-float-bg); backdrop-filter: var(--app-blur); border: 1px solid var(--mat-sys-outline-variant); border-radius: 12px; box-shadow: var(--app-panel-shadow);
+}
+h4 { margin: 16px 0 6px; font-size: 12px; font-weight: 500; color: var(--mat-sys-on-surface-variant); }
+.hint { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); }
+.hint code { font-family: var(--app-mono); }
+.names { display: flex; gap: 8px; }
+.names mat-form-field { flex: 1; min-width: 0; }
+.full { width: 100%; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips { margin: 8px 0; --mat-chip-label-text-font: var(--app-mono); }
+.sw { display: block; padding: 6px 0; }
+.sw small { display: block; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.lists { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; margin-top: 6px; }
+.lists code { font: 12px var(--app-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lists mat-form-field { width: 190px; }
+.num { width: 90px; flex: none; }
+.foot { display: flex; justify-content: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--mat-sys-outline-variant); }

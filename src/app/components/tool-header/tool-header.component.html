@@ -1,0 +1,7 @@
+<mat-icon class="th-ico ic-20">{{ info().icon }}</mat-icon>
+<div class="th-text">
+  <h1>{{ info().label }}</h1>
+  @if (subtitle()) { <p [attr.title]="subtitle()">{{ subtitle() }}</p> }
+  <ng-content select="[sub]" />
+</div>
+<div class="th-actions"><ng-content /></div>

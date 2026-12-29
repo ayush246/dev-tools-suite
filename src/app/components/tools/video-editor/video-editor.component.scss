@@ -1,0 +1,12 @@
+@use '../shared/tool';
+.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.steps { display: flex; flex-direction: column; gap: 12px; } .steps app-file-drop { flex: 1; }
+.about { display: flex; align-items: center; gap: 12px; } .about mat-icon { flex-shrink: 0; color: var(--app-accent-ink); } .about > div { min-width: 0; }
+.side .card { gap: 8px; } .side .file { display: block; max-width: 100%; }
+.pick:disabled { opacity: 0.4; cursor: default; }
+.result { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; } .result > div { flex: 1; min-width: 160px; overflow-wrap: anywhere; } .result b { font-weight: 500; } .good { color: var(--app-green-ink); }
+video, .main img { align-self: center; max-width: 100%; max-height: 52vh; border-radius: 8px; background: #000; }
+video.sound { width: 100%; height: 56px; background: none; } audio { width: 100%; }
+.quiet video { max-height: 32vh; }
+.range { width: calc(100% - 16px); }
+.times { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .times .f { width: 110px; }

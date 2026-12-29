@@ -1,0 +1,115 @@
+<div class="box" role="dialog" aria-modal="true" [attr.aria-label]="d().isNew ? 'New event' : 'Edit event'" [style.--c]="color()" (click)="$event.stopPropagation()">
+  <div class="band"></div>
+  <div class="bd">
+    <input #title class="ttl" [value]="ev().title" (input)="set({ title: $any($event.target).value })" placeholder="Add a title" aria-label="Title" maxlength="300">
+
+    <div class="cats" role="radiogroup" aria-label="Type">
+      @for (c of CATS; track c.id) {
+        <button class="cat" [class.on]="ev().cat === c.id" [style.--cc]="c.color" (click)="set({ cat: c.id })" role="radio" [attr.aria-checked]="ev().cat === c.id"><i></i>{{ c.label }}</button>
+      }
+    </div>
+
+    <div class="line">
+      <mat-icon>schedule</mat-icon>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ ev().allDay && multi() ? 'From' : 'Date' }}</mat-label>
+        <input matInput type="date" [value]="ev().date" (change)="setDate($any($event.target).value)">
+      </mat-form-field>
+      @if (!ev().allDay) {
+        <mat-form-field class="t" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Start</mat-label>
+          <mat-select [value]="ev().start" (selectionChange)="setStart($event.value)">
+            @for (t of startTimes(); track t) { <mat-option [value]="t">{{ timeLabel(t) }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <span class="dash">to</span>
+        <mat-form-field class="t" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>End</mat-label>
+          <mat-select [value]="ev().end" (selectionChange)="set({ end: $event.value })">
+            @for (t of endTimes(); track t) { <mat-option [value]="t">{{ timeLabel(t) }} {{ dur(t) }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Until (last day)</mat-label>
+          <input matInput type="date" [min]="ev().date" [value]="ev().endDate" (change)="setEnd($any($event.target).value)">
+        </mat-form-field>
+      }
+    </div>
+    <div class="line" style="margin: -6px 0 0 32px">
+      <mat-slide-toggle [checked]="ev().allDay" (change)="setAllDay($event.checked)">All day</mat-slide-toggle>
+      @if (ev().allDay && multi()) { <span class="hint" style="margin: 0">{{ daysCount() }} days</span> }
+    </div>
+
+    <div class="line">
+      <mat-icon>repeat</mat-icon>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Repeat</mat-label>
+        <mat-select [value]="ev().repeat" (selectionChange)="set({ repeat: $event.value })">
+          @for (r of REPEATS; track r) { <mat-option [value]="r">{{ repeatLabel(r, ev().date) }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      @if (ev().repeat !== 'none') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Stop repeating after</mat-label>
+          <input matInput type="date" [min]="ev().date" [value]="ev().until" (change)="set({ until: $any($event.target).value })">
+          @if (ev().until) { <button matIconSuffix matIconButton (click)="set({ until: '' })" aria-label="Repeat forever"><mat-icon>close</mat-icon></button> }
+        </mat-form-field>
+      }
+    </div>
+
+    <div class="line">
+      <mat-icon>notifications</mat-icon>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Reminder</mat-label>
+        <mat-select [value]="ev().remind" (selectionChange)="setRemind($event.value)">
+          @for (r of REMINDERS; track r.v) { <mat-option [value]="r.v">{{ ev().allDay && r.v === 0 ? 'On the day (9 am)' : ev().allDay && r.v === 1440 ? 'The day before (9 am)' : r.label }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    @if (ev().remind >= 0) {
+      <p class="hint" [class.warn]="perm() === 'denied'">{{ perm() === 'denied' ? 'Your browser blocks notifications for this site, so reminders appear inside DevTools Suite only.' : 'Reminders pop up while DevTools Suite is open in a browser tab.' }}</p>
+    }
+
+    <div class="line">
+      <mat-icon>location_on</mat-icon>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Where</mat-label>
+        <input matInput [value]="ev().location" (input)="set({ location: $any($event.target).value })" placeholder="Room, place or meeting link" maxlength="300">
+      </mat-form-field>
+    </div>
+    <div class="line">
+      <mat-icon>notes</mat-icon>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Notes</mat-label>
+        <textarea matInput rows="3" [value]="ev().notes" (input)="set({ notes: $any($event.target).value })" placeholder="Agenda, people, things to bring…"></textarea>
+      </mat-form-field>
+    </div>
+
+    @if (d().occ) {
+      <div class="scope">
+        <mat-button-toggle-group [value]="scope()" (change)="scope.set($event.value)" hideSingleSelectionIndicator aria-label="Apply changes to">
+          <mat-button-toggle value="one">Only {{ pretty(d().occ!) }}</mat-button-toggle>
+          <mat-button-toggle value="all">Every time it repeats</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+    }
+  </div>
+  <div class="ft">
+    @if (!d().isNew) {
+      @if (d().occ) {
+        <button matButton [matMenuTriggerFor]="del"><mat-icon>delete</mat-icon>Delete</button>
+        <mat-menu #del="matMenu">
+          <button mat-menu-item (click)="store.remove(orig()!, d().occ, 'one')">Delete only {{ pretty(d().occ!) }}</button>
+          <button mat-menu-item (click)="store.remove(orig()!, d().occ, 'all')">Delete every time it repeats</button>
+        </mat-menu>
+      } @else {
+        <button matButton (click)="store.remove(orig()!, undefined, 'all')"><mat-icon>delete</mat-icon>Delete</button>
+      }
+      <button matIconButton (click)="store.duplicate(orig()!)" matTooltip="Make a copy" aria-label="Make a copy"><mat-icon>content_copy</mat-icon></button>
+    }
+    <span class="sp"></span>
+    <button matButton (click)="close()">Cancel</button>
+    <button matButton="filled" (click)="save()" [disabled]="!ev().title.trim()" matTooltip="Ctrl + Enter">Save</button>
+  </div>
+</div>

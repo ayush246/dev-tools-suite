@@ -1,0 +1,123 @@
+<div class="wrap">
+  <app-tool-header tool="/tasks">
+    <p sub>
+          @if (c().all) {
+            {{ c().all }} to do
+            @if (c().overdue) { · <b>{{ c().overdue }} overdue</b> }
+            @if (c().waiting) { · {{ c().waiting }} waiting on others }
+          } @else { Your personal to-do list. Only you can see it. }
+        </p>
+    <div class="find">
+      <mat-icon style="color: var(--mat-sys-on-surface-variant)">search</mat-icon>
+      <input #find [value]="store.q()" (input)="store.q.set($any($event.target).value)" (keydown.escape)="store.q.set(''); find.blur()" placeholder="Search all tasks" aria-label="Search all tasks">
+      @if (store.q()) { <button matIconButton (click)="store.q.set('')" aria-label="Clear search" style="margin-right: -6px"><mat-icon>close</mat-icon></button> }
+    </div>
+    <button matIconButton [matMenuTriggerFor]="mm" aria-label="More options"><mat-icon>more_vert</mat-icon></button>
+    <mat-menu #mm="matMenu">
+      <button mat-menu-item (click)="exportJson()"><mat-icon>save</mat-icon>Save a backup file</button>
+      <button mat-menu-item (click)="importJson()"><mat-icon>settings_backup_restore</mat-icon>Restore from a backup file</button>
+      <button mat-menu-item (click)="exportCsv()"><mat-icon>table_view</mat-icon>Download as spreadsheet (CSV)</button>
+      <button mat-menu-item (click)="store.clearDone()" [disabled]="!c().done"><mat-icon>delete_sweep</mat-icon>Remove completed tasks ({{ c().done }})</button>
+    </mat-menu>
+  </app-tool-header>
+
+  <div class="main">
+    <nav class="side" aria-label="Lists">
+      @for (l of LISTS; track l.id) {
+        <button class="li" [class.on]="store.list() === l.id && !store.q()" [style.--lc]="l.color" (click)="pickList(l.id)" [attr.title]="l.label">
+          <mat-icon>{{ l.icon }}</mat-icon><span>{{ l.label }}</span>
+          @if (l.id === 'today' && c().overdue) { <span class="n late" matTooltip="Overdue">{{ c().today }}</span> }
+          @else if (countOf(l.id)) { <span class="n">{{ countOf(l.id) }}</span> }
+        </button>
+      }
+      @if (store.allTags().length) {
+        <div class="sh">Tags</div>
+        @for (g of store.allTags(); track g.name) {
+          <button class="li" [class.on]="store.list() === 'tag:' + g.name && !store.q()" style="--lc: var(--app-accent-ink)" (click)="pickList('tag:' + g.name)">
+            <mat-icon>sell</mat-icon><span>{{ g.name }}</span>@if (g.count) { <span class="n">{{ g.count }}</span> }
+          </button>
+        }
+      }
+      <p class="note">Saved in this browser only. <a (click)="exportJson()">Save a backup</a> now and then.</p>
+    </nav>
+
+    <section class="center">
+      <div class="lhd">
+        <div style="flex: 1; min-width: 0">
+          <h1>{{ store.listTitle() }}</h1>
+          <div class="sub">{{ subtitle() }}</div>
+          @if (store.list() === 'today' && !store.q() && progress().total) {
+            <div class="prog"><span class="bar"><i [style.width.%]="progress().done / progress().total * 100"></i></span>{{ progress().done }} of {{ progress().total }} done today{{ progress().done === progress().total ? ' 🎉' : '' }}</div>
+          }
+        </div>
+        <mat-button-toggle-group [value]="store.view()" (change)="store.view.set($event.value)" hideSingleSelectionIndicator aria-label="View">
+          <mat-button-toggle value="list"><mat-icon>view_list</mat-icon> List</mat-button-toggle>
+          <mat-button-toggle value="board"><mat-icon>view_kanban</mat-icon> Board</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+
+      <div class="add">
+        <div class="ar">
+          <mat-icon>add_circle</mat-icon>
+          <input #qa [value]="quick()" (input)="quick.set($any($event.target).value)" (keydown.enter)="addQuick()" (keydown.escape)="quick.set(''); qa.blur()"
+                 [placeholder]="placeholder()" aria-label="Add a task" maxlength="500">
+          @if (quick().trim()) { <button matButton="filled" (click)="addQuick()">Add task</button> }
+        </div>
+        <div class="opts">
+          <app-due-button [value]="eff().due ?? ''" [today]="store.today()" (changed)="pickDue.set($event)" />
+          <button class="chip" [class.set]="eff().priority && eff().priority !== 'normal'" [matMenuTriggerFor]="pm" type="button">
+            <mat-icon [style.color]="PRIO_COLOR[eff().priority ?? 'normal']">flag</mat-icon>{{ eff().priority && eff().priority !== 'normal' ? store.prioLabel(eff().priority!) : 'Priority' }}
+          </button>
+          <button class="chip" [class.set]="eff().tags.length" [matMenuTriggerFor]="tm" #tagTrig="matMenuTrigger" type="button">
+            <mat-icon>sell</mat-icon>{{ eff().tags.length ? '#' + eff().tags.join(' #') : 'Tag' }}
+          </button>
+          <button class="chip" [class.set]="!!eff().waitingOn" [matMenuTriggerFor]="wm" #waitTrig="matMenuTrigger" type="button">
+            <mat-icon>person</mat-icon>{{ eff().waitingOn ? 'Waiting on ' + eff().waitingOn : 'Waiting on someone' }}
+          </button>
+          @if (picked()) { <button matButton (click)="resetPicks()" style="height: 30px">Clear</button> }
+          <span class="tip">Press <b>Enter</b> to add</span>
+        </div>
+      </div>
+      <mat-menu #pm="matMenu">
+        @for (p of PRIORITIES; track p.id) { <button mat-menu-item (click)="pickPrio.set(p.id)"><mat-icon [style.color]="PRIO_COLOR[p.id]">flag</mat-icon>{{ p.label }}</button> }
+      </mat-menu>
+      <mat-menu #tm="matMenu">
+        @for (g of store.allTags(); track g.name) { <button mat-menu-item (click)="toggleTag(g.name)"><mat-icon>{{ eff().tags.includes(g.name) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>#{{ g.name }}</button> }
+        <input #nt class="menu-in" placeholder="New tag, then Enter" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()"
+               (keydown.enter)="$event.preventDefault(); toggleTag(nt.value); nt.value = ''; tagTrig.closeMenu()" aria-label="New tag">
+      </mat-menu>
+      <mat-menu #wm="matMenu">
+        <input #wi class="menu-in" placeholder="Who? e.g. Sam, then Enter" [value]="eff().waitingOn ?? ''" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()"
+               (keydown.enter)="$event.preventDefault(); pickWait.set(wi.value.trim()); waitTrig.closeMenu()" aria-label="Waiting on">
+        @if (eff().waitingOn) { <button mat-menu-item (click)="pickWait.set('')"><mat-icon>close</mat-icon>Not waiting on anyone</button> }
+      </mat-menu>
+
+      <div class="content" role="list">
+        @if (store.view() === 'board') {
+          <app-task-board />
+        } @else {
+          @for (g of store.groups(); track g.id) {
+            <div class="grp">
+              @if (g.label) { <div class="gh" [class.late]="g.tone === 'late'" [class.today]="g.tone === 'today'">{{ g.label }} <span class="n">{{ g.tasks.length }}</span></div> }
+              @for (t of g.tasks; track t.id) { <app-task-row [task]="t" /> }
+            </div>
+          } @empty {
+            @let e = emptyState();
+            <div class="empty" [style.--ec]="e.color">
+              <div class="big"><mat-icon>{{ e.icon }}</mat-icon></div>
+              <b>{{ e.title }}</b><span>{{ e.text }}</span>
+              @if (!store.tasks().length) {
+                <div class="ex">
+                  @for (x of EXAMPLES; track x.text) { <button (click)="quick.set(x.text); qa.focus()">{{ x.text }}<span>{{ x.hint }}</span></button> }
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+    </section>
+
+    @if (store.current()) { <app-task-detail /> }
+  </div>
+
+</div>

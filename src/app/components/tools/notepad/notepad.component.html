@@ -1,0 +1,101 @@
+<div class="wrap">
+  <app-tool-header tool="/notepad" subtitle="Saved in this browser only · search by meaning, code detection and Paste Guard run on your device">
+    @switch (useStatus().state) {
+      @case ('loading') { <span class="chip"><mat-icon class="ic-14">star_shine</mat-icon>Loading smart search {{ (useStatus().progress * 100).toFixed(0) }}%</span> }
+      @case ('error') { <span class="chip err" [matTooltip]="useStatus().message ?? ''"><mat-icon class="ic-14">error</mat-icon>Smart search unavailable · keyword search only</span> }
+      @case ('ready') { @if (index.indexing()) { <span class="chip"><mat-icon class="ic-14">star_shine</mat-icon>Indexing notes…</span> } }
+    }
+    <button matButton="outlined" (click)="create()" matTooltip="New note (Alt+Shift+N)"><mat-icon>add</mat-icon>New note</button>
+  </app-tool-header>
+
+  @if (store.storageError(); as err) {
+    <div class="banner"><mat-icon class="ic-16">error</mat-icon>Notes can't be saved in this browser ({{ err }}). They'll be lost when you close the tab.</div>
+  }
+
+  <div class="body">
+    <aside class="side">
+      <div class="search">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-icon matPrefix class="ic-18">search</mat-icon>
+          <input matInput #searchIn type="text" placeholder="Search notes…" aria-label="Search notes"
+                 [value]="query()" (input)="query.set($any($event.target).value)" (keydown)="onSearchKey($event)" />
+          @if (query()) { <button matIconButton matSuffix (click)="query.set('')" matTooltip="Clear search" aria-label="Clear search"><mat-icon>close</mat-icon></button> }
+        </mat-form-field>
+      </div>
+      @if (query()) {
+        <div class="hint">{{ rows().length }} found · matches by words and by meaning · <code>#tag</code> filters</div>
+      }
+      <div class="list" role="listbox" aria-label="Notes">
+        @for (r of rows(); track r.note.id; let i = $index) {
+          <div class="row" role="option" tabindex="0" [class.on]="r.note.id === selected()" [attr.aria-selected]="r.note.id === selected()"
+               (click)="select(r.note.id)" (keydown.enter)="select(r.note.id)">
+            <b>
+              @if (r.note.pinned) { <mat-icon class="ic-12">keep</mat-icon> }
+              <span>{{ titleOf(r.note) }}</span>
+            </b>
+            <small>{{ snippet(r.note) }}</small>
+            <div class="meta">
+              @if (r.byMeaning) { <span class="badge mean" matTooltip="No exact words matched — found by meaning">by meaning</span> }
+              @if (r.note.memoryOnly) { <mat-icon class="ic-12">lock</mat-icon><span>memory only</span><span>·</span> }
+              <span>{{ when(r.note.updated) }}</span>
+              @for (l of langs(r.note); track l) { <span class="badge">{{ l }}</span> }
+            </div>
+            <div class="hover dense">
+              <button matIconButton (click)="$event.stopPropagation(); togglePin(r.note)" [matTooltip]="r.note.pinned ? 'Unpin' : 'Pin to top'" [attr.aria-label]="r.note.pinned ? 'Unpin' : 'Pin to top'"><mat-icon>{{ r.note.pinned ? 'keep_off' : 'keep' }}</mat-icon></button>
+              <button matIconButton (click)="$event.stopPropagation(); remove(r.note)" matTooltip="Delete note" aria-label="Delete note"><mat-icon>delete</mat-icon></button>
+            </div>
+          </div>
+        } @empty {
+          <div class="empty">
+            @if (query()) { Nothing matches “{{ query() }}”. Search also understands meaning — try describing what the note was about. }
+            @else if (store.loaded()) { No notes yet. Press <b>New note</b> or paste something here. }
+          </div>
+        }
+      </div>
+      @if (deleted(); as d) {
+        <div class="undo" role="status"><span>Deleted “{{ titleOf(d) }}”</span><button matButton (click)="undoDelete()">Undo</button></div>
+      }
+      <div class="foot">
+        <span>{{ store.notes().length }} {{ store.notes().length === 1 ? 'note' : 'notes' }}</span>
+        <button matIconButton [matMenuTriggerFor]="backupMenu" aria-label="More" matTooltip="Open files and backup"><mat-icon>more_horiz</mat-icon></button>
+        <mat-menu #backupMenu="matMenu">
+          <button mat-menu-item (click)="mdIn.click()"><mat-icon>markdown</mat-icon>Open a Markdown or text file…</button>
+          <button mat-menu-item (click)="exportBackup()"><mat-icon>download</mat-icon>Export backup (.json)</button>
+          <button mat-menu-item (click)="fileIn.click()"><mat-icon>upload</mat-icon>Import backup…</button>
+        </mat-menu>
+        <input #mdIn type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden (change)="openMarkdown(mdIn)" />
+        <input #fileIn type="file" accept=".json,application/json" hidden (change)="importBackup(fileIn)" />
+      </div>
+    </aside>
+
+    <div class="main">
+      @if (selected()) {
+        <app-note-editor #ed [noteId]="selected()" />
+        @if (current(); as n) {
+          <div class="status">
+            <span>{{ words() }} words · edited {{ when(n.updated) }}</span>
+            <span class="grow"></span>
+            <mat-button-toggle-group class="seg dense" aria-label="Where this note is kept" hideSingleSelectionIndicator
+                                     [value]="n.memoryOnly ? 'memory' : 'browser'" (change)="setMemoryOnly($event.value === 'memory')">
+              <mat-button-toggle value="browser" matTooltip="Saved in this browser's storage (IndexedDB). Nothing is uploaded."><mat-icon class="ic-14">hard_drive</mat-icon>Saved in browser</mat-button-toggle>
+              <mat-button-toggle value="memory" matTooltip="Not written to storage — gone when you close or reload the tab."><mat-icon class="ic-14">lock</mat-icon>Memory only</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+        }
+      } @else if (store.loaded()) {
+        <div class="empty" style="margin: auto; text-align: center">
+          <p>Select a note, or start a new one.</p>
+          <button matButton="outlined" (click)="create()"><mat-icon>add</mat-icon>New note</button>
+        </div>
+      }
+    </div>
+
+    @if (selected() && editorRef(); as ed) {
+      <app-note-insights
+        [findings]="ed.findings()" [related]="related()" [memoryOnly]="!!current()?.memoryOnly"
+        [hasVector]="index.has(selected()!)" [status]="useStatus()"
+        (mask)="ed.mask($event)" (maskAll)="ed.maskAll()" (allow)="ed.allowValue($event)" (reveal)="ed.select($event)"
+        (open)="select($event)" (makeMemoryOnly)="setMemoryOnly(true)" />
+    }
+  </div>
+</div>

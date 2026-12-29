@@ -1,0 +1,82 @@
+@if (store.current(); as t) {
+  <div class="dh">
+    <span>Task #{{ t.id }} · created {{ created(t) }}</span><span style="flex: 1"></span>
+    <button matIconButton (click)="store.remove(t)" matTooltip="Delete task" aria-label="Delete task"><mat-icon>delete</mat-icon></button>
+    <button matIconButton (click)="store.openId.set(0)" matTooltip="Close (Esc)" aria-label="Close"><mat-icon>close</mat-icon></button>
+  </div>
+  <div class="db" [style.--pc]="PRIO_COLOR[t.priority]">
+    <div class="top">
+      <button class="tick" [class.on]="t.status === 'done'" (click)="store.toggleDone(t)" [attr.aria-label]="t.status === 'done' ? 'Mark as not done' : 'Mark as done'"><mat-icon>check</mat-icon></button>
+      <textarea class="ttl" [class.dn]="t.status === 'done'" rows="1" [value]="t.title" (change)="rename(t, $any($event.target).value)" (keydown.enter)="$any($event.target).blur(); $event.preventDefault()" aria-label="Title" maxlength="500"></textarea>
+    </div>
+
+    <div class="prop">
+      <span class="pl"><mat-icon>flag_circle</mat-icon>Status</span>
+      <div class="chips">
+        @for (s of STATUSES; track s.id) {
+          <button class="c" [class.on]="t.status === s.id" (click)="s.id === 'done' ? (t.status !== 'done' && store.toggleDone(t)) : store.setStatus(t, s.id)"><mat-icon>{{ s.icon }}</mat-icon>{{ s.id === 'waiting' ? 'Waiting' : s.label }}</button>
+        }
+      </div>
+    </div>
+    @if (t.status === 'waiting') {
+      <div class="prop">
+        <span class="pl"><mat-icon>person</mat-icon>Waiting on</span>
+        <input class="inline wide" [value]="t.waitingOn" (change)="store.edit(t, { waitingOn: $any($event.target).value.trim() })" placeholder="Who? e.g. Sam, the design team, a supplier" maxlength="100">
+      </div>
+    }
+    <div class="prop">
+      <span class="pl"><mat-icon>event</mat-icon>Due</span>
+      <div class="chips">
+        <button class="c" [class.on]="t.due === store.today()" (click)="store.setDue(t, store.today())">Today</button>
+        <button class="c" [class.on]="t.due === tomorrow()" (click)="store.setDue(t, tomorrow())">Tomorrow</button>
+        <app-due-button [value]="t.due === store.today() || t.due === tomorrow() ? '' : t.due" [today]="store.today()" placeholder="Other date…" (changed)="store.setDue(t, $event)" />
+        @if (t.due) { <button class="c" (click)="store.setDue(t, '')" aria-label="Remove due date"><mat-icon>close</mat-icon>None</button> }
+      </div>
+    </div>
+    <div class="prop">
+      <span class="pl"><mat-icon>flag</mat-icon>Priority</span>
+      <div class="chips">
+        @for (p of PRIORITIES; track p.id) {
+          <button class="c" [class.on]="t.priority === p.id" [style.--cc]="PRIO_COLOR[p.id]" (click)="store.setPriority(t, p.id)"><i></i>{{ p.label }}</button>
+        }
+      </div>
+    </div>
+    <div class="prop">
+      <span class="pl"><mat-icon>sell</mat-icon>Tags</span>
+      <div class="chips">
+        @for (g of t.tags; track g) { <span class="c tagc">#{{ g }}<button (click)="store.setTags(t, without(t.tags, g))" [attr.aria-label]="'Remove tag ' + g"><mat-icon>close</mat-icon></button></span> }
+        <input #tg class="inline" placeholder="+ Add tag" [attr.list]="'tags-' + t.id" (keydown.enter)="store.setTags(t, [...t.tags, tg.value]); tg.value = ''" (change)="tg.value && store.setTags(t, [...t.tags, tg.value]); tg.value = ''" aria-label="Add tag">
+        <datalist [id]="'tags-' + t.id">@for (x of store.allTags(); track x.name) { <option [value]="x.name"></option> }</datalist>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="lbl">Details</div>
+      <textarea class="box" rows="3" [value]="t.description" (change)="store.edit(t, { description: $any($event.target).value })" placeholder="Anything to remember: who asked, reference numbers, links…" aria-label="Details"></textarea>
+    </div>
+
+    <div class="sec">
+      <div class="lbl">Steps @if (t.checklist.length) { <span>{{ checkDone(t) }}/{{ t.checklist.length }}</span><span class="bar"><i [style.width.%]="checkDone(t) / t.checklist.length * 100"></i></span> }</div>
+      @for (c of t.checklist; track c.id) {
+        <div class="ck" [class.dn]="c.done">
+          <mat-checkbox [checked]="c.done" (change)="store.toggleCheck(t, c.id)" [attr.aria-label]="c.text"></mat-checkbox>
+          <input [value]="c.text" (change)="store.editCheck(t, c.id, $any($event.target).value)" aria-label="Step">
+          <button class="x" matIconButton (click)="store.removeCheck(t, c.id)" aria-label="Remove step"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+      <input #ci class="inline wide" placeholder="+ Add a step and press Enter" (keydown.enter)="store.addCheck(t, ci.value); ci.value = ''" aria-label="Add a step">
+    </div>
+
+    <div class="sec">
+      <div class="lbl">Notes</div>
+      <textarea #ni class="box" rows="2" placeholder="e.g. Called vendor, they'll confirm by Monday (Ctrl+Enter to save)" (keydown.control.enter)="addNote(t, ni)" (keydown.meta.enter)="addNote(t, ni)" aria-label="Add a note"></textarea>
+      <div><button matButton="tonal" (click)="addNote(t, ni)"><mat-icon>note_add</mat-icon>Add note</button></div>
+      <div class="log">
+        @for (l of notesFirst(t); track $index) {
+          <div class="le" [class.note]="l.note"><time>{{ stamp(l.at) }}</time><span>{{ l.text }}</span></div>
+        }
+        @if (hiddenHistory(t) && !showHistory()) { <button matButton (click)="showHistory.set(true)" style="align-self: flex-start">Show history ({{ hiddenHistory(t) }})</button> }
+      </div>
+    </div>
+  </div>
+}

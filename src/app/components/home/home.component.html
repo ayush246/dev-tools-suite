@@ -1,0 +1,173 @@
+<div class="page">
+  <h1>Home</h1>
+  <p class="sub">{{ total }} free tools for files, text, data and time.</p>
+  <section class="work" aria-label="Find the right tool">
+    <h2>Start with what you have</h2>
+
+    <div class="box">
+      <mat-icon class="lead ic-20">search</mat-icon>
+      <textarea #box rows="1" [class.code]="isCode" [value]="text" spellcheck="false" autocomplete="off"
+                placeholder="Search tools, or paste a link, email, list, JSON…"
+                aria-label="Search tools or paste content to identify"
+                (input)="setText($any($event.target).value)" (keydown)="onBoxKey($event)" (paste)="onBoxPaste($event)"></textarea>
+      <div class="box-actions">
+        @if (!text) {
+          <button matButton="outlined" (click)="pasteClipboard()" matTooltip="Paste from clipboard"><mat-icon>content_paste_go</mat-icon>Paste</button>
+          <button matButton="outlined" (click)="fileInput.click()" matTooltip="Open a file: PDF, photo, Excel, Word, email…"><mat-icon>upload_file</mat-icon>File</button>
+          <input #fileInput type="file" multiple hidden (change)="onFileChosen($event)">
+        } @else {
+          <button matIconButton (click)="clear()" matTooltip="Clear (Esc)" aria-label="Clear"><mat-icon>close</mat-icon></button>
+        }
+      </div>
+      <app-drop-zone compact message="Drop to see what you can do with it" (files)="takeFiles($event)" />
+    </div>
+
+    @if (!text) {
+      <div class="hints">
+        <span>The right tool is suggested for you</span>
+        <span><kbd>{{ mod }} V</kbd> anywhere on this page</span>
+        <span>Drop a file, or paste a screenshot</span>
+      </div>
+    }
+
+    @if (dropped; as f) {
+      <div class="result" role="status" aria-live="polite">
+        <div class="r-head">
+          <span class="r-ico"><mat-icon>{{ toolFor(f.actions[0].path)?.icon }}</mat-icon></span>
+          <div class="r-name">
+            <div class="r-kicker">{{ f.kind }}</div>
+            <div><span class="r-kind">{{ f.files[0].name }}</span>@if (f.files.length > 1) { <span class="r-sum">and {{ f.files.length - 1 }} more</span> }</div>
+          </div>
+          <button matIconButton class="r-close" (click)="dropped = null" aria-label="Close" matTooltip="Close"><mat-icon>close</mat-icon></button>
+        </div>
+        <div class="r-actions">
+          <button matButton="filled" class="kbd-on" (click)="runFile(f.actions[0])">{{ f.actions[0].verb }} in {{ toolFor(f.actions[0].path)?.label }} <kbd>↵</kbd></button>
+          <span class="or">or</span>
+          @for (a of f.actions.slice(1); track a.path) {
+            <button matButton="outlined" (click)="runFile(a)" [matTooltip]="'Open in ' + toolFor(a.path)?.label"><mat-icon>{{ toolFor(a.path)?.icon }}</mat-icon> {{ a.verb }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (detection; as d) {
+      <div class="result" role="status" aria-live="polite">
+        <div class="r-head">
+          <span class="r-ico"><mat-icon>{{ toolFor(d.actions[0].path)?.icon }}</mat-icon></span>
+          <div>
+            <div class="r-kicker">Looks like</div>
+            <div><span class="r-kind">{{ d.kind }}</span><span class="r-sum" [class]="'r-sum tone-' + (d.tone || 'none')">{{ d.summary }}</span></div>
+          </div>
+        </div>
+        @if (d.preview.length) {
+          <dl>
+            @for (r of d.preview; track r.label) {
+              <dt>{{ r.label }}</dt>
+              <dd [class]="(r.mono ? 'mono ' : '') + (r.tone ? 'tone-' + r.tone : '')">{{ r.value }}</dd>
+            }
+          </dl>
+        }
+        <div class="r-actions">
+          <button matButton="filled" class="kbd-on" (click)="run(d.actions[0])">
+            {{ d.actions[0].verb }} in {{ toolFor(d.actions[0].path)?.label }} <kbd>↵</kbd>
+          </button>
+          @if (d.actions.length > 1) {
+            <span class="or">or</span>
+            @for (a of d.actions.slice(1); track a.path + a.verb) {
+              <button matButton="outlined" (click)="run(a)" [matTooltip]="'Open in ' + toolFor(a.path)?.label">
+                <mat-icon>{{ toolFor(a.path)?.icon }}</mat-icon> {{ a.verb }}
+              </button>
+            }
+          }
+        </div>
+      </div>
+    } @else if (text && (!searching || !matches.length)) {
+      <div class="unknown">
+        Not sure what this is. You can still:
+        @for (a of generic; track a.verb) {
+          <button matButton="outlined" (click)="run(a)"><mat-icon>{{ toolFor(a.path)?.icon }}</mat-icon> {{ a.verb }}</button>
+        }
+      </div>
+    }
+  </section>
+
+  @if (searching) {
+    <div class="tools-head">
+      <h2>{{ matches.length ? 'Matching tools' : 'No matching tools' }}</h2>
+      @if (matches.length) { <span class="count">{{ matches.length }}</span> }
+      <span class="aside">
+        @if (matches.length) { <span><kbd>↵</kbd> opens the first</span> }
+        <button matButton (click)="clear()">Show all</button>
+      </span>
+    </div>
+  }
+
+  @if (searching) {
+      @if (matches.length) {
+        <div class="grid" (keydown)="onTilesKey($event)">
+          @for (tool of matches; track tool.path; let i = $index) {
+            <ng-container *ngTemplateOutlet="tile; context: { $implicit: tool, first: i === 0 }"></ng-container>
+          }
+        </div>
+      } @else {
+        <p class="panel none">Nothing is called “{{ text.trim() }}”. Try a simpler word, like “pdf”, “photo” or “password”.</p>
+      }
+  } @else {
+    <div class="tabs">
+      <div role="tablist" aria-label="Tools" (keydown)="onTabKey($event)">
+        @for (t of tabs; track t.id) {
+          <button class="tab" role="tab" [id]="'home-tab-' + t.id" aria-controls="home-tools" [attr.aria-selected]="prefs.tab() === t.id" [tabindex]="prefs.tab() === t.id ? 0 : -1" (click)="setTab(t.id)">
+            <mat-icon class="ic-20">{{ t.icon }}</mat-icon>{{ t.label }}
+            @if (t.id === 'all') { <span class="count">{{ total }}</span> }
+            @if (t.id === 'favorites' && prefs.favorites().length) { <span class="count">{{ prefs.favorites().length }}</span> }
+          </button>
+        }
+      </div>
+      @if (prefs.tab() === 'recent' && prefs.recent().length) { <button matButton class="end" (click)="prefs.clearRecent()">Clear list</button> }
+    </div>
+    <div id="home-tools" role="tabpanel" [attr.aria-labelledby]="'home-tab-' + prefs.tab()">
+    @if (prefs.tab() !== 'all') {
+        @if (listed().length) {
+          <div class="grid" (keydown)="onTilesKey($event)">
+            @for (x of listed(); track x.tool.path) {
+              <ng-container *ngTemplateOutlet="tile; context: { $implicit: x.tool, first: false, note: x.when }"></ng-container>
+            }
+          </div>
+        } @else if (prefs.tab() === 'recent') {
+          <div class="panel empty"><mat-icon class="ic-28">history</mat-icon><b>Nothing opened yet</b>Tools you open will be listed here, newest first.<button matButton="outlined" (click)="setTab('all')">See all tools</button></div>
+        } @else {
+          <div class="panel empty"><mat-icon class="ic-28">star</mat-icon><b>No favorites yet</b>Point at any tool and click its star to keep it here.<button matButton="outlined" (click)="setTab('all')">See all tools</button></div>
+        }
+    } @else {
+    <div (keydown)="onTilesKey($event)">
+      @for (g of groups; track g.category) {
+        <section class="group" [attr.aria-label]="g.category" [style.--hue]="color[g.category]">
+          <h2><mat-icon class="ic-20">{{ g.icon }}</mat-icon>{{ g.category }}<span class="count">{{ g.tools.length }}</span></h2>
+          <div class="grid">
+            @for (tool of g.tools; track tool.path) {
+              <ng-container *ngTemplateOutlet="tile; context: { $implicit: tool, first: false }"></ng-container>
+            }
+          </div>
+        </section>
+      }
+    </div>
+    }
+    </div>
+  }
+</div>
+
+<ng-template #tile let-tool let-first="first" let-note="note">
+  <div class="slot" [style.--hue]="hue(tool)">
+  <div class="tool" [class.first]="first" matRipple role="link" tabindex="0"
+       [attr.aria-label]="tool.label" [matTooltip]="tool.description" matTooltipClass="tip-large" matTooltipShowDelay="350" matTooltipPosition="below"
+       (pointerenter)="nav.warm(tool.path)" (focus)="nav.warm(tool.path)" (click)="open(tool.path)" (keydown.enter)="open(tool.path)">
+    <span class="icon"><mat-icon class="ic-22">{{ tool.icon }}</mat-icon></span>
+    <span class="text">
+      <div class="label">{{ tool.label }}</div>
+      <div class="desc">{{ note || tool.description }}</div>
+    </span>
+  </div>
+  @let fav = prefs.isFavorite(tool.path);
+  <button class="star" [class.on]="fav" [attr.aria-pressed]="fav" [attr.aria-label]="'Favorite: ' + tool.label" [matTooltip]="fav ? 'Remove from favorites' : 'Add to favorites'" (click)="star(tool)"><mat-icon class="ic-20">star</mat-icon></button>
+  </div>
+</ng-template>

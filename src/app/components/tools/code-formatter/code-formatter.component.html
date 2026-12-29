@@ -1,0 +1,35 @@
+<div class="wrap">
+  <app-tool-header tool="/code-formatter" subtitle="Tidy up SQL, XML, YAML, HTML, CSS and more, or turn JSON, YAML and XML into each other">
+    @if (text()) { <button matButton (click)="clear()"><mat-icon>close</mat-icon>Clear</button> }
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  </app-tool-header>
+  <div class="bar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Language</mat-label><mat-select [value]="chosen()" (selectionChange)="chosen.set($event.value); target.set(''); later()"><mat-option value="">{{ guess() ? 'Found: ' + label(guess()) : 'Find it for me' }}</mat-option>@for (l of LANGS; track l.id) { <mat-option [value]="l.id">{{ l.label }}</mat-option> }</mat-select></mat-form-field>
+    @if (targets().length) {
+      <mat-button-toggle-group [value]="to()" (change)="target.set($event.value); later()" hideSingleSelectionIndicator aria-label="Turn it into">@for (l of targets(); track l.id) { <mat-button-toggle [value]="l.id">{{ l.id === lang() ? 'Tidy ' : 'To ' }}{{ l.label }}</mat-button-toggle> }</mat-button-toggle-group>
+    }
+    @if (lang() === 'sql') {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Database</mat-label><mat-select [value]="dialect()" (selectionChange)="dialect.set($event.value); later()">@for (d of DIALECTS; track d.id) { <mat-option [value]="d.id">{{ d.label }}</mat-option> }</mat-select></mat-form-field>
+      <mat-checkbox [checked]="upper()" (change)="upper.set($event.checked); later()">SELECT in capitals</mat-checkbox>
+    }
+    @if (canShrink()) { <mat-checkbox [checked]="small()" (change)="small.set($event.checked); later()">As small as possible</mat-checkbox> }
+    @if (!small() || !canShrink()) {
+      <mat-button-toggle-group [value]="indent()" (change)="indent.set($event.value); later()" hideSingleSelectionIndicator aria-label="Indent"><mat-button-toggle [value]="2">2 spaces</mat-button-toggle><mat-button-toggle [value]="4">4 spaces</mat-button-toggle>@if (to() !== 'yaml') { <mat-button-toggle value="tab">Tab</mat-button-toggle> }</mat-button-toggle-group>
+    }
+  </div>
+  <div class="panes">
+    <section class="card">
+      <h3>Your code</h3>
+      <textarea #box [value]="text()" (input)="type(box.value)" aria-label="Your code" placeholder="Paste code here, or drop a file" spellcheck="false" autocapitalize="off" wrap="off"></textarea>
+      @if (error(); as e) { <p class="err" role="alert">@if (e.line) { <button class="link" (click)="jump(box, e.line)">Line {{ e.line }}</button>: }{{ e.text }}</p> }
+      @else if (text().trim() && !lang()) { <p class="hint">Choose the language above; it can't be told from this text.</p> }
+    </section>
+    <section class="card">
+      <div class="head"><h3>{{ to() && lang() !== to() ? 'As ' + label(to()) : 'Tidied' }}</h3><span class="sp"></span>
+        <button matButton (click)="save()" [disabled]="!out()"><mat-icon>download</mat-icon>Download</button>
+        <button matButton="filled" (click)="copy.copy(out())" [disabled]="!out()"><mat-icon>{{ copy.what() ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() ? 'Copied' : 'Copy' }}</button></div>
+      <textarea readonly [value]="out()" aria-label="Result" [placeholder]="busy() ? 'Working…' : 'The tidy version shows here'" spellcheck="false" wrap="off"></textarea>
+    </section>
+  </div>
+  <app-drop-zone message="Drop a code file to open it" (files)="open($event[0])" />
+</div>

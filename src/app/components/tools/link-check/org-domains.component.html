@@ -1,0 +1,10 @@
+<div class="top"><mat-icon class="ic-18">corporate_fare</mat-icon><b>Your company's web addresses</b></div>
+<p class="why">Add your company's web address (e.g. yourcompany.com) so fakes of it are caught. Saved in this browser only.</p>
+<div class="row">
+  @for (d of domains(); track d) {
+    <span class="chip">{{ d }}<button type="button" (click)="remove(d)" [attr.aria-label]="'Remove ' + d" matTooltip="Remove"><mat-icon class="ic-16">close</mat-icon></button></span>
+  }
+  <input #inp placeholder="Add a domain, then press Enter" aria-label="Add your organisation's domain"
+         (keydown.enter)="add(inp); $event.preventDefault()" (blur)="inp.value.trim() && add(inp)">
+</div>
+@if (error()) { <div class="err">{{ error() }}</div> }

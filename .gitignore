@@ -1,0 +1,37 @@
+# Installed packages (npm install brings them back)
+node_modules/
+
+# Build output
+/dist/
+/out-tsc/
+*.tsbuildinfo
+
+# Caches
+/.angular/
+.cache/
+.eslintcache
+/coverage/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+
+# Personal editor and tool settings
+.claude/settings.local.json
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.swp
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db

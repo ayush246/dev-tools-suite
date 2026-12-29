@@ -1,0 +1,53 @@
+<div class="cols">
+  <div class="card">
+    <div class="card-head">
+      <span class="label">Pipeline or query</span>
+      <span class="spacer"></span>
+      <button matButton (click)="paste()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+      @if (st.pipeText()) { <button matIconButton (click)="st.pipeText.set('')" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button> }
+    </div>
+    @if (!st.pipeText()) {
+      <div class="hint">Paste db.collection.aggregate([…]), a find(…) query, a bare pipeline [ … ] or a filter {{ '{ … }' }} — shell syntax is fine. <button (click)="st.pipeText.set(sample)">Try an example</button></div>
+    }
+    <textarea class="input" [value]="st.pipeText()" (input)="st.pipeText.set($any($event.target).value)" spellcheck="false"
+              placeholder="db.orders.aggregate([ { $match: { … } }, { $group: { … } } ])" aria-label="Pipeline or query"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <mat-button-toggle-group aria-label="View" hideSingleSelectionIndicator [value]="view()" (change)="st.setPref('pipeView', $event.value)">
+        <mat-button-toggle value="explain">Explained</mat-button-toggle>
+        <mat-button-toggle value="code">Formatted</mat-button-toggle>
+      </mat-button-toggle-group>
+      <span class="meta">{{ summary() }}</span>
+      <span class="spacer"></span>
+      @if (view() === 'code') {
+        <button matIconButton [class.done]="copied()" [disabled]="!res()?.ok" disabledInteractive (click)="copy()" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+      }
+    </div>
+    @if (res(); as r) {
+      @if (!r.ok) {
+        <div class="err" role="alert"><mat-icon class="ic-16">error</mat-icon>{{ r.error }}</div>
+      } @else if (view() === 'explain') {
+        @if (r.e.notes.length) {
+          <div class="tips">@for (n of r.e.notes; track n) { <div class="note"><mat-icon class="ic-14">lightbulb</mat-icon>{{ n }}</div> }</div>
+        }
+        <div class="steps">
+          @for (s of r.e.steps; track $index) {
+            <div class="step">
+              <span class="n">{{ $index + 1 }}</span>
+              <span class="nm">{{ s.name }}</span>
+              <span class="says">{{ s.says }}</span>
+              <span class="code" [title]="s.text">{{ s.text }}</span>
+              @for (w of s.warnings; track w) { <span></span><span class="warn"><mat-icon class="ic-14">warning</mat-icon>{{ w }}</span> }
+            </div>
+          }
+        </div>
+      } @else {
+        <textarea class="input" readonly [value]="r.e.formatted" spellcheck="false" aria-label="Formatted query"></textarea>
+      }
+    } @else {
+      <div class="empty">Each stage will be explained here in plain language, with warnings for patterns that are often slow.</div>
+    }
+  </div>
+</div>

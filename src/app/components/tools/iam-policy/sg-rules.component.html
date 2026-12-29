@@ -1,0 +1,17 @@
+<div class="wrapx">
+  <table class="rules">
+    <thead><tr>@if (multi()) { <th>Group</th> }<th>Direction</th><th>Ports</th><th>Source / destination</th><th>Description</th><th>What it means</th></tr></thead>
+    <tbody>
+      @for (r of rules(); track $index) {
+        <tr>
+          @if (multi()) { <td class="dim">{{ r.group }}</td> }
+          <td><span class="dir">{{ r.dir }}</span></td>
+          <td><code>{{ port(r) }}</code></td>
+          <td><code [class.open]="r.source === '0.0.0.0/0' || r.source === '::/0'">{{ r.source }}</code></td>
+          <td class="dim">{{ r.description || '—' }}</td>
+          <td><span class="note"><i [class]="r.sev ?? ''"></i>{{ r.note || '—' }}</span></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

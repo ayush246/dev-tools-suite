@@ -1,0 +1,72 @@
+<div class="wrap">
+  <app-tool-header tool="/data-masker" subtitle="Hide personal data in JSON, CSV or logs before you share them">
+    <div class="rel">
+      <button [matButton]="pop() === 'options' ? 'tonal' : 'outlined'" data-pop (click)="toggle('options')" matTooltip="What to look for and how to replace it">
+        <mat-icon>tune</mat-icon>Options
+        @if (state.changed()) { <span class="badge-n">{{ state.changed() }}</span> }
+      </button>
+      @if (pop() === 'options') { <app-mask-options data-pop /> }
+    </div>
+  </app-tool-header>
+
+  <div class="panes">
+    <section class="pane" aria-label="Original">
+      <div class="ph">
+        <span class="lbl">Original</span>
+        @if (result(); as r) { <span class="pill" title="Detected input format — change it in Options">{{ FORMAT_LABEL[r.format] }}</span> }
+        <span class="sp"></span>
+        @if (state.input()) {
+          <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>close</mat-icon></button>
+        } @else {
+          <button matButton="outlined" (click)="pasteClipboard()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+          <button matButton="outlined" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>Open file</button>
+        }
+        <input #fileIn type="file" hidden accept=".json,.jsonl,.ndjson,.csv,.tsv,.txt,.log,text/*,application/json" (change)="openFile(fileIn)" />
+      </div>
+      @if (!state.input()) {
+        <div class="hint">Paste, drop or open JSON, CSV or a log. Try an example:
+          <button matButton (click)="state.setInput(SAMPLE_JSON)">customer orders (JSON)</button> ·
+          <button matButton (click)="state.setInput(SAMPLE_LOG)">service log</button>
+        </div>
+      }
+      <textarea #input [value]="state.input()" (input)="state.setInput($any($event.target).value)" spellcheck="false" aria-label="Original data"
+                placeholder="Paste data with personal information here"></textarea>
+    </section>
+
+    <section class="pane" aria-label="Masked">
+      <div class="ph tabbed">
+        <nav mat-tab-nav-bar [tabPanel]="panel" mat-stretch-tabs="false" aria-label="Masked output views">
+          <a mat-tab-link [active]="tab() === 'out'" (click)="tab.set('out')">Masked</a>
+          @if (result()?.format !== 'text') { <a mat-tab-link [active]="tab() === 'fields'" (click)="tab.set('fields')">Fields{{ result()?.fields?.length ? ' (' + result()!.fields.length + ')' : '' }}</a> }
+          <a mat-tab-link [active]="tab() === 'mapping'" (click)="tab.set('mapping')" matTooltip="Original → masked values (memory only)">Mapping</a>
+        </nav>
+        <span class="sum" [title]="summary()">{{ summary() }}</span>
+        <span class="sp"></span>
+        <button matIconButton [class.ok]="copied()" [disabled]="!result()" disabledInteractive (click)="copy()" [matTooltip]="copied() ? 'Copied' : 'Copy masked output'" aria-label="Copy">
+          <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+        <button matIconButton [disabled]="!result()" disabledInteractive (click)="download()" matTooltip="Download masked file" aria-label="Download"><mat-icon>download</mat-icon></button>
+        @if (isJson()) {
+          <button matButton [matMenuTriggerFor]="sendMenu">Open in<mat-icon iconPositionEnd>keyboard_arrow_down</mat-icon></button>
+          <mat-menu #sendMenu xPosition="before">
+            <button mat-menu-item (click)="send('/json-to-table')"><mat-icon>table</mat-icon>JSON to Table</button>
+            <button mat-menu-item (click)="send('/json-formatter')"><mat-icon>code</mat-icon>JSON Formatter</button>
+          </mat-menu>
+        }
+      </div>
+      <mat-tab-nav-panel #panel>
+      @if (result()?.note; as n) { <div class="note">{{ n }}</div> }
+      @if (!result()) {
+        <div class="empty">{{ state.input().trim() && !state.names() ? 'Loading…' : 'The masked version appears here as you type.' }}</div>
+      } @else if (tab() === 'out') {
+        @if (plain()) { <pre>{{ result()!.output }}</pre> }
+        @else {
+          <pre>@for (s of result()!.segments; track $index) {@if (s.det) {<span class="hl" [title]="label(s.det)">{{ s.text }}</span>} @else {<span>{{ s.text }}</span>}}</pre>
+        }
+      } @else {
+        <app-mask-report [view]="tab() === 'fields' ? 'fields' : 'mapping'" />
+      }
+      </mat-tab-nav-panel>
+    </section>
+  </div>
+  <app-drop-zone message="Drop a file to mask it" (files)="readDropped($event[0])" />
+</div>

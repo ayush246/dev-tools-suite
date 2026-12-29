@@ -1,0 +1,42 @@
+<div class="cols">
+  <div class="card">
+    <div class="card-head">
+      <span class="label">SQL</span>
+      <span class="spacer"></span>
+      <mat-checkbox [checked]="dates()" (change)="st.setPref('sqlDates', $event.checked)" matTooltip="Turn text like '2026-12-01' into ISODate(…). Switch off if your dates are stored as strings.">Dates as ISODate</mat-checkbox>
+      <button matButton (click)="paste()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+      @if (st.sqlText()) { <button matIconButton (click)="st.sqlText.set('')" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button> }
+    </div>
+    @if (!st.sqlText()) {
+      <div class="hint">Type a SELECT, UPDATE or DELETE on one table and get the MongoDB query. <button (click)="st.sqlText.set(sample)">Try an example</button></div>
+    }
+    <textarea class="input" [value]="st.sqlText()" (input)="st.sqlText.set($any($event.target).value)" spellcheck="false"
+              placeholder="SELECT name, email FROM customers WHERE tier = 'Gold' ORDER BY name LIMIT 20" aria-label="SQL query"></textarea>
+    <div class="supported">Understands: WHERE with = &lt;&gt; &lt; &gt; IN, LIKE, BETWEEN, IS NULL, AND / OR / NOT · GROUP BY with COUNT, SUM, AVG, MIN, MAX · HAVING · ORDER BY · LIMIT / OFFSET · DISTINCT. Not: JOINs, sub-queries, UNION, other functions.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <mat-button-toggle-group aria-label="Output" hideSingleSelectionIndicator [value]="out()" (change)="st.setPref('sqlOut', $event.value)">
+        <mat-button-toggle value="shell">mongosh</mat-button-toggle>
+        <mat-button-toggle value="java" matTooltip="MongoDB Java driver (com.mongodb.client.model: Filters, Aggregates, Sorts…)">Java driver</mat-button-toggle>
+      </mat-button-toggle-group>
+      <span class="meta">{{ kind() }}</span>
+      <span class="spacer"></span>
+      <button matIconButton [class.done]="copied()" [disabled]="!res()?.ok" disabledInteractive (click)="copy()" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+    </div>
+    @if (res(); as r) {
+      @if (!r.ok) {
+        <div class="err" role="alert"><mat-icon class="ic-16">error</mat-icon>{{ r.error }}</div>
+        <span class="spacer"></span>
+      } @else {
+        <textarea class="input" readonly [value]="text()" spellcheck="false" aria-label="MongoDB query"></textarea>
+        @if (r.t.notes.length) {
+          <div class="notes">@for (n of r.t.notes; track n) { <div class="note"><mat-icon class="ic-14">info</mat-icon>{{ n }}</div> }</div>
+        }
+      }
+    } @else {
+      <div class="empty">The MongoDB version of your query appears here as you type.</div>
+    }
+  </div>
+</div>

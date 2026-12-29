@@ -1,0 +1,150 @@
+<div class="wrap">
+  <app-tool-header tool="/base64-converter" subtitle="Encode text or files, decode anything Base64 — and see what's inside.">
+    <mat-button-toggle-group [value]="mode" (change)="setMode($event.value)" hideSingleSelectionIndicator aria-label="Direction">
+      <mat-button-toggle value="encode">Encode</mat-button-toggle>
+      <mat-button-toggle value="decode">Decode</mat-button-toggle>
+    </mat-button-toggle-group>
+    <button matIconButton (click)="swap()" [disabled]="!canSwap" disabledInteractive matTooltip="Swap: use the output as input (Alt+Shift+S)" aria-label="Swap"><mat-icon>swap_horiz</mat-icon></button>
+    <button [matButton]="optsOpen ? 'tonal' : 'text'" (mousedown)="$event.stopPropagation()" (click)="optsOpen = !optsOpen" matTooltip="Encoding options">
+      <mat-icon>tune</mat-icon> Options @if (changedOpts) { <span class="count">{{ changedOpts }}</span> }
+    </button>
+    @if (optsOpen) {
+      <div class="pop dense" (mousedown)="$event.stopPropagation()">
+        <div class="opt"><span>Alphabet</span>
+          <mat-button-toggle-group [value]="o.urlSafe" (change)="set({ urlSafe: $event.value })" hideSingleSelectionIndicator aria-label="Alphabet">
+            <mat-button-toggle [value]="false">Standard  + /</mat-button-toggle>
+            <mat-button-toggle [value]="true">URL-safe  - _</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        <mat-checkbox [checked]="o.pad" (change)="set({ pad: $event.checked })">Add "=" padding at the end</mat-checkbox>
+        <div class="opt"><span>Line breaks</span>
+          <mat-button-toggle-group [value]="o.wrap" (change)="set({ wrap: $event.value })" hideSingleSelectionIndicator aria-label="Line breaks">
+            <mat-button-toggle [value]="0">None</mat-button-toggle>
+            <mat-button-toggle [value]="64">Every 64 (PEM)</mat-button-toggle>
+            <mat-button-toggle [value]="76">Every 76 (email)</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        <div class="opt"><span>Text encoding</span>
+          <mat-button-toggle-group [value]="o.charset" (change)="set({ charset: $event.value })" hideSingleSelectionIndicator aria-label="Text encoding">
+            @for (c of charsets; track c) { <mat-button-toggle [value]="c">{{ CHARSET_LABEL[c] }}</mat-button-toggle> }
+          </mat-button-toggle-group>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px">
+          <span style="flex:1">Decoding accepts every variant automatically.</span>
+          <button matButton="outlined" [disabled]="!changedOpts" (click)="resetOpts()">Reset</button>
+        </div>
+      </div>
+    }
+  </app-tool-header>
+
+  <div class="cols">
+    <!-- Input -->
+    <div class="col">
+      @if (switched) {
+        <div class="notice">That looks like Base64, so it's being decoded. <span class="spacer"></span>
+          <button matButton (click)="undoSwitch()"><mat-icon>undo</mat-icon> Encode it instead</button>
+          <button matIconButton (click)="switched = false" matTooltip="Dismiss" aria-label="Dismiss"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+      <div class="card">
+        <div class="card-head">
+          <span class="label">{{ mode === 'encode' ? (file ? 'File' : 'Text') : 'Base64' }}</span>
+          <span class="meta">{{ inputMeta }}</span>
+          <span class="spacer"></span>
+          <button matIconButton (click)="fileEl.click()" [matTooltip]="mode === 'encode' ? 'Encode a file' : 'Open a file with Base64 text'" aria-label="Open file"><mat-icon>folder_open</mat-icon></button>
+          @if (input || file) {
+            <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button>
+          } @else {
+            <button matIconButton (click)="paste()" matTooltip="Paste from clipboard" aria-label="Paste"><mat-icon>content_paste_go</mat-icon></button>
+          }
+          <input #fileEl type="file" hidden (change)="openFile($event)">
+        </div>
+        @if (file) {
+          <div class="file">
+            @if (fileUrl) { <img [src]="fileUrl" alt=""> } @else { <mat-icon class="ic-40">draft</mat-icon> }
+            <b>{{ file.name }}</b>
+            <span>{{ fileMeta }}</span>
+            <button matButton="outlined" (click)="clear()">Remove file</button>
+          </div>
+        } @else {
+          <textarea #ta class="area" spellcheck="false" [attr.aria-label]="mode === 'encode' ? 'Text to encode' : 'Base64 to decode'"
+            [placeholder]="mode === 'encode' ? 'Type or paste text — or drop a file to encode it' : 'Paste Base64, a data: URI or a PEM block'"
+            [value]="input" (input)="setInput($any($event.target).value)" (paste)="pasted = true"></textarea>
+        }
+        @if (error) {
+          <div class="err"><mat-icon class="ic-16">error</mat-icon> <span style="flex:1">{{ error }}</span>
+            @if (errorAt >= 0) { <button matButton (click)="jumpToError()">Show me</button> }
+          </div>
+        }
+      </div>
+      @if (!input && !file) {
+        <div class="hint">
+          @if (mode === 'encode') { Any text or file — images become data URIs ready for CSS or HTML. }
+          @else { Standard or URL-safe, with or without padding, data: URIs, PEM certificates and quoted strings all work. }
+          <button class="link" (click)="sample()">Try an example</button>
+        </div>
+      } @else if (notes.length) {
+        <div class="hint">Read as: @for (n of notes; track n) { <span class="chip">{{ n }}</span> }</div>
+      }
+    </div>
+
+    <!-- Output -->
+    <div class="col">
+      <div class="card">
+        <div class="card-head">
+          <span class="label">{{ mode === 'encode' ? 'Base64' : 'Decoded' }}</span>
+          <span class="meta">{{ outputMeta }}</span>
+          <span class="spacer"></span>
+          @if (mode === 'encode' && out) {
+            <mat-form-field class="pick dense" appearance="outline" subscriptSizing="dynamic" matTooltip="Output as">
+              <mat-select [value]="o.encodeAs" (selectionChange)="set({ encodeAs: $event.value })" aria-label="Output as">
+                @for (a of encodeAs; track a) { <mat-option [value]="a">{{ ENCODE_AS_LABEL[a] }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+          }
+          @if (mode === 'decode' && bytes) {
+            @if (kind?.kind === 'json' && view === 'text') {
+              <button [matButton]="o.pretty ? 'tonal' : 'text'" (click)="set({ pretty: !o.pretty })" matTooltip="Format the JSON">{{ '{ }' }} Pretty</button>
+            }
+            <mat-button-toggle-group [value]="view" (change)="view = $event.value" hideSingleSelectionIndicator aria-label="View">
+              <mat-button-toggle value="text" [disabled]="text === null">Text</mat-button-toggle>
+              <mat-button-toggle value="hex">Hex</mat-button-toggle>
+              @if (imageUrl) { <mat-button-toggle value="preview">Preview</mat-button-toggle> }
+            </mat-button-toggle-group>
+          }
+          <button matIconButton [class.done]="copied()" (click)="copyOut()" [disabled]="!canCopy" disabledInteractive matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+          <button matIconButton (click)="download()" [disabled]="!out && !bytes" disabledInteractive [matTooltip]="downloadTitle" aria-label="Download"><mat-icon>download</mat-icon></button>
+        </div>
+
+        @if (mode === 'encode') {
+          @if (out) {
+            <textarea class="area" readonly spellcheck="false" aria-label="Base64 output" [value]="shown(out)" (keydown)="selectAll($event)"></textarea>
+          } @else { <div class="empty">The Base64 appears here as you type.</div> }
+        } @else if (bytes) {
+          @if (view === 'preview' && imageUrl) {
+            <div class="preview"><img #pv [src]="imageUrl" alt="Decoded image" [class.tiny]="tiny" (load)="tiny = pv.naturalWidth < 64 && pv.naturalHeight < 64" [title]="imgSize" (load)="imgSize = pv.naturalWidth + ' × ' + pv.naturalHeight + ' px'"></div>
+          } @else if (view === 'text' && text !== null) {
+            <textarea class="area" [class.pre]="kind?.kind === 'json' && o.pretty" readonly spellcheck="false" aria-label="Decoded text" [value]="shown(displayText)" (keydown)="selectAll($event)"></textarea>
+          } @else {
+            <textarea class="area pre" readonly spellcheck="false" aria-label="Hex dump" [value]="hex" (keydown)="selectAll($event)"></textarea>
+          }
+        } @else { <div class="empty">The decoded text, image or file appears here as you paste.</div> }
+
+        @if (truncated) { <div class="foot">Showing the first {{ SHOW_MAX.toLocaleString() }} characters — Copy and Download give you everything.</div> }
+        @if (mode === 'decode' && bytes && (gz || next.length || text === null)) {
+          <div class="foot">
+            @if (gz) {
+              <span>gzip-compressed ({{ size(gz.length) }}) — showing what's inside.</span>
+            }
+            @if (text === null && !imageUrl) { <span>Not {{ CHARSET_LABEL[o.charset] }} text, so it's shown as hex.</span> }
+            <span class="spacer"></span>
+            @for (s of next; track s.label) {
+              <button matButton="outlined" (click)="s.run()">{{ s.label }} <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+  <app-drop-zone message="Drop a file to encode or decode it" (files)="takeFile($event[0])" />
+</div>

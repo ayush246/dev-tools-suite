@@ -1,0 +1,61 @@
+<div class="wrap">
+  <app-tool-header tool="/chart-maker" subtitle="Turn an Excel list into charts and totals you can share">
+    @if (table()) {
+      <button matButton (click)="close()"><mat-icon>close</mat-icon>Close file</button>
+      <button matButton="filled" [matMenuTriggerFor]="save" [disabled]="!charts().length"><mat-icon>download</mat-icon>Download</button>
+      <mat-menu #save="matMenu"><button mat-menu-item (click)="savePdf()"><mat-icon>picture_as_pdf</mat-icon>PDF, to print or email</button><button mat-menu-item (click)="savePicture()"><mat-icon>image</mat-icon>Picture, for chat or slides</button><button mat-menu-item (click)="saveNumbers()"><mat-icon>table_view</mat-icon>The numbers, in Excel</button></mat-menu>
+    } @else { <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+  @if (!table()) {
+    <div class="start"><app-file-drop icon="insert_chart" heading="Drop your Excel or CSV file here" hint="Any list with headings on top, such as sales, orders or expenses." [accept]="ACCEPT" [busy]="busy()" [error]="error()" (file)="open($event)">
+      <textarea rows="1" (paste)="onPaste($event)" placeholder="Or copy the rows in Excel, headings included, and paste them here" aria-label="Paste rows from Excel"></textarea>
+    </app-file-drop>
+      <app-tool-guide [steps]="['Drop in your list.', 'Charts are made for you. Click one to change it.', 'Download the report.']" [gets]="[['insert_chart', 'Totals and charts, without formulas'], ['picture_as_pdf', 'A tidy PDF to print or email'], ['image', 'A picture for chat or slides']]">
+        <svg viewBox="0 0 240 120" width="240"><rect x="10" y="4" width="220" height="112" rx="8" fill="#fff"/><rect x="22" y="14" width="3" height="16" fill="#4c66f5"/><rect x="30" y="16" width="80" height="6" rx="3" fill="#3a3d45"/><rect x="30" y="26" width="40" height="4" rx="2" fill="#c9ccd2"/><path d="M22 60 50 52l28 4 28-14 28 2" fill="none" stroke="#257de0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 70h112" stroke="#c9ccd2"/><g fill="#257de0"><rect x="22" y="80" width="80" height="7" rx="2"/><rect x="22" y="91" width="58" height="7" rx="2"/><rect x="22" y="102" width="34" height="7" rx="2"/></g><g fill="none" stroke-width="14"><circle cx="184" cy="72" r="24" stroke="#00b894"/><path d="M184 48a24 24 0 0 1 12 44.8" stroke="#257de0"/><path d="M196 92.8A24 24 0 0 1 160 72" stroke="#f47230"/></g></svg>
+      </app-tool-guide></div>
+  } @else {
+    <div class="split">
+      <aside class="side">
+        <section class="card"><h3><i>1</i>Pick your charts</h3>
+          <div class="list">@for (s of charts(); track s.id) { <button class="pick" [class.on]="s.id === selected()" (click)="selected.set(s.id)"><mat-icon class="ic-20">{{ icon(s) }}</mat-icon>{{ nameFor(s) }}</button> }</div>
+          <button matButton="tonal" [matMenuTriggerFor]="more"><mat-icon>add</mat-icon>Add a chart</button>
+          <mat-menu #more="matMenu">@for (i of ideas(); track i.name) { <button mat-menu-item (click)="use(i.s)"><mat-icon>{{ i.icon }}</mat-icon>{{ i.name }}</button> }<button mat-menu-item (click)="add()"><mat-icon>tune</mat-icon>Something else</button></mat-menu>
+        </section>
+        @if (chart(); as c) {
+          <section class="card"><h3><i>2</i>Change this chart</h3><p class="hint">{{ nameFor(c) }}</p>
+            <div class="types" role="radiogroup" aria-label="Kind of chart">@for (t of TYPES; track t.id) { <button class="pick" role="radio" [attr.aria-checked]="c.type === t.id" [class.on]="c.type === t.id" (click)="setType(t.id)"><mat-icon class="ic-24">{{ t.icon }}</mat-icon>{{ t.label }}</button> }</div>
+            <div class="pairs">
+              @if (c.value >= 0) { <span>Show the</span><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-select [value]="c.calc" (selectionChange)="set({ calc: $event.value })" aria-label="Show the">@for (k of CALCS; track k.id) { @if (table()!.types[c.value] === 'number' || k.id === 'count' || k.id === 'distinct') { <mat-option [value]="k.id">{{ k.label }}</mat-option> } }</mat-select></mat-form-field> }
+              <span>{{ c.value >= 0 ? 'of' : 'Show' }}</span><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-select [value]="c.value" (selectionChange)="setValue($event.value)" aria-label="Numbers from"><mat-option [value]="-1">Number of rows</mat-option>@for (h of table()!.heads; track $index) { <mat-option [value]="$index">{{ h }}</mat-option> }</mat-select></mat-form-field>
+              @if (c.type !== 'number') {
+                <span>for each</span><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-select [value]="c.by" (selectionChange)="set({ by: $event.value })" aria-label="For each">@for (h of table()!.heads; track $index) { <mat-option [value]="$index">{{ h }}</mat-option> }</mat-select></mat-form-field>
+                @if (isDate()) { <span>by</span><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-select [value]="c.per" (selectionChange)="set({ per: $event.value })" aria-label="Grouped by"><mat-option value="day">Day</mat-option><mat-option value="month">Month</mat-option><mat-option value="year">Year</mat-option></mat-select></mat-form-field> }
+              }
+            </div>
+            @if (skipped()) { <p class="note"><mat-icon class="ic-16">warning</mat-icon>{{ skipped() }} {{ skipped() === 1 ? 'row has' : 'rows have' }} text where a number should be, so {{ skipped() === 1 ? 'it was' : 'they were' }} left out.</p> }
+            <details class="more"><summary>More options</summary><div class="group">
+              <label class="f fl"><span>Title</span><input #ct class="in" [value]="c.title" (input)="set({ title: ct.value })" [placeholder]="nameFor({ ...c, title: '' })" maxlength="90"></label>
+              @if (c.type !== 'number' && c.type !== 'donut') { <app-column-select label="Split into colours by" none="Don't split" [heads]="table()!.heads" [value]="c.split" (pick)="set({ split: $event })" /> }
+              @if (!isDate() && (c.type === 'bar' || c.type === 'column' || c.type === 'line')) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Show the top</mat-label><mat-select [value]="c.top" (selectionChange)="set({ top: $event.value })">@for (n of [5, 10, 15, 20, 30]; track n) { <mat-option [value]="n">{{ n }}</mat-option> }</mat-select></mat-form-field> }
+              <mat-checkbox [checked]="c.wide" (change)="set({ wide: $event.checked })">Full width</mat-checkbox></div></details>
+            <div class="moves"><button matButton (click)="move(-1)"><mat-icon>arrow_upward</mat-icon>Earlier</button><button matButton (click)="move(1)"><mat-icon>arrow_downward</mat-icon>Later</button><button matButton (click)="remove()"><mat-icon>delete</mat-icon>Remove</button></div>
+          </section>
+        }
+        <section class="card"><h3><i>3</i>Finish the report</h3>
+          <label class="f fl"><span>Report title</span><input #tt class="in" [value]="title()" (input)="title.set(tt.value)" maxlength="90"></label>
+          @if (sheets().length > 1) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sheet</mat-label><mat-select [value]="sheet()" (selectionChange)="useSheet($event.value)">@for (s of sheets(); track $index) { <mat-option [value]="$index">{{ s.name }}</mat-option> }</mat-select></mat-form-field> }
+          <app-column-select label="Only include some rows, by" none="Include everything" [heads]="table()!.heads" [value]="filterCol()" (pick)="filterCol.set($event); filterValues.set([])" />
+          @if (filterCol() >= 0) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Which ones?</mat-label><mat-select multiple [value]="filterValues()" (selectionChange)="filterValues.set($event.value)">@for (v of options(); track v) { <mat-option [value]="v">{{ v }}</mat-option> }</mat-select></mat-form-field> }
+        </section>
+      </aside>
+      <section class="main">
+        <div class="paper">
+          <canvas #canvas (mousemove)="hover($event)" (mouseleave)="tip.set(null)" (click)="click($event)" role="img" [attr.aria-label]="'Report: ' + title() + '. Download the numbers in Excel for a table.'"></canvas>
+          @if (box(); as b) { <div class="sel" [style.left.%]="pc(b.x - 12)" [style.width.%]="pc(b.w + 24)" [style.top]="'calc(' + (b.y - 12) + ' / 1000 * 100cqw)'" [style.height]="'calc(' + (b.h + 24) + ' / 1000 * 100cqw)'"></div> }
+          @if (tip(); as t) { <div class="tip" [style.left.px]="t.x" [style.top.px]="t.y"><span>{{ t.head }}</span>@for (l of t.lines; track $index) { <b>{{ l }}</b> }</div> }
+        </div>
+      </section>
+    </div>
+  }
+  @if (!table()) { <app-drop-zone message="Drop an Excel or CSV file" (files)="open($event[0])" /> }
+</div>

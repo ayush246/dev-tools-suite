@@ -1,0 +1,258 @@
+<div class="wrap">
+  <app-tool-header tool="/beanstalk-logs" subtitle="Drop in your Elastic Beanstalk logs to see what went wrong, why, and what to do">
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+    @if (files().length) { <button matButton (click)="clear()"><mat-icon>close</mat-icon>Clear</button> }
+    <button matButton="filled" (click)="fileIn.click()" matTooltip="The full bundle (.zip) or the last-100-lines file. Add one per server."><mat-icon>upload_file</mat-icon>{{ files().length ? 'Add logs' : 'Open logs' }}</button>
+    <input #fileIn type="file" hidden multiple (change)="pick(fileIn)" />
+  </app-tool-header>
+  <div class="prog">@if (busy()) { <mat-progress-bar mode="indeterminate" [attr.aria-label]="busy()" /> }</div>
+
+  @if (!files().length) {
+    <div class="start">
+      <section class="card drop">
+        <mat-icon class="ic-40">folder_zip</mat-icon>
+        <h3>Drop your Beanstalk logs here</h3>
+        <p>The full bundle (.zip, no need to unpack it), the last-100-lines file, or any single log. App logs in JSON (Serilog, Pino) and .NET formats work too. Drop several to combine servers.</p>
+        <button matButton="outlined" (click)="fileIn.click()">Choose files</button>
+        <textarea [value]="paste()" (input)="paste.set($any($event.target).value)" (paste)="onPaste()" spellcheck="false" aria-label="Paste log text" placeholder="…or paste log text here"></textarea>
+        @if (paste().trim()) { <button matButton="filled" (click)="loadText(paste())">Read this text</button> }
+      </section>
+      <section class="card">
+        <h3>Where to get the logs</h3>
+        <ol>
+          <li>In the AWS console, open Elastic Beanstalk and choose your environment.</li>
+          <li>Open <b>Logs</b>, then <b>Request logs</b>.</li>
+          <li>Pick <b>Full</b> for everything, or <b>Last 100 lines</b> for a quick look.</li>
+          <li>Press <b>Download</b> and drop the file here.</li>
+        </ol>
+        <h3>What you will see</h3>
+        <ul class="what">
+          <li><mat-icon class="ic-18">error</mat-icon>What went wrong, the likely cause and what to do</li>
+          <li><mat-icon class="ic-18">bar_chart</mat-icon>How many requests failed, and on which pages</li>
+          <li><mat-icon class="ic-18">rocket_launch</mat-icon>Each deployment, and where it failed</li>
+          <li><mat-icon class="ic-18">format_list_bulleted</mat-icon>All logs in one list, in time order</li>
+        </ul>
+        @if (skipped().length) { <p class="muted">Not opened: @for (s of skipped().slice(0, 5); track $index) { {{ s.path }} ({{ s.reason }}){{ $last ? '' : ', ' }} }</p> }
+      </section>
+    </div>
+  } @else {
+    <div class="bar">
+      <mat-button-toggle-group [value]="view()" (change)="view.set($event.value)" hideSingleSelectionIndicator aria-label="View">
+        <mat-button-toggle value="problems">What went wrong</mat-button-toggle>
+        <mat-button-toggle value="requests">Requests</mat-button-toggle>
+        <mat-button-toggle value="deployments">Deployments</mat-button-toggle>
+        <mat-button-toggle value="lines">All logs</mat-button-toggle>
+      </mat-button-toggle-group>
+      @if (sources().length > 1) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="srv"><mat-label>Server</mat-label>
+          <mat-select [value]="source()" (selectionChange)="source.set($event.value)">
+            <mat-option value="">All {{ sources().length }} servers</mat-option>
+            @for (s of sources(); track s) { <mat-option [value]="s">{{ s }}</mat-option> }
+          </mat-select></mat-form-field>
+      }
+      <span class="sp"></span>
+      @if (skipped().length) { <button matButton (click)="showSkipped.set(!showSkipped())">{{ plural(skipped().length, 'file') }} not opened</button> }
+      <mat-slide-toggle [checked]="masked()" (change)="masked.set($event.checked)" matTooltip="Hides emails, phone numbers, cards, IDs, passwords and keys, here and in copies. It can't recognise names.">Hide personal data</mat-slide-toggle>
+      <button matButton [matMenuTriggerFor]="opts"><mat-icon>tune</mat-icon>Options</button>
+      <mat-menu #opts>
+        <button mat-menu-item (click)="zone.set(zone() === 'IST' ? 'UTC' : 'IST')"><mat-icon>schedule</mat-icon>Show times in {{ zone() === 'IST' ? 'UTC' : 'IST' }}</button>
+        @if (healthCount()) { <button mat-menu-item (click)="health.set(!health())"><mat-icon>{{ health() ? 'visibility_off' : 'visibility' }}</mat-icon>{{ health() ? 'Hide' : 'Show' }} automatic health checks ({{ healthCount() }})</button> }
+      </mat-menu>
+    </div>
+    @if (showSkipped() && skipped().length) {
+      <ul class="skipped">@for (s of skipped(); track $index) { <li><code>{{ s.path }}</code> {{ s.reason }}</li> }</ul>
+    }
+
+    @switch (view()) {
+      @case ('problems') {
+        <div class="scroll">
+          <div class="verdict" [class.good]="!found()">
+            <mat-icon class="ic-24">{{ found() ? 'error' : 'check_circle' }}</mat-icon>
+            <div><b>{{ verdict() }}</b><span>@if (span(); as s) { These logs cover {{ between(s.lo, s.hi) }} ({{ zone() }}). }@if (!found()) { The "Last 100 lines" file covers only a short time. The full bundle goes further back. }</span></div>
+          </div>
+          @for (o of outages(); track o.key) {
+            <article class="card outage">
+              <h3>{{ outageTitle(o) }}</h3>
+              <p class="muted">{{ between(o.start, o.recovered ?? o.end) }}@if (o.failed) { · {{ plural(o.failed, 'visitor request') }} failed }@if (sources().length > 1) { · {{ o.source }} }</p>
+              <div class="ocols">
+                <div class="why">
+                  @if (o.cause; as c) {
+                    <h4>{{ o.sure ? 'Likely cause' : 'Possible cause' }}</h4>
+                    <code class="cause">{{ safe(c.title) }}</code>
+                    @if (c.advice; as a) { <p>{{ a.meaning }}</p><h4>What to do</h4><p>{{ a.fix }}</p> }
+                    @else { <p>Your app reported this at the time of the outage. Open the full error to see where it comes from.</p> }
+                  } @else {
+                    <h4>Cause not found</h4>
+                    <p>Your app wrote no error around this time.</p>
+                    <h4>What to do</h4>
+                    <p>{{ o.kind === 'slow' ? 'Look for a slow database query or a slow call to another service at this time.' : 'Check whether the server restarted or ran out of memory. If you opened the "Last 100 lines" file, try the full bundle.' }}</p>
+                  }
+                </div>
+                <div>
+                  <h4>What happened</h4>
+                  <ol class="story">
+                    @for (m of o.moments; track $index) {
+                      <li [class]="'m-' + m.tone"><button (click)="around(m.entry)" matTooltip="See this in the logs"><time>{{ clock(m.time, true) }}</time><span>{{ m.text }}</span></button></li>
+                    }
+                  </ol>
+                </div>
+              </div>
+              @if (o.pages.length) { <p class="muted">Pages affected: {{ safe(o.pages.slice(0, 5).join(', ')) }}{{ o.pages.length > 5 ? ' and ' + (o.pages.length - 5) + ' more' : '' }}</p> }
+              @if (openKey() === o.key && o.cause) { <pre>{{ safe(o.cause.entries[0].raw.slice(0, 20000)) }}</pre> }
+              <div class="acts">
+                <button matButton="outlined" (click)="openOutage(o)"><mat-icon>format_list_bulleted</mat-icon>See the logs from this time</button>
+                @if (o.cause) { <button matButton (click)="openKey.set(openKey() === o.key ? '' : o.key)">{{ openKey() === o.key ? 'Hide full error' : 'Show full error' }}</button> }
+                @if (o.cause && isJava(o.cause.entries[0])) { <button matButton (click)="openTrace(o.cause.entries[0])"><mat-icon>layers</mat-icon>Open in Stack Trace Reader</button> }
+                <button matButton (click)="copyOutage(o)"><mat-icon>content_copy</mat-icon>Copy summary</button>
+              </div>
+            </article>
+          }
+          @if (outages().length && problems().length) { <h3 class="sub">Other problems</h3> }
+          @for (p of problems(); track p.key) {
+            <article class="card prob" [class]="'l-' + p.level">
+              <button class="ph" (click)="toggle(p)" [attr.aria-expanded]="openKey() === p.key">
+                <span class="pt"><b>{{ safe(p.title) }}</b>@if (p.advice; as a) { <span>{{ a.meaning }}</span> }<small>{{ KIND_LABEL[p.kind] }} · {{ p.entries.length === 1 ? 'Once' : plural(p.entries.length, 'time') }} · {{ when(p) }}</small></span>
+                <mat-icon class="ic-20">{{ openKey() === p.key ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (openKey() === p.key) {
+                @if (p.advice; as a) { <p class="fix"><b>What to do:</b> {{ a.fix }}</p> }
+                <pre>{{ safe(p.entries[0].raw.slice(0, 20000)) }}</pre>
+                <div class="acts">
+                  <button matButton="outlined" (click)="around(p.entries[0])" matTooltip="All logs from 2 minutes before to 2 minutes after"><mat-icon>format_list_bulleted</mat-icon>{{ p.entries.length > 1 ? 'See the first one in the logs' : 'See it in the logs' }}</button>
+                  @if (p.entries.length > 1) { <button matButton (click)="around(p.entries[p.entries.length - 1])">See the last one</button> }
+                  @if (isJava(p.entries[0])) { <button matButton (click)="openTrace(p.entries[0])"><mat-icon>layers</mat-icon>Open in Stack Trace Reader</button> }
+                  <button matButton (click)="copyProblem(p)"><mat-icon>content_copy</mat-icon>Copy</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+      @case ('requests') {
+        <div class="scroll">
+          @let s = stats();
+          @if (s.total) {
+            <div class="tiles">
+              <div class="card"><b>{{ s.total | num }}</b><span>requests</span></div>
+              <div class="card"><b>{{ (s.s2 + s.s3) | num }}</b><span>worked</span></div>
+              <div class="card" [class.l-warn]="s.s4"><b>{{ s.s4 | num }}</b><span matTooltip="Codes 400 to 499: page not found, not signed in and so on. Often bots.">refused (usually harmless)</span></div>
+              <div class="card" [class.l-error]="s.s5"><b>{{ s.s5 | num }}</b><span matTooltip="Codes 500 to 599: something broke on the server">failed (a problem on the server)</span></div>
+            </div>
+            @if (s.buckets.length) {
+              <section class="card">
+                <div class="ch"><h3>Requests over time</h3><span class="key ok">Worked</span><span class="key bad">Refused</span><span class="key fail">Failed</span><span class="sp"></span><span class="muted">Tallest bar: {{ plural(peak(), 'request') }}. Click a bar to see its logs.</span></div>
+                <div class="chart">
+                  @for (b of s.buckets; track b.start) {
+                    <button (click)="openBucket(b)" [matTooltip]="barTip(b)" [attr.aria-label]="barTip(b)">
+                      <i class="fail" [style.height.%]="b.fail / peak() * 100"></i><i class="bad" [style.height.%]="b.bad / peak() * 100"></i><i class="ok" [style.height.%]="b.ok / peak() * 100"></i>
+                    </button>
+                  }
+                </div>
+                <div class="ax"><span>{{ time(s.buckets[0].start, false) }}</span><span>{{ time(s.buckets[s.buckets.length - 1].start, false) }}</span></div>
+              </section>
+            }
+            <div class="two">
+              <section class="card"><h3>Pages with failed or refused requests</h3>
+                @for (r of s.failing; track r.key) {
+                  <button class="url" (click)="openUrl(r)" [matTooltip]="statusTip(r.status)"><span class="st" [class.l-error]="r.status >= 500" [class.l-warn]="r.status < 500">{{ r.status }}</span><code>{{ r.method }} {{ safe(r.path) }}</code><b>{{ r.count }}</b></button>
+                } @empty { <p class="muted">None. Every request worked.</p> }
+              </section>
+              <section class="card"><h3>Busiest pages</h3>
+                @for (r of s.busiest; track r.key) {
+                  <button class="url" (click)="openUrl(r)" matTooltip="See the first one in the logs"><code>{{ r.method }} {{ safe(r.path) }}</code><b>{{ r.count }}</b></button>
+                }
+              </section>
+            </div>
+          } @else { <div class="none"><mat-icon class="ic-40">search_off</mat-icon>No requests here. They come from nginx/access.log.</div> }
+        </div>
+      }
+      @case ('deployments') {
+        <div class="scroll">
+          @for (d of runs(); track $index) {
+            <article class="card run">
+              <div class="ch">
+                <mat-icon class="ic-20" [class]="'r-' + d.status">{{ d.status === 'ok' ? 'check_circle' : d.status === 'failed' ? 'cancel' : 'help' }}</mat-icon>
+                <h3>{{ d.label }}</h3>
+                <span class="muted">{{ d.status === 'ok' ? 'Finished' : d.status === 'failed' ? 'Failed' : 'Result not in this log' }} · {{ time(d.start) }} · {{ took(d) }}{{ sources().length > 1 ? ' · ' + d.source : '' }}</span>
+              </div>
+              @if (d.error; as e) {
+                <div class="err">
+                  <b>First error</b>@if (d.advice; as a) { <span>{{ a.meaning }} {{ a.fix }}</span> }
+                  <pre>{{ safe(e.raw.slice(0, 20000)) }}</pre>
+                  <div class="acts"><button matButton="outlined" (click)="around(e)"><mat-icon>schedule</mat-icon>See it in the logs</button><button matButton (click)="copy(e.raw, 'Copied')"><mat-icon>content_copy</mat-icon>Copy</button></div>
+                </div>
+              }
+              @if (d.steps.length) {
+                <details><summary>{{ plural(d.steps.length, 'step') }}</summary>
+                  <ol>@for (s of d.steps; track $index) { <li [class.bad]="s.failed"><span>{{ time(s.time) }}</span><span class="sn" [matTooltip]="'In the log: ' + s.name">{{ stepName(s.name) }}</span>{{ s.failed ? ' (failed here)' : '' }}</li> }</ol>
+                </details>
+              }
+            </article>
+          } @empty { <div class="none"><mat-icon class="ic-40">search_off</mat-icon>No deployments here. They come from eb-engine.log.</div> }
+        </div>
+      }
+      @case ('lines') {
+        <div class="bar filters">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="q"><mat-label>Search the logs</mat-label><input matInput [value]="query()" (input)="query.set($any($event.target).value)" /></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="kind"><mat-label>Written by</mat-label>
+            <mat-select [value]="kind()" (selectionChange)="kind.set($event.value)">
+              <mat-option value="all">All sources</mat-option>
+              @for (k of kinds(); track k) { <mat-option [value]="k">{{ KIND_LABEL[k] }}</mat-option> }
+            </mat-select></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="lvl"><mat-label>Show</mat-label>
+            <mat-select [value]="show()" (selectionChange)="show.set($event.value)">
+              <mat-option value="all">Everything</mat-option>
+              <mat-option value="error">Errors only</mat-option>
+              <mat-option value="warn">Warnings and errors</mat-option>
+              @if (hasDebug()) { <mat-option value="nodebug">All but debug details</mat-option> }
+            </mat-select></mat-form-field>
+          <button matButton (click)="showTimes.set(!showTimes())" [attr.aria-expanded]="showTimes()"><mat-icon>schedule</mat-icon>{{ timeLabel() }}</button>
+          <button matButton (click)="newest.set(!newest())" matTooltip="Change the order"><mat-icon>swap_vert</mat-icon>{{ newest() ? 'Newest first' : 'Oldest first' }}</button>
+          @if (filtered()) { <button matButton (click)="resetFilters()"><mat-icon>close</mat-icon>Show everything</button> }
+          <span class="sp"></span>
+          <span class="muted">{{ filtered() ? (lines().length | num) + ' of ' : '' }}{{ plural(scoped().length, 'entry', 'entries') }}</span>
+          <button matButton (click)="download()" [disabled]="!lines().length || !!busy()"><mat-icon>download</mat-icon>Download</button>
+          @if (showTimes()) {
+            <div class="times">
+              <label>From <input type="datetime-local" step="1" [value]="toInput(from())" (change)="from.set(fromInput($any($event.target).value))" /></label>
+              <label>To <input type="datetime-local" step="1" [value]="toInput(to())" (change)="to.set(fromInput($any($event.target).value))" /></label>
+              <span class="muted">{{ zone() }}</span>
+            </div>
+          }
+        </div>
+        @if (lines().length) {
+          <cdk-virtual-scroll-viewport itemSize="24" class="list">
+            <button *cdkVirtualFor="let e of lines(); trackBy: trackId" class="ln" [class]="'l-' + e.level" [class.sel]="selected() === e" (click)="selected.set(e)">
+              <span class="t">{{ time(e.time) }}</span><span class="f" [class]="'k-' + e.kind">{{ KIND_LABEL[e.kind] }}</span><span class="m">@for (t of pieces(e); track $index) {@if ($odd) {<mark>{{ t }}</mark>} @else {{{ t }}}}</span>@if (extra(e); as x) { <span class="x">+{{ plural(x, 'line') }}</span> }
+            </button>
+          </cdk-virtual-scroll-viewport>
+        } @else { <div class="none"><mat-icon class="ic-40">search_off</mat-icon>Nothing matches these filters.</div> }
+        @if (selected(); as e) {
+          <section class="detail">
+            <div class="ch"><b>{{ KIND_LABEL[e.kind] }}</b><span class="muted">{{ time(e.time) }} {{ zone() }} · {{ fileName(e.file) }}, line {{ e.line }}{{ sources().length > 1 ? ' · ' + e.file.source : '' }}</span><span class="sp"></span>
+              @if (linked(); as l) { <button matButton="outlined" (click)="follow(l.id)" [matTooltip]="'Everything logged with the ID ' + safe(l.id)"><mat-icon>route</mat-icon>Follow this request ({{ l.count }})</button> }
+              <button matButton (click)="around(e)" matTooltip="All logs, 2 minutes before and after"><mat-icon>schedule</mat-icon>Show what happened around it</button>
+              @if (isJava(e)) { <button matButton (click)="openTrace(e)"><mat-icon>layers</mat-icon>Stack Trace Reader</button> }
+              <button matIconButton matTooltip="Copy" aria-label="Copy" (click)="copy(e.raw, 'Copied')"><mat-icon>content_copy</mat-icon></button>
+              <button matIconButton matTooltip="Close" aria-label="Close" (click)="selected.set(null)"><mat-icon>close</mat-icon></button></div>
+            @if (advice(e); as a) { <p class="fix">{{ a.meaning }} <b>What to do:</b> {{ a.fix }}</p> }
+            <div class="dbody">
+              @if (details(); as d) {
+                <p class="msg">{{ d.message }}</p>
+                @if (d.error) { <pre>{{ d.error }}</pre> }
+                <dl>
+                  @for (f of d.rows; track $index) {
+                    <dt>{{ f.key }}</dt><dd>@if (f.open) { <button (click)="follow(f.raw)" matTooltip="Find every entry with this value">{{ f.shown }}</button> } @else { {{ f.shown }} }</dd>
+                  }
+                </dl>
+                <details><summary>Original text</summary><pre>{{ safe(e.raw.slice(0, 50000)) }}</pre></details>
+              } @else { <pre>{{ safe(e.raw.slice(0, 50000)) }}</pre> }
+            </div>
+          </section>
+        }
+      }
+    }
+  }
+
+  <app-drop-zone message="Drop Beanstalk logs to open them" (files)="addFiles($event)" />
+</div>

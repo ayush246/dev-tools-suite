@@ -1,0 +1,59 @@
+<div class="pop dense" [style.left.px]="x()" [style.top.px]="y()" [style.max-height.px]="maxH()" role="dialog" [attr.aria-label]="'Column ' + col().label">
+  <div class="name">{{ col().label }}</div>
+  <code class="path" matTooltip="JSONPath of this column">{{ path() }}</code>
+
+  <h4>In this column</h4>
+  <div class="facts">
+    <span>Values</span><b>{{ (stats().count - stats().empty).toLocaleString() }}</b>
+    <span>Empty / null</span><b>{{ stats().empty.toLocaleString() }}</b>
+    <span>Unique</span><b>{{ stats().unique.toLocaleString() }}</b>
+    @if (stats().min !== undefined) {
+      <span>Min</span><b>{{ num(stats().min!) }}</b>
+      <span>Max</span><b>{{ num(stats().max!) }}</b>
+      <span>Average</span><b>{{ num(stats().avg!) }}</b>
+      <span>Sum</span><b>{{ num(stats().sum!) }}</b>
+    }
+    @if (stats().minDate) {
+      <span>Earliest</span><b>{{ stats().minDate }}</b>
+      <span>Latest</span><b>{{ stats().maxDate }}</b>
+    }
+    @if (stats().kinds.length > 1) {
+      <span>Types</span><b>{{ kinds() }}</b>
+    }
+  </div>
+
+  <h4>Sort</h4>
+  <div class="row">
+    <button [matButton]="sortDir() === 1 ? 'tonal' : 'outlined'" (click)="sortBy(1)"><mat-icon>arrow_upward</mat-icon>Ascending</button>
+    <button [matButton]="sortDir() === -1 ? 'tonal' : 'outlined'" (click)="sortBy(-1)"><mat-icon>arrow_downward</mat-icon>Descending</button>
+  </div>
+
+  <h4>Filter <small>· show only rows where {{ col().label }}…</small></h4>
+  @for (t of stats().top; track t.text) {
+    <button class="val" (click)="filterEq(t.text)" [matTooltip]="'Show only rows where ' + col().label + ' = ' + t.text">
+      <span>{{ t.text }}</span><i [style.--w]="pct(t.count) + '%'"></i><small>{{ t.count }}</small>
+    </button>
+  }
+  <div class="row" style="margin-top: 6px">
+    <button matButton="outlined" (click)="filterEmpty(true)">is empty</button>
+    <button matButton="outlined" (click)="filterEmpty(false)">is not empty</button>
+  </div>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 8px">
+    <input matInput placeholder="contains… (type, then Enter)" (keydown.enter)="filterContains($any($event.target).value)" aria-label="Filter: contains" />
+  </mat-form-field>
+
+  @if (canReshape()) {
+    <h4>Rename</h4>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <input matInput [value]="lastKey()" (keydown.enter)="rename($any($event.target).value)" aria-label="New column name" />
+    </mat-form-field>
+    <div class="hint">Renames the key in every row. Enter to apply · undo with Ctrl Z.</div>
+  }
+
+  <mat-divider />
+  <div class="row">
+    <button matButton="outlined" (click)="copyValues()"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>{{ copied() ? 'Copied' : 'Copy values' }}</button>
+    @if (!col().isKey) { <button matButton="outlined" (click)="store.hide(col().id); closed.emit()"><mat-icon>visibility_off</mat-icon>Hide</button> }
+    @if (canReshape()) { <button matButton="outlined" class="danger" (click)="store.deleteColumn(col()); closed.emit()"><mat-icon>delete</mat-icon>Delete column</button> }
+  </div>
+</div>

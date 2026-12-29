@@ -1,0 +1,257 @@
+<app-tool-header tool="/image-editor" [subtitle]="base ? subtitle : 'Redact, annotate, crop, rotate, resize and adjust images and screenshots'">
+  @if (base) {
+    <button matButton [class.danger]="confirmClose" (click)="close()" [matTooltip]="dirty ? 'Close without saving' : 'Close image'">
+      <mat-icon>close</mat-icon> {{ confirmClose ? 'Discard changes?' : 'Close' }}</button>
+  }
+</app-tool-header>
+
+<input #file class="hidden-input" type="file" accept="image/*" (change)="picked($event)">
+
+@if (!base) {
+  <div class="start">
+    <div class="drop">
+      <mat-icon class="ic-32">imagesmode</mat-icon>
+      <strong>{{ loading ? 'Opening…' : 'Drop an image here, or paste one' }}</strong>
+      <span>Took a screenshot? Press <kbd>Ctrl</kbd> <kbd>V</kbd> to paste it straight in</span>
+      <button matButton="filled" (click)="file.click()" [disabled]="loading"><mat-icon>upload</mat-icon> Choose an image</button>
+    </div>
+    <span>No image to hand? <button class="link" (click)="example()">Try an example</button></span>
+    @if (error) { <span class="err">{{ error }}</span> }
+    <div class="caps">
+      @for (c of CAPS; track c.title) {
+        <div class="cap"><mat-icon class="ic-20">{{ c.icon }}</mat-icon><div><strong>{{ c.title }}</strong><span>{{ c.text }}</span></div></div>
+      }
+    </div>
+  </div>
+} @else {
+  <div class="bar">
+    <mat-button-toggle-group class="tools" aria-label="Tools" hideSingleSelectionIndicator [value]="tool" (change)="setTool($event.value)">
+      @for (t of TOOLS; track t.k) {
+        <mat-button-toggle [value]="t.k" [class.gs]="t.gap" [matTooltip]="t.label + ' (' + t.key + ')'" [aria-label]="t.label">
+          <mat-icon>{{ t.icon }}</mat-icon><span class="tl">{{ t.short }}</span></mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <span class="sp"></span>
+    <button [matButton]="pop === 'image' ? 'tonal' : 'text'" (mousedown)="$event.stopPropagation()" (click)="toggle('image')" matTooltip="Rotate, flip, resize, brightness and colour">
+      <mat-icon>tune</mat-icon> Adjust image</button>
+    <button matButton (click)="copy()" matTooltip="Copy the edited image, ready to paste into chat or a ticket (Ctrl+C)">
+      <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon> {{ copied() ? 'Copied' : 'Copy' }}</button>
+    <button matButton="filled" (mousedown)="$event.stopPropagation()" (click)="toggle('save')" matTooltip="Save a copy (Ctrl+S)"><mat-icon>download</mat-icon> Save</button>
+
+    @if (pop === 'image') {
+      <div class="pop dense" style="right: 150px; width: 340px" (mousedown)="$event.stopPropagation()">
+        <h4>Turn and flip</h4>
+        <div class="row">
+          <button matButton="outlined" (click)="rotate(false)"><mat-icon>rotate_left</mat-icon> Left</button>
+          <button matButton="outlined" (click)="rotate(true)"><mat-icon>rotate_right</mat-icon> Right</button>
+          <button matIconButton (click)="flip(true)" matTooltip="Flip left ↔ right" aria-label="Flip horizontally"><mat-icon>flip</mat-icon></button>
+          <button matIconButton (click)="flip(false)" matTooltip="Flip upside down" aria-label="Flip vertically"><mat-icon style="transform: rotate(90deg)">flip</mat-icon></button>
+        </div>
+        <h4>Size</h4>
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="num">
+            <input matInput type="number" min="1" [value]="rw" (focus)="$any($event.target).select()" (input)="sizeInput('w', $event)" (keydown.enter)="applyResize()" aria-label="Width in pixels">
+            <span matTextSuffix>px</span>
+          </mat-form-field>
+          <button matIconButton [class.on]="lockRatio" (click)="lockRatio = !lockRatio" [matTooltip]="lockRatio ? 'Keeping the shape: click to unlock' : 'Click to keep the shape'" aria-label="Keep proportions">
+            <mat-icon>{{ lockRatio ? 'link' : 'link_off' }}</mat-icon></button>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="num">
+            <input matInput type="number" min="1" [value]="rh" (focus)="$any($event.target).select()" (input)="sizeInput('h', $event)" (keydown.enter)="applyResize()" aria-label="Height in pixels">
+            <span matTextSuffix>px</span>
+          </mat-form-field>
+        </div>
+        <div class="row">
+          @for (p of [25, 50, 75]; track p) { <button matButton (click)="scaleTo(p)">{{ p }}%</button> }
+          <span class="sp"></span>
+          <button matButton="tonal" (click)="applyResize()" [disabled]="rw === W && rh === H">Resize</button>
+        </div>
+        <div class="row"><h4>Colour</h4><span class="sp"></span>
+          @if (adjusted) { <button matButton (click)="resetAdjust()"><mat-icon>restart_alt</mat-icon> Reset</button> }</div>
+        @for (a of ADJ; track a.k) {
+          <div class="row"><span class="lbl">{{ a.label }}</span>
+            <mat-slider min="0" max="200" step="1"><input matSliderThumb [value]="adjust[a.k]" (input)="adjustInput(a.k, $event)" (change)="adjusting = false" [attr.aria-label]="a.label"></mat-slider>
+            <span class="val">{{ adjust[a.k] - 100 > 0 ? '+' : '' }}{{ adjust[a.k] - 100 }}</span></div>
+        }
+        <mat-checkbox [checked]="adjust.grayscale" (change)="checkpoint(); adjust = { ...adjust, grayscale: $event.checked }; draw()">Black &amp; white</mat-checkbox>
+      </div>
+    }
+    @if (pop === 'save') {
+      <div class="pop dense" style="right: 12px; width: 320px" (mousedown)="$event.stopPropagation()">
+        <h4>Save a copy</h4>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput [value]="saveName" (input)="saveName = $any($event.target).value" (keydown.enter)="save()" aria-label="File name" spellcheck="false">
+          <span matTextSuffix>.{{ fmt.ext }}</span>
+        </mat-form-field>
+        <mat-button-toggle-group hideSingleSelectionIndicator [value]="format" (change)="format = $event.value" aria-label="Format">
+          @for (f of FORMATS; track f.k) { <mat-button-toggle [value]="f.k">{{ f.label }}</mat-button-toggle> }
+        </mat-button-toggle-group>
+        @if (format === 'image/png') {
+          <span>Best for screenshots: sharp text, no quality loss.</span>
+        } @else {
+          <div class="row"><span class="lbl">Quality</span>
+            <mat-slider min="40" max="100" step="1"><input matSliderThumb [value]="quality" (valueChange)="quality = $event" aria-label="Quality"></mat-slider>
+            <span class="val">{{ quality }}%</span></div>
+          <span>{{ format === 'image/jpeg' ? 'Smaller files, best for photos. Transparent areas turn white.' : 'Small files with good quality.' }}</span>
+        }
+        <div class="note"><mat-icon class="ic-16">info</mat-icon><span>The saved image has no hidden location or camera details, and redacted areas are replaced for good.</span></div>
+        <button matButton="filled" style="align-self: flex-end" (click)="save()"><mat-icon>download</mat-icon> Download</button>
+        <h4>Or save it as</h4>
+        @if (idReady; as s) { <button matButton="outlined" (click)="printSheet()"><mat-icon>grid_view</mat-icon> A sheet of {{ s.label }} photos to print</button> }
+        <button matButton="outlined" (click)="icons()" matTooltip="favicon.ico plus the sizes phones use"><mat-icon>web</mat-icon> Icons for a website (favicon)</button>
+      </div>
+    }
+  </div>
+
+  <div class="opts">
+    @if (tool === 'crop') {
+      <mat-icon class="oi">crop</mat-icon><b>Crop</b>
+      <mat-button-toggle-group hideSingleSelectionIndicator [value]="aspect" (change)="setAspect($event.value)" aria-label="Shape">
+        @for (a of ASPECTS; track a.k) { <mat-button-toggle [value]="a.k">{{ a.label }}</mat-button-toggle> }
+      </mat-button-toggle-group>
+      <button [matButton]="idSize ? 'tonal' : 'outlined'" [matMenuTriggerFor]="idMenu"><mat-icon>account_box</mat-icon>{{ idSize ? idSize.label : 'Passport or ID photo' }}</button>
+      <mat-menu #idMenu="matMenu">@for (s of ID_SIZES; track s.id) { <button mat-menu-item (click)="setAspect(s.id)">{{ s.label }}: {{ s.where }}</button> }</mat-menu>
+      <span class="dim">{{ idSize ? 'Center the face, filling about ¾ of the height. Check the official rules too.' : cropW + ' × ' + cropH + ' px' }}</span>
+      <button matButton="filled" (click)="applyCrop()" matTooltip="Enter"><mat-icon>check</mat-icon> Apply</button>
+      <button matButton (click)="setTool('select')" matTooltip="Esc">Cancel</button>
+    } @else if (tool === 'cutout') {
+      <mat-icon class="oi">background_replace</mat-icon>
+      @if (cutPct !== null) {
+        <b>{{ cutPct < 100 ? 'Getting ready… ' + cutPct + '%' : 'Removing the background…' }}</b>
+        <button matButton (click)="setTool('select')" matTooltip="Esc">Cancel</button>
+      } @else if (cut; as c) {
+        <b>Background</b>
+        <button class="sw clear" [class.on]="!c.bg" (click)="recut({ bg: null })" matTooltip="Transparent" aria-label="Transparent background"></button>
+        @for (b of BACKDROPS; track b) { <button class="sw" [class.on]="c.bg === b" [style.background]="b" (click)="recut({ bg: b })" [attr.aria-label]="'Background ' + b"></button> }
+        <label class="sw any" [class.custom]="c.bg && !BACKDROPS.includes(c.bg)" [class.on]="c.bg && !BACKDROPS.includes(c.bg)" [style.--c]="c.bg" matTooltip="Any colour">
+          <input type="color" [value]="c.bg ?? '#ffffff'" (change)="recut({ bg: $any($event.target).value })" aria-label="Custom background colour"></label>
+        <mat-divider vertical></mat-divider>
+        <mat-button-toggle-group hideSingleSelectionIndicator [value]="cutKeep" (change)="cutKeep = $event.value" aria-label="Brush">
+          <mat-button-toggle [value]="false" matTooltip="Paint over leftovers to remove them">Erase</mat-button-toggle>
+          <mat-button-toggle [value]="true" matTooltip="Paint over missing parts to restore them">Bring back</mat-button-toggle>
+        </mat-button-toggle-group>
+        <mat-slider class="brush" min="4" max="120" step="1" matTooltip="Brush size"><input matSliderThumb [value]="cutSize" (valueChange)="cutSize = $event" aria-label="Brush size"></mat-slider>
+        <button matButton="filled" (click)="setTool('select')"><mat-icon>check</mat-icon> Done</button>
+      }
+    } @else {
+      <mat-icon class="oi">{{ optIcon }}</mat-icon><b>{{ optTitle }}</b>
+      @if (styleKind) {
+        <span class="anchor">
+          <button [matButton]="pop === 'style' ? 'tonal' : 'outlined'" class="style-btn" (mousedown)="$event.stopPropagation()" (click)="toggle('style')" matTooltip="Colour, size and style">
+            @if (!(styleKind === 'redact' && styleRedact !== 'box')) { <span class="dot" [style.background]="styleColor"></span> }
+            {{ styleLabel }}<mat-icon iconPositionEnd>arrow_drop_down</mat-icon></button>
+          @if (pop === 'style') {
+            <div class="pop dense" style="left: 0; width: 300px" (mousedown)="$event.stopPropagation()">
+              @if (styleKind === 'redact') {
+                <mat-button-toggle-group hideSingleSelectionIndicator [value]="styleRedact" (change)="setStyle({ style: $event.value })" aria-label="Redaction style">
+                  <mat-button-toggle value="box">Solid box</mat-button-toggle>
+                  <mat-button-toggle value="pixelate">Pixelate</mat-button-toggle>
+                  <mat-button-toggle value="blur">Blur</mat-button-toggle>
+                </mat-button-toggle-group>
+                @if (styleRedact === 'box') {
+                  <div class="row wrap">
+                    @for (c of FILLS; track c) { <button class="sw" [class.on]="styleColor === c" [style.background]="c" (click)="setStyle({ color: c })" [attr.aria-label]="'Fill ' + c"></button> }
+                    <label class="sw any" [class.custom]="!FILLS.includes(styleColor)" [class.on]="!FILLS.includes(styleColor)" [style.--c]="styleColor" matTooltip="Any colour">
+                      <input type="color" [value]="styleColor" (change)="setStyle({ color: $any($event.target).value })" aria-label="Custom colour"></label>
+                    @if (EYEDROPPER) { <button matIconButton (click)="dropper()" matTooltip="Pick a colour from the screen" aria-label="Pick a colour from the screen"><mat-icon>colorize</mat-icon></button> }
+                  </div>
+                  <span>The safest choice for text: nothing of what was there is left.</span>
+                } @else {
+                  <div class="note warn"><mat-icon class="ic-16">warning</mat-icon><span>Good for faces and photos. For text such as names or card numbers, a solid box is safest.</span></div>
+                }
+              } @else {
+                <div class="row wrap">
+                  @for (c of styleColors; track c) { <button class="sw" [class.on]="styleColor === c" [style.background]="c" (click)="setStyle({ color: c })" [attr.aria-label]="'Colour ' + c"></button> }
+                  <label class="sw any" [class.custom]="!styleColors.includes(styleColor)" [class.on]="!styleColors.includes(styleColor)" [style.--c]="styleColor" matTooltip="Any colour">
+                    <input type="color" [value]="styleColor" (change)="setStyle({ color: $any($event.target).value })" aria-label="Custom colour"></label>
+                  @if (EYEDROPPER) { <button matIconButton (click)="dropper()" matTooltip="Pick a colour from the screen" aria-label="Pick a colour from the screen"><mat-icon>colorize</mat-icon></button> }
+                </div>
+                @if (styleKind === 'shape') {
+                  <div class="row"><span class="lbl">Thickness</span>
+                    <mat-slider min="1" max="12" step="1"><input matSliderThumb [value]="styleLevel" (valueChange)="setStyle({ level: $event })" aria-label="Thickness"></mat-slider>
+                    <span class="val">{{ styleLevel }}</span></div>
+                }
+                @if (styleKind === 'text' || styleKind === 'step') {
+                  <div class="row"><span class="lbl">Size</span>
+                    <mat-slider [min]="styleKind === 'text' ? 6 : 6" max="60" step="1"><input matSliderThumb [value]="styleLevel" (valueChange)="setStyle({ level: $event })" aria-label="Size"></mat-slider>
+                    <span class="val">{{ stylePx }} px</span></div>
+                }
+                @if (styleKind === 'text') {
+                  <div class="row">
+                    <button matIconButton [class.on]="styleBold" [attr.aria-pressed]="styleBold" (click)="setStyle({ bold: !styleBold })" matTooltip="Bold" aria-label="Bold"><mat-icon>format_bold</mat-icon></button>
+                    <button matButton [class.on]="styleBg" [attr.aria-pressed]="styleBg" (click)="setStyle({ bg: !styleBg })" matTooltip="A solid label behind the text, so it reads on any background">
+                      <mat-icon>format_color_fill</mat-icon> Label background</button>
+                  </div>
+                }
+                @if (styleKind === 'step') {
+                  <div class="row"><span>Next number: <b style="color: var(--mat-sys-on-surface)">{{ nextStep }}</b></span><span class="sp"></span>
+                    <button matButton (click)="stepStart = maxStep()">Start again at 1</button></div>
+                }
+              }
+            </div>
+          }
+        </span>
+      }
+      @if (selected) { <button matButton (click)="deleteSelected()" matTooltip="Remove it (Delete)"><mat-icon>delete</mat-icon> Delete</button> }
+    }
+    <span class="hint" [class.notice]="!!notice" [title]="hintText">@if (notice) { <mat-icon class="ic-16">info</mat-icon> }<span>{{ hintText }}</span></span>
+    <button matIconButton (click)="undo()" [disabled]="!undoStack.length" disabledInteractive matTooltip="Undo (Ctrl+Z)" aria-label="Undo"><mat-icon>undo</mat-icon></button>
+    <button matIconButton (click)="redo()" [disabled]="!redoStack.length" disabledInteractive matTooltip="Redo (Ctrl+Shift+Z)" aria-label="Redo"><mat-icon>redo</mat-icon></button>
+    <mat-divider vertical></mat-divider>
+    <button matIconButton (click)="zoomBy(1 / 1.25)" matTooltip="Zoom out (Ctrl+−)" aria-label="Zoom out"><mat-icon>zoom_out</mat-icon></button>
+    <button matButton (click)="fitView()" [matTooltip]="fit ? 'Fitted to the window' : 'Fit to the window (Ctrl+0)'">{{ fit ? 'Fit' : zoomPct + '%' }}</button>
+    <button matIconButton (click)="zoomBy(1.25)" matTooltip="Zoom in (Ctrl+=)" aria-label="Zoom in"><mat-icon>zoom_in</mat-icon></button>
+  </div>
+
+  @if (cutPct !== null) { <mat-progress-bar [mode]="cutPct < 100 ? 'determinate' : 'indeterminate'" [value]="cutPct" aria-label="Removing the background"></mat-progress-bar> }
+  <div #view class="view" tabindex="-1" (wheel)="wheel($event)">
+    <div class="stage" [style.width.px]="W * zoom" [style.height.px]="H * zoom">
+      <canvas #cv></canvas>
+      <svg #ov class="ov" [class]="'ov ' + tool" [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="none"
+           (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up()" (pointercancel)="up()" (pointerleave)="cutAt = null" (dblclick)="dbl($event)">
+        @if (tool === 'crop' && crop; as c) {
+          <path class="shade" fill-rule="evenodd" [attr.d]="'M0 0H' + W + 'V' + H + 'H0Z M' + c[0] + ' ' + c[1] + 'H' + c[2] + 'V' + c[3] + 'H' + c[0] + 'Z'"></path>
+          @for (t of [1, 2]; track t) {
+            <line class="grid" [attr.x1]="c[0] + (c[2] - c[0]) * t / 3" [attr.x2]="c[0] + (c[2] - c[0]) * t / 3" [attr.y1]="c[1]" [attr.y2]="c[3]"></line>
+            <line class="grid" [attr.y1]="c[1] + (c[3] - c[1]) * t / 3" [attr.y2]="c[1] + (c[3] - c[1]) * t / 3" [attr.x1]="c[0]" [attr.x2]="c[2]"></line>
+          }
+          <rect class="cf" data-crop="move" [attr.x]="c[0]" [attr.y]="c[1]" [attr.width]="c[2] - c[0]" [attr.height]="c[3] - c[1]"></rect>
+          @for (h of cropHandles; track h.k) {
+            <rect class="hd" [attr.data-crop]="h.k" [attr.x]="h.x - hs" [attr.y]="h.y - hs" [attr.width]="hs * 2" [attr.height]="hs * 2" [style.cursor]="h.cur"></rect>
+          }
+        }
+        @if (tool === 'cutout' && cut && cutAt; as p) { <circle class="tip" [attr.cx]="p[0]" [attr.cy]="p[1]" [attr.r]="brushPx / 2"></circle> }
+        @if (selBox; as b) {
+          <rect class="sel" [attr.x]="b[0] - pad" [attr.y]="b[1] - pad" [attr.width]="b[2] - b[0] + pad * 2" [attr.height]="b[3] - b[1] + pad * 2"></rect>
+          @for (h of selHandles; track h.k) {
+            <circle class="hd" [attr.data-h]="h.k" [attr.cx]="h.x" [attr.cy]="h.y" [attr.r]="hs" [style.cursor]="h.cur"></circle>
+          }
+        }
+      </svg>
+      @if (editing; as m) {
+        <textarea #ed class="ed" [style]="edStyle(m)" [value]="m.text" (input)="edInput($event)" (blur)="commitText()" (keydown)="edKey($event)"
+                  (pointerdown)="$event.stopPropagation()" spellcheck="false" aria-label="Text"></textarea>
+      }
+    </div>
+  </div>
+
+  <div class="status">
+    <span>{{ summary }}</span>
+    <span class="sp"></span>
+    <button class="keys-btn" (mousedown)="$event.stopPropagation()" (click)="toggle('keys')"><mat-icon class="ic-16">keyboard</mat-icon> Keyboard shortcuts <kbd>?</kbd></button>
+  </div>
+  @if (pop === 'keys') {
+    <div class="pop keys dense" (mousedown)="$event.stopPropagation()">
+      <div class="row"><h4>Keyboard shortcuts</h4><span class="sp"></span>
+        <button matIconButton (click)="pop = ''" aria-label="Close"><mat-icon>close</mat-icon></button></div>
+      <div class="kcols">
+        @for (g of KEYS; track g.title) {
+          <div><h5>{{ g.title }}</h5>
+            @for (r of g.rows; track r[0]) { <div class="krow"><kbd>{{ r[0] }}</kbd><span>{{ r[1] }}</span></div> }
+          </div>
+        }
+      </div>
+    </div>
+  }
+}
+
+<app-drop-zone [message]="base ? 'Drop to open this image instead' : 'Drop to open'" (files)="openFile($event[0])" />

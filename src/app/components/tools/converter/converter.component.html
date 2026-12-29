@@ -1,0 +1,12 @@
+<div class="wrap">
+  <app-tool-header tool="/converter" subtitle="Plan calls across time zones, and convert area, weight, volume, temperature, power and more">
+    <mat-button-toggle-group [value]="tab()" (change)="setTab($event.value)" hideSingleSelectionIndicator aria-label="Converter">
+      <mat-button-toggle value="tz"><mat-icon class="ic-16">schedule</mat-icon>Time zones</mat-button-toggle>
+      <mat-button-toggle value="units"><mat-icon class="ic-16">straighten</mat-icon>Units</mat-button-toggle>
+    </mat-button-toggle-group>
+  </app-tool-header>
+  <div class="body">
+    <app-tz-panel [style.display]="tab() === 'tz' ? 'flex' : 'none'" />
+    <app-units-panel [style.display]="tab() === 'units' ? 'flex' : 'none'" />
+  </div>
+</div>

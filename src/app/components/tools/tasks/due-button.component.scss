@@ -1,0 +1,10 @@
+:host { display: inline-flex; position: relative; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font: 500 12px inherit; white-space: nowrap;
+  color: var(--mat-sys-on-surface-variant); background: transparent; border: 1px solid var(--mat-sys-outline-variant); }
+.chip:hover { background: var(--mat-sys-surface-container-highest); }
+.chip.set { color: var(--mat-sys-on-surface); border-color: transparent; background: var(--mat-sys-surface-container-highest); }
+.chip.late { color: var(--mat-sys-on-error-container); background: var(--mat-sys-error-container); }
+.chip mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.hidden-date { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; }
+.opt span:last-child { margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }

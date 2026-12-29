@@ -1,0 +1,13 @@
+@use '../shared/tool';
+.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.steps { display: flex; flex-direction: column; gap: 12px; } .steps app-file-drop { flex: 1; }
+.about { display: flex; align-items: center; gap: 12px; } .about mat-icon { flex-shrink: 0; color: var(--app-accent-ink); } .about > div { min-width: 0; }
+.side .card { gap: 8px; }
+.side .file { display: block; max-width: 100%; }
+.result { flex-direction: row; align-items: center; }
+.result > div { flex: 1; } .result b { font-weight: 500; } .result .good { color: var(--app-green-ink); }
+.sheet { max-height: 520px; padding-bottom: 0; }
+.sheet td { max-width: 320px; font-size: 12px; line-height: 16px; padding: 6px 12px; border-right: 1px solid var(--mat-sys-outline-variant); }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; }
+.page { display: flex; justify-content: center; }
+.page[hidden] { display: none; }

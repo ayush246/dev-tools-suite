@@ -1,0 +1,18 @@
+@use '../shared/tool';
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.slots textarea { text-align: center; resize: none; }
+.got { align-items: center; justify-content: center; text-align: center; }
+.got b { font-weight: 500; overflow-wrap: anywhere; } .got mat-icon { color: var(--app-green-ink); }
+.tile { position: relative; } .tile mat-icon { position: absolute; top: 12px; right: 12px; color: var(--mat-sys-on-surface-variant); }
+.tip { padding: 0 16px 4px; } .tip mat-icon { color: var(--app-accent-ink); }
+.how { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.cols { display: grid; grid-template-columns: 160px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; align-items: center; }
+.opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.opts .f { width: 190px; }
+.main { flex: 1; }
+.list { padding: 12px 0 0; gap: 8px; }
+.list .how { padding: 0 16px; } .list > button { align-self: flex-start; margin: 0 16px 8px; }
+.find { width: 230px; }
+.tag { font-weight: 500; } .tag.good { color: var(--app-green-ink); } .tag.amber { color: var(--app-warn-ink); } .tag.bad { color: var(--mat-sys-error); }
+.why { display: block; }
+@container (max-width: 900px) { .cols { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } .cols .file { grid-column: 1 / -1; } }

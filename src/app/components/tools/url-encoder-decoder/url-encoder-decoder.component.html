@@ -1,0 +1,57 @@
+<div class="page">
+  <!-- Header -->
+  <app-tool-header tool="/url-encoder-decoder" subtitle="Encode or decode percent-encoded URL strings in real time"></app-tool-header>
+
+  @if (error) {
+    <div class="problem">
+      <mat-icon class="ic-14">error</mat-icon> {{ error }}
+    </div>
+  }
+
+  <div class="content">
+    <!-- Input -->
+    <div class="card">
+      <div class="head">
+        <span class="title">Input {{ mode === 'encode' ? '(Plain URL / Text)' : '(Encoded URL / Text)' }}</span>
+        <button class="clear" matButton (click)="clearAll()">
+          <mat-icon>close</mat-icon> Clear
+        </button>
+      </div>
+      <textarea class="text"
+        [value]="input"
+        (input)="handleInput($any($event.target).value)"
+        rows="8"
+        [placeholder]="mode === 'encode' ? 'Enter URL or text to encode...' : 'Enter encoded URL to decode...'"
+       
+      ></textarea>
+    </div>
+
+    <!-- Mode toggle (between input and output) -->
+    <div class="swap">
+      <mat-button-toggle-group aria-label="Mode" hideSingleSelectionIndicator [value]="mode" (change)="switchMode($event.value)">
+        <mat-button-toggle value="decode">Decode</mat-button-toggle>
+        <mat-button-toggle value="encode">Encode</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
+    <!-- Output -->
+    <div class="card">
+      <div class="head">
+        <span class="title">Output {{ mode === 'encode' ? '(Encoded URL / Text)' : '(Decoded URL / Text)' }}</span>
+        <button matButton="outlined" (click)="copyOutput()" [disabled]="!output" [class.done]="copied()">
+          <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+          {{ copied() ? 'Copied!' : 'Copy' }}
+        </button>
+      </div>
+      @if (output) {
+        <textarea class="text" readOnly [value]="output" rows="8" (keydown)="selectAll($event)"></textarea>
+      } @else {
+        <div class="out">
+          <p class="waiting">
+            {{ mode === 'encode' ? 'Encoded output will appear here...' : 'Decoded output will appear here...' }}
+          </p>
+        </div>
+      }
+    </div>
+  </div>
+</div>

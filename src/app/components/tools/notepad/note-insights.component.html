@@ -1,0 +1,56 @@
+<section aria-label="Paste Guard">
+  <h3 class="dense">
+    <mat-icon class="ic-14">{{ findings().length ? 'gpp_maybe' : 'verified_user' }}</mat-icon> Paste Guard
+    @if (findings().length > 1) { <button matButton="outlined" class="all" (click)="maskAll.emit()">Mask all</button> }
+  </h3>
+  @if (!findings().length) {
+    <div class="ok"><mat-icon class="ic-16">verified_user</mat-icon> No keys, tokens or passwords found</div>
+  } @else {
+    @for (f of findings(); track f.from) {
+      <div class="find" [class.high]="f.severity === 'high'" (click)="reveal.emit(f)" matTooltip="Show in note">
+        <b>{{ f.label }}</b>
+        <code>{{ preview(f) }}</code>
+        <div class="acts dense">
+          <button matButton="outlined" (click)="$event.stopPropagation(); mask.emit(f)">Mask</button>
+          <button matButton (click)="$event.stopPropagation(); allow.emit(f)">Not a secret</button>
+        </div>
+      </div>
+    }
+    @if (!memoryOnly()) {
+      <div class="warn">
+        <mat-icon class="ic-14">lock</mat-icon>
+        <span>This note is saved in this browser. Mask these, or
+          <button (click)="makeMemoryOnly.emit()">keep the note in memory only</button>.</span>
+      </div>
+    }
+  }
+</section>
+
+<section aria-label="Related notes">
+  <h3><mat-icon class="ic-14">hub</mat-icon> Related notes</h3>
+  @switch (status().state) {
+    @case ('error') {
+      <div class="err"><mat-icon class="ic-16">error</mat-icon><span>Couldn't load the language model: {{ status().message }}</span></div>
+    }
+    @case ('loading') {
+      <p class="muted">Loading the sentence model (about 27 MB, once)…</p>
+      <mat-progress-bar mode="determinate" [value]="status().progress * 100" aria-label="Loading the sentence model"></mat-progress-bar>
+    }
+    @default {
+      @for (r of related(); track r.note.id) {
+        <button class="rel" (click)="open.emit(r.note.id)">
+          <span>{{ r.note.title || firstLine(r.note) }}</span>
+          <div class="meter"><i [style.--w]="pct(r.score) + '%'"></i>{{ label(r.score) }}</div>
+        </button>
+      } @empty {
+        <p class="muted">{{ hasVector() ? 'No other notes are about the same thing yet.' : 'Write a little and similar notes will show up here.' }}</p>
+      }
+    }
+  }
+</section>
+
+<p class="about">
+  Everything here runs on this device. Related notes and search use the Universal Sentence Encoder (TensorFlow.js);
+  code languages use guesslang; Paste Guard combines known key formats with a small network trained with brain.js
+  ({{ netAccuracy }} accurate on its test set).
+</p>

@@ -1,0 +1,156 @@
+<div class="wrap">
+  <app-tool-header tool="/jwt-decoder" subtitle="Read, check and verify JSON Web Tokens. Keys and secrets are never stored."></app-tool-header>
+
+  <div class="cols">
+    <!-- Left: token + verify -->
+    <div class="col">
+      <div class="card">
+        <div class="card-head">
+          <span class="label">Token</span>
+          <span class="meta">{{ from ? 'found in ' + from : d ? d.token.length.toLocaleString() + ' characters' : '' }}</span>
+          <span class="spacer"></span>
+          @if (d && !d.encrypted) {
+            <button matButton [class.done]="copied() === 'nosig'" (click)="copy(unsigned, 'nosig')" matTooltip="Copy header.payload only — safe for bug reports, it can't be used to sign in">
+              <mat-icon>{{ copied() === 'nosig' ? 'check' : 'content_cut' }}</mat-icon> {{ copied() === 'nosig' ? 'Copied' : 'Copy without signature' }}
+            </button>
+          }
+          @if (input) {
+            <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button>
+          } @else {
+            <button matIconButton (click)="paste()" matTooltip="Paste from clipboard" aria-label="Paste"><mat-icon>content_paste_go</mat-icon></button>
+          }
+        </div>
+        <textarea #ta class="input" spellcheck="false" aria-label="JWT"
+          placeholder="eyJhbGciOi…  — or a Bearer header, callback URL, cookie or token JSON"
+          [value]="input" (input)="setInput($any($event.target).value)"></textarea>
+        @if (d) {
+          <div class="parts">
+            @for (s of d.segments; track $index) {
+              @if ($index) { <span class="dot">.</span> }<span [class]="'p' + ($index > 2 ? 2 : $index)">{{ s }}</span>
+            }
+          </div>
+          <div class="legend">
+            <span><i style="background: var(--app-data-pink)"></i>Header</span>
+            <span><i style="background: var(--app-data-purple)"></i>{{ d.encrypted ? 'Encrypted key' : 'Payload' }}</span>
+            <span><i style="background: var(--app-data-cyan)"></i>{{ d.encrypted ? 'IV · ciphertext · tag' : 'Signature · ' + d.signature.length + ' bytes' }}</span>
+          </div>
+        }
+        @if (error) { <div class="err"><mat-icon class="ic-16">error</mat-icon> {{ error }}</div> }
+      </div>
+      @if (!input) {
+        <div class="hint">Paste a token on its own or with what's around it — <code>Bearer …</code>, a whole Authorization header,
+          a callback URL with <code>#id_token=</code>, a cookie or a token response JSON. <button class="link" (click)="sample()">Try an example</button></div>
+      }
+
+      @if (d && !d.encrypted) {
+        <div class="card">
+          <div class="card-head">
+            <span class="label">Verify signature</span>
+            <span class="spacer"></span>
+            @if (vr) { <span class="pill" [class]="'pill ' + (vr.ok ? 'ok' : 'bad')">{{ vr.ok ? 'Verified' : 'Not verified' }}</span> }
+            @else if (verifying) { <span class="pill info">Checking…</span> }
+          </div>
+          <div class="body">
+            @if (alg === 'none' || !d.segments[2]) {
+              <span>This token isn't signed, so there's nothing to verify.</span>
+            } @else if (isSecret) {
+              <span><b>{{ alg }}</b> is signed with a shared secret. Enter it to check the token hasn't been changed.</span>
+              <mat-form-field class="key" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Shared secret</mat-label>
+                <input matInput [type]="showKey ? 'text' : 'password'" autocomplete="off" spellcheck="false"
+                       [value]="key" (input)="setKey($any($event.target).value)">
+                <button matIconButton matSuffix (click)="showKey = !showKey" [matTooltip]="showKey ? 'Hide' : 'Show'" [attr.aria-label]="showKey ? 'Hide secret' : 'Show secret'">
+                  <mat-icon>{{ showKey ? 'visibility_off' : 'visibility' }}</mat-icon></button>
+              </mat-form-field>
+              <div class="row"><mat-checkbox [checked]="b64Secret" (change)="b64Secret = $event.checked; runVerify()">Secret is Base64-encoded</mat-checkbox></div>
+            } @else {
+              <span><b>{{ alg }}</b> — {{ algDesc }}. Paste the issuer's public key: PEM, certificate, JWK or a JWKS (the key with kid <code>{{ kid || '—' }}</code> is picked).</span>
+              <mat-form-field class="key" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Public key</mat-label>
+                <textarea matInput rows="5" spellcheck="false" placeholder="-----BEGIN PUBLIC KEY-----  or  { &quot;keys&quot;: [ … ] }"
+                          [value]="key" (input)="setKey($any($event.target).value)"></textarea>
+              </mat-form-field>
+              @if (keyLabel) { <span class="small">Reading it as: {{ keyLabel }}</span> }
+            }
+            @if (vr) {
+              <div class="result" [class.ok]="vr.ok" [class.bad]="!vr.ok">
+                <mat-icon class="ic-18">{{ vr.ok ? 'verified_user' : 'gpp_bad' }}</mat-icon>
+                <span>{{ vr.message }} @if (vr.keyNote) { <br><span class="small">{{ vr.keyNote }}</span> }</span>
+              </div>
+              @if (vr.weak) { <div class="result warn"><mat-icon class="ic-16">warning</mat-icon> <span>{{ vr.weak }}</span></div> }
+            }
+            @if (sampleLoaded && isSecret && !key) { <span class="small">The example was signed with <button class="link" (click)="setKey(SAMPLE_SECRET)">this demo secret</button>.</span> }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Right: status + claims -->
+    <div class="col">
+      @if (d && st) {
+        <div class="card status" [class]="'card status ' + st.tone">
+          <div class="row">
+            <h3>{{ st.title }}</h3>
+          </div>
+          <div class="detail">{{ st.detail }}@if (lifetime) { · lifetime {{ lifetime }} }</div>
+          @if (marks.length) {
+            <div class="bar">
+              <div class="fill" [style.left.%]="fill[0]" [style.width.%]="fill[1] - fill[0]"></div>
+              @for (m of marks; track m.label) {
+                <div class="mk" [class.now]="m.label === 'now'" [class.start]="m.pct < 10" [class.end]="m.pct > 90" [style.left.%]="m.pct" [title]="m.title"><span>{{ m.label }}</span></div>
+              }
+            </div>
+          }
+          @if (finds.length) {
+            <ul class="finds">
+              @for (f of finds; track f.text) {
+                <li><mat-icon [class]="'ic-16 ' + f.tone">{{ f.tone === 'info' ? 'info' : f.tone === 'bad' ? 'error' : 'warning' }}</mat-icon> {{ f.text }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <div class="card grow">
+        <div class="card-head">
+          <span class="label">{{ tab === 'header' ? 'Header' : tab === 'json' ? 'JSON' : 'Claims' }}</span>
+          @if (d) { <span class="meta">{{ tab === 'header' ? (algText) : d.payload ? rows.length + ' claims' : 'encrypted' }}</span> }
+          <span class="spacer"></span>
+          @if (d) {
+            <mat-button-toggle-group [value]="tab" (change)="tab = $event.value" hideSingleSelectionIndicator aria-label="View">
+              <mat-button-toggle value="claims" [disabled]="!d.payload">Claims</mat-button-toggle>
+              <mat-button-toggle value="header">Header</mat-button-toggle>
+              <mat-button-toggle value="json">JSON</mat-button-toggle>
+            </mat-button-toggle-group>
+            <button matIconButton [class.done]="copied() === 'json'" (click)="copy(tabJson, 'json')" matTooltip="Copy JSON" aria-label="Copy JSON">
+              <mat-icon>{{ copied() === 'json' ? 'check' : 'content_copy' }}</mat-icon></button>
+          }
+        </div>
+        @if (!d) {
+          <div class="empty">Paste a token to see whether it's still valid, what each claim means and anything risky about it.</div>
+        } @else if (tab === 'json') {
+          <textarea class="code" readonly spellcheck="false" [value]="tabJson" aria-label="Decoded JSON" (keydown)="selectAll($event)"></textarea>
+        } @else {
+          <div class="claims">
+            @for (r of (tab === 'header' ? headerRows : rows); track r.key) {
+              <div class="claim">
+                <span class="k">{{ r.key }}</span>
+                <span class="v">{{ r.value }}</span>
+                <button matIconButton class="c" [class.done]="copied() === 'c:' + r.key" (click)="copyClaim(r)" [matTooltip]="'Copy ' + r.key" [attr.aria-label]="'Copy ' + r.key">
+                  <mat-icon>{{ copied() === 'c:' + r.key ? 'check' : 'content_copy' }}</mat-icon></button>
+                <span class="l" [class.custom]="!r.known">{{ r.known ? r.label : 'Custom claim' }}@if (r.sub) { · {{ r.sub }} }</span>
+              </div>
+            }
+          </div>
+          @if (d.payload) {
+            <div class="row" style="padding: 8px 8px 8px 16px; border-top: 1px solid var(--mat-sys-outline-variant)">
+              <span class="small">Times are shown in your time zone.</span>
+              <span class="spacer"></span>
+              <button matButton="outlined" (click)="openJson()">Open payload in JSON Formatter <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</div>

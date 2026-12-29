@@ -1,0 +1,92 @@
+<div class="box" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+  @if (store.dialog() === 'count') {
+    <div class="hd"><mat-icon style="color: var(--app-accent-ink)">calculate</mat-icon><h3>Count days</h3>
+      <button matIconButton (click)="store.dialog.set(null)" aria-label="Close"><mat-icon>close</mat-icon></button></div>
+    <div class="bd">
+      <mat-button-toggle-group [value]="mode()" (change)="mode.set($event.value)" hideSingleSelectionIndicator aria-label="What to count">
+        <mat-button-toggle value="between">Days between two dates</mat-button-toggle>
+        <mat-button-toggle value="add">Date after a number of days</mat-button-toggle>
+      </mat-button-toggle-group>
+      @if (mode() === 'between') {
+        <div class="line">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>From</mat-label>
+            <input matInput type="date" [value]="from()" (change)="setD(from, $any($event.target).value)"></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>To</mat-label>
+            <input matInput type="date" [value]="to()" (change)="setD(to, $any($event.target).value)"></mat-form-field>
+        </div>
+        <mat-slide-toggle [checked]="incl()" (change)="incl.set($event.checked)">Count the last day too (Mon to Fri = 5 days)</mat-slide-toggle>
+        @let b = btw();
+        <div class="tiles">
+          <div class="tile hl"><b>{{ b.workingDays }}</b><span>working days</span></div>
+          <div class="tile"><b>{{ b.calendarDays }}</b><span>calendar days</span></div>
+          <div class="tile"><b>{{ b.offDays }}</b><span>weekly offs & holidays</span></div>
+          <div class="tile"><b>{{ b.weeks }}<small style="font-size: 14px">w</small> {{ b.restDays }}<small style="font-size: 14px">d</small></b><span>weeks and days</span></div>
+        </div>
+        @if (b.holidaysInRange.length) { <p class="hint">Holidays in this period: {{ holNames(b.holidaysInRange) }}</p> }
+      } @else {
+        <div class="line">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Start date</mat-label>
+            <input matInput type="date" [value]="start()" (change)="setD(start, $any($event.target).value)"></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" style="flex: 0 0 110px; min-width: 0"><mat-label>Days</mat-label>
+            <input matInput type="number" [value]="amount()" (input)="amount.set(Math.trunc(+$any($event.target).value || 0))" (focus)="$any($event.target).select()"></mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Counting</mat-label>
+            <mat-select [value]="unit()" (selectionChange)="unit.set($event.value)">
+              <mat-option value="working">Working days</mat-option><mat-option value="days">Calendar days</mat-option>
+              <mat-option value="weeks">Weeks</mat-option><mat-option value="months">Months</mat-option>
+            </mat-select></mat-form-field>
+        </div>
+        <p class="hint" style="margin-top: -8px">Use a minus number to count backwards, e.g. −10.</p>
+        @let r = res();
+        <div class="ans"><b>{{ pretty(r.date) }}</b>
+          <span>{{ rel(r.date) }}{{ r.skippedOff ? ' · skipped ' + r.skippedOff + ' day' + (r.skippedOff === 1 ? '' : 's') + ' off' : '' }}{{ r.skipped.length ? ' incl. ' + holNames(r.skipped) : '' }}</span></div>
+        <div class="line">
+          <button matButton (click)="addAsEvent(r.date)"><mat-icon>event</mat-icon>Put it on my calendar</button>
+        </div>
+      }
+      <p class="hint">Uses your weekly offs and holidays from "Holidays & days off".</p>
+    </div>
+  } @else {
+    <div class="hd"><mat-icon style="color: var(--app-warn-ink)">celebration</mat-icon><h3>Holidays &amp; days off</h3>
+      <button matIconButton (click)="store.dialog.set(null)" aria-label="Close"><mat-icon>close</mat-icon></button></div>
+    <div class="bd">
+      <div class="lbl">Weekly days off</div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Pattern</mat-label>
+        <mat-select [value]="presetId()" (selectionChange)="applyPreset($event.value)">
+          @for (p of PRESETS; track p.id) { <mat-option [value]="p.id">{{ p.label }}</mat-option> }
+          <mat-option value="custom" disabled>Custom (pick the days below)</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <div class="days" role="group" aria-label="Days off">
+        @for (w of WD; track $index) { <button class="dbtn" [class.on]="s().wk.off[$index]" (click)="toggleDay($index)" [attr.aria-pressed]="s().wk.off[$index]">{{ w }}</button> }
+      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" style="max-width: 220px">
+        <mat-label>Week starts on</mat-label>
+        <mat-select [value]="s().weekStart" (selectionChange)="store.patchSettings({ weekStart: $event.value })">
+          <mat-option [value]="1">Monday</mat-option><mat-option [value]="0">Sunday</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <div class="lbl">Holidays ({{ s().holidays.length }})</div>
+      <div class="line">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" style="flex: 0 0 160px"><mat-label>Date</mat-label><input #hd matInput type="date"></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Name</mat-label><input #hn matInput (keydown.enter)="addHol(hd.value, hn.value); hn.value = ''"></mat-form-field>
+        <button matButton="tonal" (click)="addHol(hd.value, hn.value); hn.value = ''"><mat-icon>add</mat-icon>Add</button>
+      </div>
+      <div class="hols">
+        @for (h of sorted(); track h.date) {
+          <div class="hol" [class.past]="h.date < store.today()"><span class="dt">{{ pretty(h.date) }}</span><span class="nm">{{ h.name }}</span>
+            <button matIconButton (click)="removeHol(h.date)" aria-label="Remove holiday"><mat-icon>close</mat-icon></button></div>
+        } @empty { <div class="hol"><span class="nm" style="color: var(--mat-sys-on-surface-variant)">No holidays yet.</span></div> }
+      </div>
+      <div class="line">
+        <button matButton (click)="pasteOpen.set(!pasteOpen())"><mat-icon>content_paste</mat-icon>Paste a list</button>
+      </div>
+      @if (pasteOpen()) {
+        <textarea #pl class="paste" placeholder="One per line, e.g.&#10;2027-01-01 New Year&#10;1 May 2027 Labour Day&#10;25 Dec 2027 Christmas Day"></textarea>
+        <div class="line"><button matButton="filled" (click)="importList(pl.value); pl.value = ''">Add these</button>@if (pasteMsg()) { <span class="hint">{{ pasteMsg() }}</span> }</div>
+      }
+      <p class="hint">Public holidays differ by country and year. Copy your country's or company's list and paste it here. Weekly offs are shaded on the calendar and skipped when counting working days.</p>
+    </div>
+  }
+</div>

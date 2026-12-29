@@ -1,0 +1,15 @@
+<div class="dlg" role="dialog" aria-label="Draw your signature">
+  <h3>Draw your signature</h3>
+  <p>Use a mouse, trackpad or touch screen. It stays in this tab only and is never saved.</p>
+  <div class="pad">
+    <span class="x">×</span><div class="base"></div>
+    <canvas #cv (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="cur = null" (pointercancel)="cur = null"></canvas>
+  </div>
+  <div class="row">
+    @for (c of colors; track c) { <button class="sw" [class.on]="color === c" [style.background]="c" (click)="setColor(c)" [attr.aria-label]="'Ink ' + c"></button> }
+    <span class="sp"></span>
+    <button class="tb" (click)="clear()" [disabled]="!strokes.length">Clear</button>
+    <button class="tb" (click)="cancel.emit()">Cancel</button>
+    <button class="tb primary" (click)="use()" [disabled]="!strokes.length">Use signature</button>
+  </div>
+</div>

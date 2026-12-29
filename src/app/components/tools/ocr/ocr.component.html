@@ -1,0 +1,111 @@
+<div class="wrap">
+  <app-tool-header tool="/ocr" subtitle="Copy the text out of photos, screenshots and scanned PDFs, in seven languages">
+    <input #fileIn type="file" hidden multiple accept="image/*,.heic,.heif,application/pdf,.pdf" (change)="addFiles(fileIn.files); fileIn.value = ''">
+    @if (pages().length) {
+      <button matButton="outlined" (click)="fileIn.click()"><mat-icon>add</mat-icon>Add pictures</button>
+      <button matButton (click)="clear()"><mat-icon>delete</mat-icon>Clear</button>
+    }
+  </app-tool-header>
+
+  <div class="opts">
+    <mat-form-field class="lang" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Language</mat-label>
+      <mat-select [value]="saved().lang" (selectionChange)="setOpt({ lang: $event.value })">
+        @for (l of LANGS; track l.id) { <mat-option [value]="l.id">{{ l.label }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-slide-toggle [checked]="saved().enhance" (change)="setOpt({ enhance: $event.checked })" matTooltip="Enlarges small pictures and boosts contrast. Turn off if results get worse.">Improve picture first</mat-slide-toggle>
+    <span class="sp"></span>
+    <span>Text layout</span>
+    <mat-button-toggle-group [value]="saved().layout" (change)="setOpt({ layout: $event.value })" hideSingleSelectionIndicator aria-label="Text layout">
+      <mat-button-toggle value="lines" matTooltip="Line breaks as in the picture (receipts, forms, lists)">Keep lines</mat-button-toggle>
+      <mat-button-toggle value="paragraphs" matTooltip="Join lines into flowing paragraphs (letters, articles)">Paragraphs</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+
+  <div class="body">
+    <section class="pane" aria-label="Picture">
+      @if (!pages().length) {
+        <div class="drop" (click)="fileIn.click()" role="button" tabindex="0" (keydown.enter)="fileIn.click()">
+          <mat-icon class="ic-48">document_scanner</mat-icon>
+          <strong>Drop a photo, screenshot or scanned PDF</strong>
+          <span>Or click to choose, or paste a screenshot with Ctrl+V. Works with invoices, letters, visiting cards, menus, notices and ID copies. Straight, well-lit photos give the best results.</span>
+        </div>
+      } @else {
+        <div class="ph">
+          <span class="lbl" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%">{{ cur()?.name }}</span>
+          <span class="sp"></span>
+          <button matIconButton (click)="rotate(-1)" [disabled]="busy()" matTooltip="Rotate left" aria-label="Rotate left"><mat-icon>rotate_left</mat-icon></button>
+          <button matIconButton (click)="rotate(1)" [disabled]="busy()" matTooltip="Rotate right" aria-label="Rotate right"><mat-icon>rotate_right</mat-icon></button>
+        </div>
+        <div class="viewer">
+          @if (cur(); as p) {
+            <div class="frame" #frame>
+              <img [src]="p.url" alt="Picture being read" draggable="false">
+              <svg [attr.viewBox]="'0 0 ' + p.w + ' ' + p.h" preserveAspectRatio="none" (pointerdown)="dragStart($event)" (pointermove)="dragMove($event)" (pointerup)="dragEnd()">
+                @if (!p.edited) {
+                  @for (w of p.result?.words ?? []; track $index) {
+                    <rect class="wb" [class.low]="w.conf < LOW" [class.on]="$index === hoverWord()" [attr.x]="w.x0" [attr.y]="w.y0" [attr.width]="w.x1 - w.x0" [attr.height]="w.y1 - w.y0" rx="2"
+                          (pointerdown)="$event.stopPropagation()" (click)="selectWord($index)"><title>{{ w.text }} · {{ w.conf | number: '1.0-0' }}% sure</title></rect>
+                  }
+                }
+                @if (drag(); as d) { <rect class="sel" [attr.x]="d.x" [attr.y]="d.y" [attr.width]="d.w" [attr.height]="d.h" [attr.stroke-width]="p.w / 400"></rect> }
+              </svg>
+              @if (drag(); as d) {
+                @if (!dragging && d.w > 8 && d.h > 8) {
+                  <div class="region-bar" [style.left.%]="(d.x / p.w) * 100" [style.top.%]="((d.y + d.h) / p.h) * 100">
+                    <button matButton="filled" (click)="readRegion()"><mat-icon>crop_free</mat-icon>Read this area</button>
+                    <button matIconButton (click)="drag.set(null)" aria-label="Cancel selection" matTooltip="Cancel"><mat-icon>close</mat-icon></button>
+                  </div>
+                }
+              }
+            </div>
+          }
+        </div>
+        @if (pages().length > 1) {
+          <div class="pages" aria-label="Pages">
+            @for (p of pages(); track p.id; let i = $index) {
+              <button class="pg" [class.on]="i === index()" (click)="go(i)" [attr.aria-label]="'Page ' + (i + 1)"><img [src]="p.url" alt=""><span>{{ i + 1 }}</span></button>
+            }
+          </div>
+        }
+      }
+    </section>
+
+    <section class="pane" aria-label="Text">
+      <div class="ph">
+        <span class="lbl">Text</span>
+        @if (cur()?.result; as r) {
+          @if (r.words.length) {
+            <span class="pill" [class.good]="r.confidence >= 85" [class.warn]="r.confidence < 85" matTooltip="How sure the reader is, on average">{{ r.confidence | number: '1.0-0' }}% sure</span>
+          }
+        }
+        <span class="sp"></span>
+        <button matIconButton [disabled]="!text()" [class.ok]="copied() === 'page'" (click)="copy(false)" [matTooltip]="copied() === 'page' ? 'Copied' : 'Copy text'" aria-label="Copy text"><mat-icon>{{ copied() === 'page' ? 'check' : 'content_copy' }}</mat-icon></button>
+        <button matButton [matMenuTriggerFor]="more" [disabled]="!anyText()">More<mat-icon iconPositionEnd>keyboard_arrow_down</mat-icon></button>
+        <mat-menu #more xPosition="before">
+          @if (pages().length > 1) { <button mat-menu-item (click)="copy(true)"><mat-icon>content_copy</mat-icon>Copy text of all pages</button> }
+          <button mat-menu-item (click)="download()"><mat-icon>download</mat-icon>Download as .txt{{ pages().length > 1 ? ' (all pages)' : '' }}</button>
+          <button mat-menu-item (click)="sendTo('/word-counter')"><mat-icon>text_fields</mat-icon>Open in Word Counter</button>
+          <button mat-menu-item (click)="sendTo('/data-masker')"><mat-icon>domino_mask</mat-icon>Hide personal data (Data Masker)</button>
+        </mat-menu>
+      </div>
+      @if (busy()) {
+        <div class="busy">{{ status() }}<mat-progress-bar [mode]="progress() > 0 ? 'determinate' : 'indeterminate'" [value]="progress() * 100"></mat-progress-bar></div>
+      }
+      @if (cur(); as p) {
+        @if (engineError()) {
+          <div class="note"><b>The text reader could not start.</b> This is not a problem with your picture. Reload the page and try again. If it keeps happening, tell the tools team.
+            <button matButton (click)="retry()">Try again</button></div>
+        } @else if (p.status === 'error') { <div class="note"><b>Could not read this picture.</b> Try rotating it, turning "Improve picture first" on or off, or a clearer photo.</div> }
+        @else if (p.region) { <div class="note">Showing text from the selected area only. <button matButton (click)="readPage(p.id)">Read whole page</button></div> }
+        @else if (p.status === 'done' && !p.result?.words?.length) { <div class="note"><b>No text found.</b> Check the language, rotate the picture, or select the area with text.</div> }
+        @else if (lowCount() && !p.edited) { <div class="note"><b>{{ lowCount() }} word{{ lowCount() === 1 ? '' : 's' }} may be wrong</b>: highlighted on the picture. Click a word on the picture to find it here, and fix the text before using it.</div> }
+        @else if (p.status === 'done') { <div class="note">Tip: drag on the picture to read just one part, e.g. a single field.</div> }
+      }
+      <textarea #ta [value]="text()" (input)="edit(ta.value)" spellcheck="true" aria-label="Recognised text"
+                [placeholder]="pages().length ? (busy() ? 'Reading…' : '') : 'The text from your picture appears here. You can edit it before copying.'"></textarea>
+    </section>
+  </div>
+  <app-drop-zone message="Drop to read the text" (files)="addFiles($event)" />
+</div>

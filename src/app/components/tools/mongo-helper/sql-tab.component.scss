@@ -1,0 +1,4 @@
+@use './ui';
+
+.note mat-icon { color: var(--app-accent-ink); }
+.supported { padding: 0 16px 12px; font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); }

@@ -1,0 +1,91 @@
+<div class="scroller" #grid tabindex="0" (scroll)="windowRows()" (keydown)="onKey($event)" (paste)="onPaste($event)" (copy)="onCopy($event)"
+     role="grid" [attr.aria-rowcount]="rows().length" aria-label="Table">
+  <table [style.width.px]="tableWidth()">
+    <colgroup><col [style.width.px]="RN_W">@for (c of cols(); track c.id) { <col [style.width.px]="width(c)"> }</colgroup>
+    <thead>
+      <tr>
+        <th class="rn" title="Click a row number to select that row (Shift / Ctrl to select more)">#</th>
+        @for (c of cols(); track c.id; let ci = $index) {
+          <th>
+            <div class="hc">
+              <span class="badge" [title]="TYPE_NAME[c.type]">{{ BADGE[c.type] }}</span>
+              <span class="hl" (click)="store.toggleSort(c.id)" [title]="c.label + ' — click to sort ' + sortHint(c)">{{ c.label }}</span>
+              @if (store.sort()?.colId === c.id) { <span class="sorted"><mat-icon class="ic-14">{{ store.sort()!.dir === 1 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon></span> }
+              <button matIconButton class="hb" [class.on]="menuCol()?.id === c.id" (mousedown)="$event.stopPropagation()" (click)="openMenu(c, $event)" matTooltip="Filter, stats, rename, hide…" [attr.aria-label]="'Column options for ' + c.label">
+                <mat-icon class="ic-16">keyboard_arrow_down</mat-icon>
+              </button>
+            </div>
+            <span class="grip" (mousedown)="startResize(c, $event)" (dblclick)="autoFit(c)"></span>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @if (padTop) { <tr [style.height.px]="padTop"><td [attr.colspan]="cols().length + 1" style="border: none; padding: 0"></td></tr> }
+      @for (ri of visible; track rows()[ri]?.base) {
+        @let row = rows()[ri];
+        @if (row) {
+          <tr [class.picked]="picked().has(row.id)">
+            <td class="rn" (mousedown)="pickRow(ri, $event)">{{ store.view().kind === 'record' ? '' : rowNo(row) }}</td>
+            @for (c of cols(); track c.id; let ci = $index) {
+              @let v = value(row, c);
+              @let k = kind(v);
+              <td [class.sel]="sel()?.r === ri && sel()?.c === ci" [class.num]="k === 'number'" [class.key]="c.isKey"
+                  [class.ed]="!c.isKey && isEdited(row, c)" (mousedown)="select(ri, ci)" (dblclick)="activate(ri, ci)"
+                  [title]="!c.isKey && isEdited(row, c) ? 'Edited · ' + tooltip(v) : tooltip(v)">
+                @if (editing()?.r === ri && editing()?.c === ci) {
+                  <input class="edit" #editor [value]="editing()!.text" (keydown)="onEditKey($event)" (blur)="commit(0, 0)" (mousedown)="$event.stopPropagation()" />
+                } @else {
+                  @switch (k) {
+                    @case ('array') {
+                      <button class="chip" [class.zero]="!$any(v).length" (click)="drill(row, c)" tabindex="-1"><mat-icon class="ic-12">format_list_bulleted</mat-icon>{{ text(v) }}@if ($any(v).length) { <span class="go">›</span> }</button>
+                    }
+                    @case ('object') {
+                      <button class="chip obj" (click)="drill(row, c)" tabindex="-1"><mat-icon class="ic-12">data_object</mat-icon>{{ text(v) }}<span class="go">›</span></button>
+                    }
+                    @case ('boolean') { <span class="bool" [class.t]="v" [class.f]="!v">{{ v }}</span> }
+                    @case ('null') { <span class="null">null</span> }
+                    @case ('missing') { }
+                    @default {
+                      @if (hit(text(v)); as p) { {{ p[0] }}<mark>{{ p[1] }}</mark>{{ p[2] }} }
+                      @else { <span [class.date]="c.type === 'date'">{{ text(v) }}</span> }
+                    }
+                  }
+                }
+              </td>
+            }
+          </tr>
+        }
+      }
+      @if (padBottom) { <tr [style.height.px]="padBottom"><td [attr.colspan]="cols().length + 1" style="border: none; padding: 0"></td></tr> }
+    </tbody>
+  </table>
+  @if (!rows().length) {
+    <div class="none">{{ store.total() ? 'No rows match the search or filters.' : 'This table is empty.' }}</div>
+  }
+  @if (!store.query() && !store.filters().length) {
+    <button matButton class="add" (click)="addRow()"><mat-icon>add</mat-icon>{{ store.view().kind === 'record' ? 'Add key' : 'Add row' }}</button>
+  }
+</div>
+
+<div class="status dense" aria-live="polite">
+  @if (picked().size) {
+    <span><b>{{ picked().size }}</b> {{ picked().size === 1 ? 'row' : 'rows' }} selected</span>
+    <button matButton="outlined" (click)="copyPicked()"><mat-icon>content_copy</mat-icon>{{ copied() === 'rows' ? 'Copied' : 'Copy as TSV' }}</button>
+    <button matButton="outlined" class="danger" (click)="deletePicked()"><mat-icon>delete</mat-icon>Delete</button>
+    <span style="flex: 1"></span>
+    <button matButton="outlined" (click)="picked.set(emptySet)">Clear selection</button>
+  } @else if (cur(); as cell) {
+    <code [title]="cell.path">{{ cell.path }}</code>
+    <span>{{ cell.kind }}</span>
+    <span class="val" [title]="cell.text">{{ cell.text }}</span>
+    <button matButton="outlined" [class.ok]="copied() === 'path'" (click)="copy(cell.path, 'path')">{{ copied() === 'path' ? 'Copied' : 'Copy path' }}</button>
+    <button matButton="outlined" [class.ok]="copied() === 'value'" (click)="copy(cell.text, 'value')">{{ copied() === 'value' ? 'Copied' : 'Copy value' }}</button>
+  } @else {
+    <span>Click a cell to see its value · double-click or type to edit · click <b>items ›</b> / <b>fields ›</b> to open nested data · <kbd>Ctrl Z</kbd> undo · more tips under <b>?</b> (top right)</span>
+  }
+</div>
+
+@if (menuCol(); as mc) {
+  <app-column-menu [col]="mc" [x]="menuPos().x" [y]="menuPos().y" [maxH]="menuPos().h" (closed)="menuCol.set(null)" />
+}

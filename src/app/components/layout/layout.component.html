@@ -1,0 +1,65 @@
+<app-bar />
+<div class="body">
+  @if (nav.treeOpen()) {
+    @if (!nav.wide()) { <div class="scrim" (click)="nav.closeDrawer()"></div> }
+    <app-side-nav [class.drawer]="!nav.wide()" [path]="currentPath" />
+  }
+
+  <!-- ── Main — keep-alive: tools mount on first visit, only the visible one is change-detected ── -->
+  <main>
+    @for (pane of mounted; track pane.path) {
+      <div class="pane" [style.display]="currentPath === pane.path ? 'block' : 'none'">
+        <ng-container [appKeepAlivePane]="pane.component" [active]="currentPath === pane.path"></ng-container>
+      </div>
+    }
+    @if (loadingPath === currentPath) {
+      <div class="loading">Loading…</div>
+    } @else if (failedPath === currentPath) {
+      <div class="loading failed" role="alert">
+        <b>This tool didn't open</b>
+        <span>Your connection may have dropped, or the tools were just updated.</span>
+        <button matButton="filled" (click)="reload()"><mat-icon>refresh</mat-icon>Try again</button>
+        <button matButton (click)="go('/')">Back to all tools</button>
+      </div>
+    }
+  </main>
+</div>
+
+<!-- ── Tool search (Ctrl/⌘ K) ── -->
+@if (nav.panelOpen()) {
+  <div class="scrim over" (click)="closePanel()"></div>
+  <section class="panel" role="dialog" aria-label="Find a tool">
+    <div class="p-head">
+      <mat-icon class="ic-20">search</mat-icon>
+      <input #searchBox [value]="query" (input)="setQuery($any($event.target).value)" (keydown)="onPanelKey($event)"
+             placeholder="Search tools, like “pdf” or “password”" spellcheck="false" autocomplete="off" aria-label="Search tools">
+      <button matIconButton (click)="closePanel()" aria-label="Close" matTooltip="Close (Esc)"><mat-icon>close</mat-icon></button>
+    </div>
+
+    <div class="p-list">
+      @for (sec of sections; track sec.title) {
+        <div class="sec">{{ sec.title }}</div>
+        @for (it of sec.items; track it.idx) {
+          <div class="item" role="button" tabindex="-1" [attr.data-idx]="it.idx"
+               [class.kb]="it.idx === activeIdx" [class.current]="it.tool.path === currentPath"
+               [title]="it.tool.description" (click)="go(it.tool.path)" (mousemove)="point(it.idx)">
+            <mat-icon class="ic-20">{{ it.tool.icon }}</mat-icon>
+            <span class="name">{{ it.tool.label }}</span>
+            <span class="where">{{ it.tool.path === currentPath ? 'Open now' : query ? it.tool.category : '' }}</span>
+          </div>
+        }
+      } @empty {
+        <div class="empty">No tool matches “{{ query }}”.</div>
+      }
+    </div>
+
+    <div class="p-foot">
+      <span><kbd><mat-icon class="ic-12">swap_vert</mat-icon></kbd> move</span>
+      <span><kbd><mat-icon class="ic-12">keyboard_return</mat-icon></kbd> open</span>
+      <span><kbd>Esc</kbd> close</span>
+      <span><kbd>{{ nav.shortcut }}</kbd> from anywhere</span>
+    </div>
+  </section>
+}
+
+<app-toast-host />

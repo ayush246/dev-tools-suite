@@ -1,0 +1,75 @@
+<ng-template #keyTpl>
+  @if (propertyKey !== undefined) {
+    @if (parentIsArray) {
+      <span class="idx">{{ propertyKey }}</span>
+    } @else {
+      <span class="key">"@for (s of keySegs; track $index) {@if (s.hit) {<mark>{{ s.t }}</mark>} @else {<ng-container>{{ s.t }}</ng-container>}}"</span>
+    }
+    <span class="punc">: </span>
+  }
+</ng-template>
+
+@if (isPrimitive || entries.length === 0) {
+  <div class="row" [class.sel]="ctx.selected()?.path === path" [class.cur]="ctx.activeHit() === path"
+       [attr.data-line]="line" [attr.data-path]="path"
+       (click)="ctx.select(path, value)" (mouseenter)="hovered = true" (mouseleave)="hovered = false">
+    <span class="tw leaf"></span>
+    <ng-container [ngTemplateOutlet]="keyTpl"></ng-container>
+    @if (isPrimitive) {
+      <span [class]="valueClass">@for (s of valSegs; track $index) {@if (s.hit) {<mark>{{ s.t }}</mark>} @else {<ng-container>{{ s.t }}</ng-container>}}</span>
+    } @else {
+      <span class="brace">{{ isArr ? '[]' : '{}' }}</span>
+    }
+    <span class="punc">{{ comma }}</span>
+    @if (isMsTimestamp) { <span class="ts" title="Looks like a millisecond timestamp — hover for the date">date</span> }
+    <button class="copy" [class.done]="nodeCopied()" (click)="copyNode($event)" title="Copy this value">
+      <mat-icon class="ic-12">{{ nodeCopied() ? 'check' : 'content_copy' }}</mat-icon>{{ nodeCopied() ? 'Copied' : 'Copy' }}
+    </button>
+    @if (hovered && isMsTimestamp) {
+      <span class="anchor"><div class="tip">
+        <b>Epoch → Date</b>
+        <div class="g"><span>UTC</span><span>{{ tsUtc }}</span><span>Local</span><span>{{ tsLocal }}</span></div>
+      </div></span>
+    }
+  </div>
+} @else {
+  <div>
+    <div class="row" [class.sel]="ctx.selected()?.path === path" [class.cur]="ctx.activeHit() === path"
+         [attr.data-line]="line" [attr.data-path]="path" style="user-select: none"
+         [attr.aria-expanded]="!collapsed" (click)="toggle()">
+      <span class="tw"><mat-icon class="ic-14">{{ collapsed ? 'chevron_right' : 'keyboard_arrow_down' }}</mat-icon></span>
+      <ng-container [ngTemplateOutlet]="keyTpl"></ng-container>
+      <span class="brace">{{ isArr ? '[' : '{' }}</span>
+      @if (collapsed) {
+        <span class="summary">{{ entries.length }} {{ isArr ? (entries.length === 1 ? 'item' : 'items') : (entries.length === 1 ? 'key' : 'keys') }}</span>
+        <span class="brace">{{ isArr ? ']' : '}' }}</span>
+        <span class="punc">{{ comma }}</span>
+      }
+      <button class="copy" [class.done]="nodeCopied()" (click)="copyNode($event)" title="Copy this {{ isArr ? 'array' : 'object' }}">
+        <mat-icon class="ic-12">{{ nodeCopied() ? 'check' : 'content_copy' }}</mat-icon>{{ nodeCopied() ? 'Copied' : 'Copy' }}
+      </button>
+    </div>
+    @if (!collapsed) {
+      <div class="kids">
+        @for (entry of entries; track entry.key) {
+          <app-json-node
+            [value]="entry.value"
+            [propertyKey]="isArr ? entry.index : entry.key"
+            [parentIsArray]="isArr"
+            [path]="entry.path"
+            [isLast]="entry.isLast"
+            [depth]="depth + 1"
+            [line]="entry.line"
+            [expand]="expand"
+            [search]="search"
+          ></app-json-node>
+        }
+      </div>
+      <div class="row close" [attr.data-line]="line + size - 1">
+        <span class="tw leaf"></span>
+        <span class="brace">{{ isArr ? ']' : '}' }}</span>
+        <span class="punc">{{ comma }}</span>
+      </div>
+    }
+  </div>
+}

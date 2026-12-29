@@ -1,0 +1,42 @@
+<div class="row heads" [style.--n]="store.days().length">
+  <div class="gut">{{ tz }}</div>
+  @for (d of store.days(); track d) {
+    <div class="dh" [class.today]="d === store.today()" (click)="store.go(d, 'day')">
+      <span class="w">{{ wd(d) }}</span><span class="n">{{ +d.slice(8) }}</span>
+    </div>
+  }
+  <div class="gut" style="padding-top: 8px">all day</div>
+  @for (d of store.days(); track d) {
+    <div class="alld" (click)="store.newEvent(d)">
+      @for (it of allDay(d); track it.key) {
+        <div class="chip" [class.hol]="it.kind === 'holiday'" [class.task]="it.kind === 'task'" [style.--c]="it.color" [title]="it.title" (click)="$event.stopPropagation(); open(it)"
+             [draggable]="it.kind === 'event'" (dragstart)="onDrag($event, it)">
+          @if (it.kind === 'task') { <mat-icon>task_alt</mat-icon> } @else if (it.kind === 'holiday') { <mat-icon>celebration</mat-icon> }
+          {{ it.title }}
+        </div>
+      }
+    </div>
+  }
+</div>
+<div class="scroll" #scroll>
+  <div class="row body" [style.--n]="store.days().length">
+    <div>@for (h of HOURS; track h) { <div class="gutl">@if (h) { <span>{{ hourLabel(h) }}</span> }</div> }</div>
+    @for (d of store.days(); track d) {
+      <div class="col" [class.off]="isOff(d)" [class.drop]="over() === d" (click)="clickSlot($event, d)"
+           (dragover)="onOver($event, d)" (dragleave)="over.set('')" (drop)="onDrop($event, d)">
+        @for (h of HOURS; track h) { <div class="hl" [class.first]="!h"></div> }
+        @for (p of timed().get(d) ?? []; track p.item.key) {
+          <div class="ev" [class.tiny]="p.height < 40" [style.--c]="p.item.color"
+               [style.top.px]="p.top * PX / 60" [style.height.px]="Math.max(p.height * PX / 60 - 2, 18)"
+               [style.left]="'calc(' + (p.col / p.cols * 100) + '% + 2px)'" [style.width]="'calc(' + (100 / p.cols) + '% - 4px)'"
+               draggable="true" (dragstart)="onDrag($event, p.item)" (click)="$event.stopPropagation(); open(p.item)"
+               [title]="p.item.title + ' · ' + range(p.item)">
+            <b>{{ p.item.title }}</b>
+            <div class="s">{{ range(p.item) }}{{ p.item.ev?.location ? ' · ' + p.item.ev?.location : '' }}</div>
+          </div>
+        }
+        @if (d === store.today()) { <div class="now" [style.top.px]="store.minute() * PX / 60"></div> }
+      </div>
+    }
+  </div>
+</div>

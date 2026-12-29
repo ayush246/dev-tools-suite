@@ -1,0 +1,7 @@
+<mat-icon class="ic-40">{{ icon() }}</mat-icon>
+<b>{{ busy() ? 'Opening…' : heading() }}</b>
+<span>{{ hint() }}</span>
+<button matButton="filled" (click)="file.click()" [disabled]="busy()"><mat-icon>upload</mat-icon>{{ action() }}</button>
+<input #file type="file" hidden [accept]="accept()" (change)="picked(file)">
+<ng-content />
+@if (error()) { <p role="alert">{{ error() }}</p> }

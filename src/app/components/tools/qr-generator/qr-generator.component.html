@@ -1,0 +1,155 @@
+<div class="page">
+
+  <!-- Header -->
+  <app-tool-header tool="/qr-generator" subtitle="QR codes for links, Wi-Fi, contacts and more. Download as PNG or SVG."></app-tool-header>
+
+  <div class="content">
+
+    <!-- Left: content + options -->
+    <div class="stack">
+      <div class="card">
+        <mat-button-toggle-group class="kinds" [value]="kind" (change)="kind = $event.value; update()" hideSingleSelectionIndicator aria-label="Content type">
+          @for (k of kinds; track k.id) {
+            <mat-button-toggle [value]="k.id">{{ k.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+
+        <div class="fields">
+        @switch (kind) {
+          @case ('url') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>URL</mat-label>
+              <input matInput [(ngModel)]="url" (ngModelChange)="update()" placeholder="https://…" spellcheck="false"></mat-form-field>
+          }
+          @case ('text') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Text</mat-label>
+              <textarea matInput [(ngModel)]="text" (ngModelChange)="update()" placeholder="Any text…" rows="4"></textarea></mat-form-field>
+          }
+          @case ('wifi') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Network name (SSID)</mat-label>
+              <input matInput [(ngModel)]="ssid" (ngModelChange)="update()" spellcheck="false"></mat-form-field>
+            <div>
+              <div class="label">Security</div>
+              <mat-button-toggle-group [value]="wifiSec" (change)="wifiSec = $event.value; update()" hideSingleSelectionIndicator aria-label="Security">
+                @for (s of ['WPA', 'WEP', 'nopass']; track s) {
+                  <mat-button-toggle [value]="s">{{ s === 'WPA' ? 'WPA/WPA2/WPA3' : s === 'nopass' ? 'None (open)' : 'WEP' }}</mat-button-toggle>
+                }
+              </mat-button-toggle-group>
+            </div>
+            @if (wifiSec !== 'nopass') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Password</mat-label>
+                <input matInput [type]="showPass ? 'text' : 'password'" [(ngModel)]="wifiPass" (ngModelChange)="update()" autocomplete="off" spellcheck="false">
+                <button matIconButton matSuffix (click)="showPass = !showPass" [matTooltip]="showPass ? 'Hide' : 'Show'" [attr.aria-label]="showPass ? 'Hide password' : 'Show password'"><mat-icon>{{ showPass ? 'visibility_off' : 'visibility' }}</mat-icon></button>
+              </mat-form-field>
+            }
+            <mat-checkbox [checked]="wifiHidden" (change)="wifiHidden = $event.checked; update()">Hidden network</mat-checkbox>
+          }
+          @case ('email') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>To</mat-label>
+              <input matInput [(ngModel)]="emailTo" (ngModelChange)="update()" placeholder="frontdesk@example.com" spellcheck="false"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Subject</mat-label>
+              <input matInput [(ngModel)]="emailSubject" (ngModelChange)="update()"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Body</mat-label>
+              <textarea matInput [(ngModel)]="emailBody" (ngModelChange)="update()" rows="4"></textarea></mat-form-field>
+          }
+          @case ('phone') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Phone number (with country code)</mat-label>
+              <input matInput [(ngModel)]="phone" (ngModelChange)="update()" placeholder="+1 202 555 0143"></mat-form-field>
+          }
+          @case ('sms') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Phone number</mat-label>
+              <input matInput [(ngModel)]="phone" (ngModelChange)="update()" placeholder="+1 202 555 0143"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Message</mat-label>
+              <textarea matInput [(ngModel)]="smsBody" (ngModelChange)="update()" rows="4"></textarea></mat-form-field>
+          }
+          @case ('vcard') {
+            <div class="two">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>First name</mat-label><input matInput [(ngModel)]="vc.first" (ngModelChange)="update()"></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Last name</mat-label><input matInput [(ngModel)]="vc.last" (ngModelChange)="update()"></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Organisation</mat-label><input matInput [(ngModel)]="vc.org" (ngModelChange)="update()"></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Job title</mat-label><input matInput [(ngModel)]="vc.title" (ngModelChange)="update()"></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Phone</mat-label><input matInput [(ngModel)]="vc.phone" (ngModelChange)="update()"></mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Email</mat-label><input matInput [(ngModel)]="vc.email" (ngModelChange)="update()"></mat-form-field>
+            </div>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Website</mat-label>
+              <input matInput [(ngModel)]="vc.url" (ngModelChange)="update()" spellcheck="false"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Address</mat-label>
+              <input matInput [(ngModel)]="vc.address" (ngModelChange)="update()"></mat-form-field>
+          }
+        }
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div class="card">
+        <div class="heading">Options</div>
+        <div class="label">Error correction</div>
+        <mat-button-toggle-group class="levels" [value]="ec" (change)="ec = $event.value; update()" hideSingleSelectionIndicator aria-label="Error correction">
+          @for (e of ecLevels; track e.id) {
+            <mat-button-toggle [value]="e.id" [matTooltip]="e.hint">{{ e.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <div class="ec-hint">{{ ecHint }}</div>
+
+        <div class="sliders">
+          <div>
+            <div class="label">PNG size: {{ size }} px</div>
+            <mat-slider class="full" min="128" max="2048" step="64" discrete><input matSliderThumb [(ngModel)]="size" aria-label="PNG size"></mat-slider>
+          </div>
+          <div>
+            <div class="label">Quiet zone (margin): {{ margin }}</div>
+            <mat-slider class="full" min="0" max="10" step="1" discrete><input matSliderThumb [(ngModel)]="margin" (ngModelChange)="update()" aria-label="Quiet zone"></mat-slider>
+          </div>
+          <div class="line">
+            <input class="swatch" type="color" [(ngModel)]="dark" (ngModelChange)="update()">
+            <span class="soft">Foreground <span class="mono">{{ dark }}</span></span>
+          </div>
+          <div class="line">
+            <input class="swatch" type="color" [(ngModel)]="light" (ngModelChange)="update()">
+            <span class="soft">Background <span class="mono">{{ light }}</span></span>
+          </div>
+        </div>
+        <button class="reset" matButton="outlined" (click)="dark = '#000000'; light = '#ffffff'; update()">Reset colours</button>
+      </div>
+    </div>
+
+    <!-- Right: preview -->
+    <div class="preview">
+      <div class="card result">
+        @if (previewUrl) {
+          <img class="code" [src]="previewUrl" alt="QR code preview">
+          <div class="dim">Version {{ version }} · {{ modules }}×{{ modules }} modules · {{ payloadBytes }} bytes</div>
+          <div class="buttons">
+            <button matButton="filled" (click)="downloadPng()"><mat-icon>download</mat-icon> PNG</button>
+            <button matButton="outlined" (click)="downloadSvg()"><mat-icon>download</mat-icon> SVG</button>
+            <button matButton="outlined" (click)="copyImage()">
+              <mat-icon>{{ copied() === 'img' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'img' ? 'Copied!' : 'Copy image' }}
+            </button>
+          </div>
+        } @else {
+          <div class="code empty" [class.bad]="error">
+            {{ error || 'Fill in the fields to generate a QR code' }}
+          </div>
+        }
+      </div>
+
+      @for (w of warnings; track w) {
+        <div class="warn">
+          <mat-icon class="warn-icon ic-14">warning</mat-icon> {{ w }}
+        </div>
+      }
+
+      @if (payload) {
+        <div class="card">
+          <div class="card-head">
+            <span class="strong">Exact encoded content</span>
+            <button matButton="outlined" (click)="copyText(payload)">
+              <mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'text' ? 'Copied!' : 'Copy' }}
+            </button>
+          </div>
+          <pre class="raw">{{ payload }}</pre>
+          <div class="foot">Generated in your browser. Nothing is uploaded.</div>
+        </div>
+      }
+    </div>
+  </div>
+</div>

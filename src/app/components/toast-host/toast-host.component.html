@@ -1,0 +1,8 @@
+<div aria-live="polite" role="status">
+  @if (toasts.toast(); as t) {
+    <div class="toast" [class.quiet]="!t.undo">
+      {{ t.text }}
+      @if (t.undo) { <button matButton (click)="toasts.undo()">Undo</button> }
+    </div>
+  }
+</div>

@@ -1,0 +1,17 @@
+@use '../shared/tool';
+app-file-drop textarea { max-width: 460px; text-align: center; resize: none; }
+.parts { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.parts .pick { flex-shrink: 0; }
+.fx { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fx .pick { flex-direction: column; gap: 4px; padding: 12px 4px; font-size: 12px; text-align: center; }
+.demo * { transform-box: fill-box; transform-origin: center; }
+.d1 { animation: hop 1.6s ease-in-out infinite; } .d2 { animation: turn 3s linear infinite; } .d3 { animation: beat 1.4s ease-in-out infinite; }
+@keyframes hop { 50% { transform: translateY(-16px); } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes beat { 50% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .demo * { animation: none; } }
+.row { flex-direction: row; align-items: center; justify-content: space-between; }
+input[type=color] { width: 32px; height: 28px; padding: 2px; border-radius: 6px; cursor: pointer; background: none; border: 1px solid var(--mat-sys-outline-variant); }
+.stage { flex: 1; min-height: 320px; display: grid; place-items: center; padding: 32px; border-radius: 12px; overflow: hidden; }
+.art { width: min(100%, 640px); max-height: 60vh; }
+.bar2 { display: flex; align-items: center; gap: 12px; }

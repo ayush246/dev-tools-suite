@@ -1,0 +1,75 @@
+<div class="wrap">
+  <app-tool-header tool="/invoice-maker" subtitle="Fill in the form and get a clean PDF, in any currency and with any tax rate">
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+    <button matButton (click)="fresh()"><mat-icon>add</mat-icon>Start a new one</button>
+    <button matButton="filled" (click)="save()" [disabled]="saving()"><mat-icon>download</mat-icon>Download PDF</button>
+  </app-tool-header>
+  <div class="split">
+    <aside class="side">
+      <div class="card">
+        <mat-button-toggle-group class="dense" [value]="v().kind" (change)="set({ kind: $event.value })" hideSingleSelectionIndicator aria-label="Kind">@for (k of KINDS; track k) { <mat-button-toggle [value]="k">{{ k }}</mat-button-toggle> }</mat-button-toggle-group>
+        <div class="three">
+          <label class="f fl"><span>Number</span><input #nr class="in" [value]="v().number" (input)="set({ number: nr.value })" maxlength="40"></label>
+          <label class="f fl"><span>Date</span><input #da class="in" type="date" [value]="v().date" (input)="set({ date: da.value })"></label>
+          @if (DUE[v().kind]) { <label class="f fl"><span>{{ DUE[v().kind] }}</span><input #du class="in" type="date" [value]="v().due" (input)="set({ due: du.value })"></label> }
+        </div>
+      </div>
+
+      <div class="card"><h3>Who</h3>
+        <div class="two">
+          <label class="f fl"><span>From you</span><textarea #fr rows="5" [value]="v().from" (input)="set({ from: fr.value })" placeholder="Your name or business&#10;Address&#10;Tax number, email"></textarea></label>
+          <label class="f fl"><span>To</span><textarea #to rows="5" [value]="v().to" (input)="set({ to: to.value })" placeholder="Customer&#10;Address"></textarea></label>
+        </div>
+        <div class="logo">
+          <input #lf type="file" accept="image/*" hidden (change)="logo(lf)">
+          @if (v().logo) { <img [src]="v().logo" alt="Your logo"><button matButton (click)="lf.click()">Change logo</button><button matButton (click)="set({ logo: '' })">Remove</button> }
+          @else { <button matButton="outlined" (click)="lf.click()"><mat-icon>add_photo_alternate</mat-icon>Add your logo</button> }
+        </div>
+      </div>
+
+      <div class="card"><h3>What for</h3>
+        @for (l of v().lines; track $index; let i = $index) {
+          <div class="line">
+            <div class="top"><label class="f fl"><span>Description</span><input #te class="in" [value]="l.text" (input)="row(i, { text: te.value })"></label>
+              <button matIconButton (click)="remove(i)" matTooltip="Remove this line" [attr.aria-label]="'Remove line ' + (i + 1)"><mat-icon>delete</mat-icon></button></div>
+            <div class="nums">
+              <label class="f fl"><span>Quantity</span><input #q class="in" inputmode="decimal" [value]="l.qty" (input)="row(i, { qty: q.value })"></label>
+              <label class="f fl"><span>Price each</span><input #p class="in" inputmode="decimal" [value]="l.price" (input)="row(i, { price: p.value })"></label>
+              @if (v().ownTax) { <label class="f fl"><span>{{ v().taxName || 'Tax' }}, %</span><input #x class="in" inputmode="decimal" [value]="l.tax" (input)="row(i, { tax: x.value })" [placeholder]="v().tax || '0'"></label> }
+              <b>{{ money(t().lines[i]) }}</b>
+            </div>
+          </div>
+        }
+        <button matButton="tonal" class="add" (click)="add()"><mat-icon>add</mat-icon>Add a line</button>
+      </div>
+
+      <div class="card"><h3>Money</h3>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Currency</mat-label><mat-select [value]="v().currency" (selectionChange)="set({ currency: $event.value })">@for (c of currencies; track c.id) { <mat-option [value]="c.id">{{ c.label }}</mat-option> }</mat-select></mat-form-field>
+        <div class="two">
+          <label class="f fl"><span>Name of the tax</span><input #tn class="in" [value]="v().taxName" (input)="set({ taxName: tn.value })" placeholder="VAT, GST, Sales tax" maxlength="30"></label>
+          <label class="f fl"><span>Tax rate, %</span><input #tx class="in" inputmode="decimal" [value]="v().tax" (input)="set({ tax: tx.value })" placeholder="Leave empty for none"></label>
+          <label class="f fl"><span>Discount on everything, %</span><input #di class="in" inputmode="decimal" [value]="v().discount" (input)="set({ discount: di.value })" placeholder="None"></label>
+          <label class="f fl"><span>Already paid</span><input #pa class="in" inputmode="decimal" [value]="v().paid" (input)="set({ paid: pa.value })" placeholder="Nothing"></label>
+        </div>
+        <mat-checkbox [checked]="v().ownTax" (change)="set({ ownTax: $event.checked })">Some lines have a different tax rate</mat-checkbox>
+        <div class="total"><span>{{ t().paid ? 'To pay' : 'Total' }}</span><b>{{ money(t().left) }}</b></div>
+      </div>
+
+      <div class="card"><h3>At the bottom</h3>
+        <label class="f fl"><span>How to pay</span><textarea #py rows="3" [value]="v().pay" (input)="set({ pay: py.value })" placeholder="Bank account or payment link"></textarea></label>
+        <label class="f fl"><span>Notes</span><textarea #no rows="3" [value]="v().notes" (input)="set({ notes: no.value })" placeholder="Thank you, or anything the customer should know"></textarea></label>
+      </div>
+
+      <div class="card"><h3>Look</h3>
+        <div class="swatches" role="radiogroup" aria-label="Color">@for (c of COLORS; track c) { <button role="radio" [attr.aria-checked]="v().color === c" [attr.aria-label]="'Color ' + c" [class.on]="v().color === c" [style.background]="c" (click)="set({ color: c })"></button> }
+          <label class="own" matTooltip="Any other color" [style.background]="COLORS.includes(v().color) ? null : v().color"><mat-icon class="ic-20">colorize</mat-icon><input #co type="color" [value]="v().color" (input)="set({ color: co.value })" aria-label="Any other color"></label></div>
+        <mat-button-toggle-group [value]="v().paper" (change)="set({ paper: $event.value })" hideSingleSelectionIndicator aria-label="Paper"><mat-button-toggle value="a4">A4</mat-button-toggle><mat-button-toggle value="letter">Letter</mat-button-toggle></mat-button-toggle-group>
+      </div>
+      <p class="hint">What you type is remembered in this browser only. Rules for invoices differ by country, so check what yours must show.</p>
+    </aside>
+    <section class="main">
+      @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+      <div #sheet class="sheet"></div>
+    </section>
+  </div>
+</div>

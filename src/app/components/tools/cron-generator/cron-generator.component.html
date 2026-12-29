@@ -1,0 +1,90 @@
+<div class="page">
+  <!-- Header -->
+  <app-tool-header tool="/cron-generator" subtitle="Build cron schedules and preview next run times"></app-tool-header>
+
+  <div class="content">
+
+    <!-- Expression input + copy -->
+    <div class="card" [class.bad]="!valid">
+      <div class="head">
+        <span class="title">Cron Expression</span>
+        <button matButton="outlined" class="dense" (click)="copyExpr()" [class.done]="copied()">
+          <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+          {{ copied() ? 'Copied' : 'Copy' }}
+        </button>
+      </div>
+      <div class="line">
+        <input class="expr-input"
+          [value]="expr"
+          (input)="onExprInput($any($event.target).value)"
+          placeholder="* * * * *"
+          spellcheck="false"
+          aria-label="Cron expression"
+        >
+      </div>
+      @if (!valid && expr.trim()) {
+        <div class="problem">Invalid expression — expected 5 space-separated fields (minute hour day month weekday)</div>
+      }
+      @if (valid && description) {
+        <div class="meaning">{{ description }}</div>
+      }
+    </div>
+
+    <!-- Field-by-field editors -->
+    <div class="card">
+      <div class="head">
+        <span class="title">Fields</span>
+        <span class="dim">minute  hour  day-of-month  month  day-of-week</span>
+      </div>
+      <div class="fields">
+        @for (f of fieldDefs; track f.key; let last = $last) {
+          <div class="field">
+            <mat-form-field class="fld" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ f.label }}</mat-label>
+              <input matInput
+                [value]="getField(f.key)"
+                (input)="setField(f.key, $any($event.target).value)"
+                [placeholder]="f.placeholder"
+                spellcheck="false">
+              <mat-hint>{{ f.hint }}</mat-hint>
+            </mat-form-field>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div class="card">
+      <div class="head">
+        <span class="title">Presets</span>
+      </div>
+      <div class="presets">
+        @for (p of presets; track p.value) {
+          <button [matButton]="expr.trim() === p.value ? 'tonal' : 'outlined'" [attr.aria-pressed]="expr.trim() === p.value" (click)="applyPreset(p.value)">{{ p.label }}</button>
+        }
+      </div>
+    </div>
+
+    <!-- Next runs -->
+    @if (valid && nextRuns.length > 0) {
+      <div class="card">
+        <div class="head">
+          <span class="title">Next {{ nextRuns.length }} Scheduled Runs</span>
+          <button matButton class="dense" (click)="refreshRuns()">
+            <mat-icon>refresh</mat-icon> Refresh
+          </button>
+        </div>
+        @for (run of nextRuns; track run.full; let i = $index) {
+          <div class="run">
+            <span class="num">#{{ i + 1 }}</span>
+            <span class="mono">{{ run.full }}</span>
+            <span class="soft">{{ run.relative }}</span>
+          </div>
+        }
+      </div>
+    } @else if (valid && expr.trim()) {
+      <div class="none">No upcoming runs found in the next 400 days.</div>
+    }
+
+  </div>
+</div>

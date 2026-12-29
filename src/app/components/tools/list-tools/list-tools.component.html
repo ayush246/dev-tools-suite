@@ -1,0 +1,159 @@
+<div class="wrap">
+  <app-tool-header tool="/list-tools" subtitle="Remove repeats and tidy a list, or compare two lists to see what's missing from each">
+    <mat-button-toggle-group [value]="s().tab" (change)="patch({ tab: $event.value })" hideSingleSelectionIndicator aria-label="Mode">
+      <mat-button-toggle value="clean">Clean a list</mat-button-toggle>
+      <mat-button-toggle value="compare">Compare two lists</mat-button-toggle>
+    </mat-button-toggle-group>
+  </app-tool-header>
+
+  @if (s().tab === 'clean') {
+    <div class="body">
+      <div class="pane" [class.drop]="dragOver() === 'clean'" (dragover)="over($event, 'clean')" (dragleave)="dragOver.set('')" (drop)="dropFile($event, 'clean')">
+        <div class="ph">Your list <span class="ct">{{ cleaned().input }} item{{ cleaned().input === 1 ? '' : 's' }}</span><span class="sp"></span>
+          <button matButton (click)="openFile('clean')"><mat-icon>upload_file</mat-icon>Open file</button>
+          @if (cleanIn()) { <button matIconButton (click)="cleanIn.set('')" matTooltip="Clear" aria-label="Clear list"><mat-icon>close</mat-icon></button> }
+        </div>
+        <textarea [value]="cleanIn()" (input)="cleanIn.set($any($event.target).value)" spellcheck="false" aria-label="Your list"
+                  placeholder="Paste a list here, one item per line. For example a column copied from Excel, names from an email, or product codes.&#10;&#10;You can also drop a CSV, text or Excel file."></textarea>
+      </div>
+
+      <div class="opts">
+        <h3>Tidy</h3>
+        <mat-checkbox [checked]="c().trim" (change)="setClean({ trim: $event.checked })">Remove extra spaces</mat-checkbox>
+        <mat-checkbox [checked]="c().removeEmpty" (change)="setClean({ removeEmpty: $event.checked })">Remove blank lines</mat-checkbox>
+        <mat-checkbox [checked]="c().dedupe" (change)="setClean({ dedupe: $event.checked })">Remove repeats</mat-checkbox>
+        <mat-checkbox [checked]="c().ignoreCase" (change)="setClean({ ignoreCase: $event.checked })" matTooltip="Treat 'London' and 'LONDON' as the same">Capitals don't matter</mat-checkbox>
+        <mat-checkbox [checked]="c().stripBullets" (change)="setClean({ stripBullets: $event.checked })">Remove numbering and bullets</mat-checkbox>
+        <mat-checkbox [checked]="c().splitCommas" (change)="setClean({ splitCommas: $event.checked })">Split items separated by commas</mat-checkbox>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Capital letters</mat-label>
+          <mat-select [value]="c().caseMode" (selectionChange)="setClean({ caseMode: $event.value })">
+            <mat-option value="none">Leave as they are</mat-option><mat-option value="title">Title Case Each Word</mat-option>
+            <mat-option value="sentence">Sentence case</mat-option><mat-option value="upper">ALL CAPITALS</mat-option><mat-option value="lower">all small letters</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Sort</mat-label>
+          <mat-select [value]="c().sort" (selectionChange)="setClean({ sort: $event.value })">
+            <mat-option value="none">Keep original order</mat-option><mat-option value="az">A to Z</mat-option><mat-option value="za">Z to A</mat-option>
+            <mat-option value="num">By number (smallest first)</mat-option><mat-option value="len">Shortest first</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Pick out only</mat-label>
+          <mat-select [value]="c().extract" (selectionChange)="setClean({ extract: $event.value })">
+            <mat-option value="none">Everything (whole lines)</mat-option><mat-option value="emails">Email addresses</mat-option>
+            <mat-option value="phones">Phone numbers</mat-option><mat-option value="numbers">Numbers</mat-option><mat-option value="urls">Web links</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (cleaned().dupes.length) {
+          <h3>Repeated ({{ cleaned().dupes.length }})</h3>
+          <div class="dupes">
+            @for (d of cleaned().dupes.slice(0, 200); track d.value) { <div><span [title]="d.value">{{ d.value }}</span><b>×{{ d.count }}</b></div> }
+          </div>
+        }
+      </div>
+
+      <div class="pane">
+        <div class="ph">Clean list <span class="ct">{{ cleaned().items.length }} item{{ cleaned().items.length === 1 ? '' : 's' }}</span><span class="sp"></span>
+          <button matButton (click)="copy(cleanOut(), 'Clean list')" [disabled]="!cleanOut()"><mat-icon>content_copy</mat-icon>{{ copied() === 'Clean list' ? 'Copied' : 'Copy' }}</button>
+          <button matIconButton [matMenuTriggerFor]="cm" [disabled]="!cleanOut()" aria-label="More"><mat-icon>more_vert</mat-icon></button>
+          <mat-menu #cm="matMenu">
+            <button mat-menu-item (click)="cleanIn.set(cleanOut())"><mat-icon>keyboard_double_arrow_left</mat-icon>Use as my list</button>
+            <button mat-menu-item (click)="copy(cleanedItems().join(', '), 'Clean list')"><mat-icon>more_horiz</mat-icon>Copy on one line, with commas</button>
+            <button mat-menu-item (click)="saveText(cleanOut(), 'clean-list.txt', 'text/plain')"><mat-icon>description</mat-icon>Download text file</button>
+            <button mat-menu-item (click)="saveXlsx([{ name: 'Clean list', rows: asRows(cleanedItems()) }], 'clean-list.xlsx')"><mat-icon>table_view</mat-icon>Download Excel file</button>
+          </mat-menu>
+        </div>
+        <textarea readonly [value]="cleanOut()" aria-label="Clean list" placeholder="The tidied list appears here."></textarea>
+        @if (cleanIn().trim()) {
+          <div class="sum">
+            <span class="chip">{{ cleaned().input }} in</span>
+            @if (cleaned().dupesRemoved) { <span class="chip">{{ cleaned().dupesRemoved }} repeat{{ cleaned().dupesRemoved === 1 ? '' : 's' }} removed</span> }
+            @if (cleaned().emptyRemoved) { <span class="chip">{{ cleaned().emptyRemoved }} blank removed</span> }
+            @if (c().extract !== 'none') { <span class="chip">{{ cleaned().items.length }} found</span> }
+            <span class="chip">{{ cleaned().items.length }} out</span>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="body cmp">
+      <div class="ins">
+        @for (L of [A, B]; track L.fallback) {
+          <div class="pane" [class.drop]="dragOver() === L.fallback" (dragover)="over($event, L.fallback)" (dragleave)="dragOver.set('')" (drop)="dropFile($event, L)">
+            <div class="ph">
+              <input class="name" [value]="L.name()" (input)="L.name.set($any($event.target).value)" [placeholder]="L.fallback" [attr.aria-label]="'Name for ' + L.fallback" matTooltip="Give it a name, e.g. Customer list">
+              <span class="ct">{{ L.side().rows.length }} row{{ L.side().rows.length === 1 ? '' : 's' }}</span><span class="sp"></span>
+              <button matButton (click)="openFile(L)"><mat-icon>upload_file</mat-icon>Open file</button>
+              @if (L.text()) { <button matIconButton (click)="L.reset()" matTooltip="Clear" aria-label="Clear"><mat-icon>close</mat-icon></button> }
+            </div>
+            <textarea [value]="L.text()" (input)="L.text.set($any($event.target).value)" spellcheck="false" [attr.aria-label]="L.fallback"
+                      placeholder="Paste a list or copy columns from Excel. Drop a CSV or Excel file here."></textarea>
+            @if (L.table().cols > 1 || L.table().rows.length > 1) {
+              <div class="colrow">
+                <mat-checkbox [checked]="L.hasHeader()" (change)="L.header.set($event.checked)">First row is headings</mat-checkbox>
+                @if (L.table().cols > 1) {
+                  <span class="sp"></span>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Match using</mat-label>
+                    <mat-select [value]="L.side().key" (selectionChange)="L.key.set($event.value)">
+                      @for (n of L.colNames(); track $index) { <mat-option [value]="$index">{{ n }}</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="mrow">
+        <mat-checkbox [checked]="m().ignoreCase" (change)="setMatch({ ignoreCase: $event.checked })">Capitals don't matter</mat-checkbox>
+        <mat-checkbox [checked]="m().ignoreSpaces" (change)="setMatch({ ignoreSpaces: $event.checked })" matTooltip="'AB 1234' matches 'AB1234'">Spaces don't matter</mat-checkbox>
+        <mat-checkbox [checked]="m().ignorePunct" (change)="setMatch({ ignorePunct: $event.checked })" matTooltip="'St. Mary's' matches 'St Marys'">Punctuation doesn't matter</mat-checkbox>
+        <mat-checkbox [checked]="m().digitsOnly" (change)="setMatch({ digitsOnly: $event.checked })" matTooltip="For phone numbers: +44 7700 900123 matches 07700900123">Compare digits only (phone numbers)</mat-checkbox>
+        <mat-checkbox [checked]="s().fuzzy" (change)="patch({ fuzzy: $event.checked })" matTooltip="Find spelling differences like 'Catherine Smith' and 'Katherine Smith'">Look for near matches</mat-checkbox>
+      </div>
+
+      @if (cmp(); as r) {
+        <div class="tiles">
+          <button class="tile" [class.on]="group() === 'onlyA'" (click)="group.set('onlyA')"><b>{{ r.onlyA.length }}</b><span>Only in {{ A.label() }}</span></button>
+          <button class="tile" [class.on]="group() === 'onlyB'" (click)="group.set('onlyB')"><b>{{ r.onlyB.length }}</b><span>Only in {{ B.label() }}</span></button>
+          <button class="tile" [class.on]="group() === 'both'" (click)="group.set('both')"><b>{{ r.both.length }}</b><span>In both</span></button>
+          <button class="tile" [class.on]="group() === 'fuzzy'" (click)="group.set('fuzzy')" [disabled]="!s().fuzzy"><b>{{ s().fuzzy ? r.fuzzy.length : '–' }}</b><span>Near matches (check these)</span></button>
+        </div>
+
+        <div class="res">
+          <div class="ph">{{ groupTitle() }}<span class="sp"></span>
+            <button matButton (click)="copy(toTsv(groupRows()), 'group')" [disabled]="groupRows().length < 2"><mat-icon>content_copy</mat-icon>{{ copied() === 'group' ? 'Copied' : 'Copy' }}</button>
+            <button matIconButton [matMenuTriggerFor]="dm" aria-label="Download"><mat-icon>download</mat-icon></button>
+            <mat-menu #dm="matMenu">
+              <button mat-menu-item (click)="saveAll()"><mat-icon>table_view</mat-icon>Excel file with every group</button>
+              <button mat-menu-item (click)="saveText(toCsv(groupRows()), groupFile() + '.csv', 'text/csv')"><mat-icon>description</mat-icon>This group as CSV</button>
+            </mat-menu>
+          </div>
+          @let rows = groupRows();
+          @if (rows.length > 1) {
+            <div class="tw">
+              <table>
+                <thead><tr>@for (h of rows[0]; track $index) { <th [class.sep]="sepAt() === $index">{{ h }}</th> }</tr></thead>
+                <tbody>
+                  @for (row of rows.slice(1, SHOW + 1); track $index) {
+                    <tr>@for (cell of row; track $index) { <td [class.sep]="sepAt() === $index" [class.pct]="group() === 'fuzzy' && $index === row.length - 1" [title]="cell">{{ cell }}</td> }</tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (rows.length - 1 > SHOW) { <p class="note">Showing the first {{ SHOW }} of {{ rows.length - 1 }}. Copy or download to get them all.</p> }
+          } @else {
+            <div class="empty">{{ emptyText() }}</div>
+          }
+          @if (notes().length) { <p class="note warn">{{ notes().join(' ') }}</p> }
+        </div>
+      } @else {
+        <div class="res"><div class="empty">Paste a list on both sides to compare them. For example, people invited vs. people who replied, or invoices sent vs. payments received.</div></div>
+      }
+    </div>
+  }
+</div>

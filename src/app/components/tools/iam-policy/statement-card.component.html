@@ -1,0 +1,54 @@
+@let s = stmt();
+<div class="card" [class.flash]="flash()">
+  <div class="top">
+    <span class="num">#{{ s.index }}</span>
+    @if (s.sid) { <span class="sid">{{ s.sid }}</span> }
+    <span class="eff" [class.allow]="s.effect === 'Allow'" [class.deny]="s.effect === 'Deny'" [class.bad]="s.effect !== 'Allow' && s.effect !== 'Deny'">{{ s.effect || 'No Effect' }}</span>
+    @for (l of s.levels; track l) { <span class="lvl" [class.w]="l === 'Write'" [class.p]="l === 'Permissions'">{{ LEVEL[l] }}</span> }
+    <span class="sp"></span>
+    @if (worst(); as w) { <span class="dot" [class]="w">{{ issues().length }} {{ issues().length === 1 ? 'issue' : 'issues' }}</span> }
+    @else { <span class="dot ok">No issues</span> }
+  </div>
+  <p class="sent">{{ s.sentence }}</p>
+  <button class="more" [class.open]="open()" (click)="open.set(!open())" [attr.aria-expanded]="open()">
+    <mat-icon class="ic-14">chevron_right</mat-icon>{{ open() ? 'Hide details' : 'Details: who, actions, resources, conditions' }}
+  </button>
+  @if (open()) {
+    <div class="parts">
+      <div>
+        <h5>{{ s.notPrincipal ? 'Everyone except (NotPrincipal)' : 'Who' }}</h5>
+        <div class="kv">
+          @if (s.principals) {
+            @for (p of s.principals; track $index) { <code>{{ p.value }}</code><span>{{ principal(p) }}</span> }
+          } @else { <code>—</code><span>No Principal: applies to whoever this policy is attached to</span> }
+        </div>
+      </div>
+      <div>
+        <h5>{{ s.notAction ? 'Actions' : 'Actions' }} @if (s.notAction) { <em>· NotAction: everything EXCEPT these</em> }</h5>
+        <div class="kv">
+          @for (a of s.actions; track $index) { <code>{{ a.action }}</code><span [class.unk]="!a.known">{{ a.text }}{{ a.known ? '' : ' · unknown action' }}</span> }
+        </div>
+      </div>
+      <div>
+        <h5>Resources @if (s.notResource) { <em>· NotResource: everything EXCEPT these</em> }</h5>
+        <div class="kv">
+          @for (r of s.resources; track $index) { <code>{{ r.raw }}</code><span>{{ r.text }}</span> }
+          @empty { <code>—</code><span>None listed (normal for trust and most resource policies)</span> }
+        </div>
+      </div>
+      @if (s.conditions.length) {
+        <div>
+          <h5>Conditions · all must be true</h5>
+          <div class="kv">
+            @for (c of s.conditions; track $index) { <code>{{ c.op }} {{ c.key }}</code><span>{{ c.text }}</span> }
+          </div>
+        </div>
+      }
+      <div>
+        <h5>JSON</h5>
+        <pre>{{ json() }}</pre>
+      </div>
+      <button matButton="outlined" class="cp dense" (click)="copy()"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>{{ copied() ? 'Copied' : 'Copy statement' }}</button>
+    </div>
+  }
+</div>

@@ -1,0 +1,83 @@
+<button [matButton]="open() ? 'tonal' : 'outlined'" (click)="open.set(!open())" matTooltip="Ignore fields, match lists by ID, tolerances, side names">
+  <mat-icon>tune</mat-icon> Compare options
+  @if (changedCount()) { <span class="badge">{{ changedCount() }}</span> }
+</button>
+@if (open()) {
+  <div class="pop dense" role="dialog" aria-label="Compare options">
+    <h4>Names</h4>
+    <div class="names">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input matInput [value]="names().a" (input)="setName('a', $any($event.target).value)" aria-label="Name of the left side" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input matInput [value]="names().b" (input)="setName('b', $any($event.target).value)" aria-label="Name of the right side" />
+      </mat-form-field>
+    </div>
+    <div class="picks">
+      @for (p of PICKS; track p.a + p.b) {
+        <button [matButton]="p.a === names().a && p.b === names().b ? 'tonal' : 'outlined'" (click)="namesChange.emit(p)">{{ p.a }} / {{ p.b }}</button>
+      }
+    </div>
+
+    <h4>Ignore fields</h4>
+    <mat-form-field class="full" appearance="outline" subscriptSizing="dynamic">
+      <input matInput class="mono" placeholder="Field name or path, then Enter — e.g. updatedAt, meta.*" spellcheck="false"
+             (keydown.enter)="addRule($any($event.target))" (blur)="addRule($any($event.target))" aria-label="Add a field to ignore" />
+    </mat-form-field>
+    @if (cur().ignore.length) {
+      <mat-chip-set class="chips" aria-label="Ignored fields">
+        @for (r of cur().ignore; track r) {
+          <mat-chip (removed)="removeRule(r)">{{ r }}<button matChipRemove [attr.aria-label]="'Stop ignoring ' + r"><mat-icon>close</mat-icon></button></mat-chip>
+        }
+      </mat-chip-set>
+    }
+    <div class="picks">
+      <button matButton="outlined" (click)="addMany(CHANGING)" matTooltip="timestamp, createdAt, updatedAt, traceId, requestId, etag, version…"><mat-icon>add</mat-icon> Fields that change every call</button>
+      <button matButton="outlined" (click)="addMany(MONGO)"><mat-icon>add</mat-icon> Mongo _id</button>
+      @if (cur().ignore.length) { <button matButton (click)="set({ ignore: [] })">Remove all</button> }
+    </div>
+    <p class="hint">A name is ignored at any depth (case doesn’t matter). Paths: <code>meta.*</code> = everything in meta, <code>**.updatedAt</code> = updatedAt anywhere, <code>data.items[*].price</code>.</p>
+
+    <h4>Lists &amp; order</h4>
+    <mat-slide-toggle class="sw" [checked]="cur().matchByKey" (change)="set({ matchByKey: $event.checked })">
+      <span>Match list items by ID<small>Pairs items by id, orderId, _id… so moved items aren’t changes</small></span>
+    </mat-slide-toggle>
+    <mat-slide-toggle class="sw" [checked]="cur().ignoreArrayOrder" (change)="set({ ignoreArrayOrder: $event.checked })">
+      <span>Ignore list order<small>For lists with no ID, e.g. ["a","b"] = ["b","a"]</small></span>
+    </mat-slide-toggle>
+    <mat-slide-toggle class="sw" [checked]="cur().ignoreKeyOrder" (change)="set({ ignoreKeyOrder: $event.checked })">
+      <span>Ignore key order<small>Same keys in a different order count as equal</small></span>
+    </mat-slide-toggle>
+    @if (listRows().length) {
+      <div class="lists">
+        @for (m of listRows(); track m.pattern) {
+          <code [title]="m.pattern">{{ m.pattern }}</code>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select [value]="selectValue(m)" (selectionChange)="setMatch(m.pattern, $event.value)" [attr.aria-label]="'Match items of ' + m.pattern">
+              <mat-option value="@auto">Auto{{ m.auto ? ' (' + (m.key ?? 'by position') + ')' : '' }}</mat-option>
+              <mat-option value="">By position</mat-option>
+              @for (k of m.candidates; track k) { <mat-option [value]="k">By {{ k }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
+    }
+
+    <h4>Values</h4>
+    <div class="row">
+      <mat-form-field class="num" appearance="outline" subscriptSizing="dynamic">
+        <input matInput type="number" min="0" step="any" [value]="cur().tolerance || ''" placeholder="0"
+               (input)="set({ tolerance: Math.max(0, +$any($event.target).value || 0) })" aria-label="Number tolerance" />
+      </mat-form-field>
+      <span class="sw">Number tolerance<small>e.g. 0.01 treats 100.004 and 100 as equal</small></span>
+    </div>
+    <mat-slide-toggle class="sw" [checked]="cur().looseTypes" (change)="set({ looseTypes: $event.checked })">
+      <span>Treat "5" and 5 as equal<small>Also "true" = true</small></span>
+    </mat-slide-toggle>
+    <mat-slide-toggle class="sw" [checked]="cur().nullIsMissing" (change)="set({ nullIsMissing: $event.checked })">
+      <span>Treat null and missing as equal<small>{{ '{' }} "note": null {{ '}' }} = no note field</small></span>
+    </mat-slide-toggle>
+
+    <div class="foot"><button matButton (click)="reset()" [disabled]="!changedCount()">Reset to defaults</button></div>
+  </div>
+}

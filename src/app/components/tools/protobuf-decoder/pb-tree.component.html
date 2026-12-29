@@ -1,0 +1,80 @@
+<div class="scroller" #sc tabindex="0" (scroll)="build()" (keydown)="onKey($event)" aria-label="Decoded fields" role="tree">
+  <div [style.height.px]="flat.length * ROW_H + 8"></div>
+  <div class="rows" [style.top.px]="first * ROW_H + 4">
+    @for (r of rows; track r.id) {
+      @if (r.node; as n) {
+        <div class="r" role="treeitem" [class.sel]="n.key === selectedKey" [style.padding-left.px]="r.depth * 20" (click)="choose(n)"
+             [attr.aria-expanded]="n.children ? r.open : null" [attr.aria-selected]="n.key === selectedKey">
+          <button class="chev" [class.open]="r.open" [class.none]="!n.children" tabindex="-1" (click)="$event.stopPropagation(); toggle(n)" aria-label="Expand or collapse">
+            <mat-icon class="ic-14">chevron_right</mat-icon>
+          </button>
+          @if (n.frame) {
+            <span class="frame">{{ n.frame.label }}</span>
+          } @else if (renaming === n.key) {
+            <input #ren class="rename" [value]="n.name ?? ''" placeholder="Field name" (click)="$event.stopPropagation()"
+                   (keydown)="renameKey($event, n)" (blur)="finishRename(n, ren.value)" aria-label="Field name">
+          } @else {
+            <span (dblclick)="startRename(n)" [title]="'Field ' + n.path + ' — double-click to name it'">
+              @if (n.name) { <span class="fname">{{ n.name }}</span> <span class="fnum">{{ n.field }}</span> }
+              @else { <span class="fname">{{ n.field }}</span> }
+            </span>
+          }
+          @if (!n.frame || n.children) {
+            <span class="badge" [class]="'badge ' + tone(n)" [class.changed]="n.as !== n.auto" (click)="$event.stopPropagation(); openMenu(n, $event)"
+                  [title]="AS_LABEL[n.as] + (n.options.length > 1 ? ' — click to read it differently' : '')">{{ badgeText(n) }}</span>
+          }
+          <span class="val" [class.str]="n.as === 'string'" [class.msg]="!!n.children && n.json === undefined">{{ n.value }}</span>
+          @if (n.hint) { <span class="hint">{{ n.hint }}</span> }
+          @if (n.note) { <mat-icon class="warn ic-14" [matTooltip]="n.note">warning</mat-icon> }
+        </div>
+      } @else if (r.stop; as s) {
+        <div class="r stop" [style.padding-left.px]="r.depth * 20 + 28" [title]="'Byte ' + s.offset">
+          <mat-icon class="ic-14">error</mat-icon> Stopped at byte {{ s.offset }}: {{ s.message }}
+        </div>
+      }
+    }
+  </div>
+</div>
+<span class="anchor" [style.left.px]="menuAt.x" [style.top.px]="menuAt.y" [matMenuTriggerFor]="asMenu" #asTrig="matMenuTrigger"></span>
+<mat-menu #asMenu="matMenu">
+  @if (menuNode; as m) {
+    <div class="menu-title">Read field {{ m.path }} as… <br>Applies to every field {{ m.path }}.</div>
+    @for (o of m.options; track o) {
+      <button mat-menu-item (click)="setAs(m, o)"><mat-icon>{{ o === m.as ? 'check' : '' }}</mat-icon>{{ AS_LABEL[o] }} @if (o === m.auto) { <span class="best">· best guess</span> }</button>
+    }
+  }
+</mat-menu>
+
+@if (selected; as n) {
+  <div class="detail dense">
+    <div class="line">
+      @for (c of crumbs; track $index) {
+        @if ($index) { <span class="sep">›</span> }
+        <span class="crumb">{{ c }}</span>
+      }
+      @if (!n.frame) {
+        <span>· field {{ n.path }} · {{ WIRE_NAME[n.wire] }} · bytes {{ n.start }}–{{ n.end - 1 }}</span>
+      }
+      <span class="spacer"></span>
+      @if (!n.frame) {
+        <button matButton (click)="startRename(n)" matTooltip="Name this field (F2)"><mat-icon>edit</mat-icon> {{ n.name ? 'Rename' : 'Name it' }}</button>
+      }
+      <button matButton [class.done]="copied() === 'value'" (click)="copyValue(n)">
+        <mat-icon>{{ copied() === 'value' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'value' ? 'Copied' : 'Copy value' }}
+      </button>
+    </div>
+    @if (n.note) { <div class="note">{{ n.note }}</div> }
+    @if (n.alts.length) {
+      <div class="line">
+        <span>Could also be</span>
+        @for (a of n.alts; track a.label) {
+          <span class="alt" [title]="a.value">{{ a.label }} <code>{{ a.value }}</code>
+            <button matIconButton [class.done]="copied() === a.label" (click)="copy(a.value, a.label)" [matTooltip]="'Copy ' + a.label" [attr.aria-label]="'Copy ' + a.label">
+              <mat-icon>{{ copied() === a.label ? 'check' : 'content_copy' }}</mat-icon>
+            </button>
+          </span>
+        }
+      </div>
+    }
+  </div>
+}

@@ -1,0 +1,14 @@
+<div class="board" cdkDropListGroup>
+  @for (s of STATUSES; track s.id) {
+    <div class="lane" [style.--lc]="LANE_COLOR[s.id]">
+      <div class="lh"><i></i>{{ s.label }}<span class="n">{{ lanes()[s.id].length }}</span></div>
+      <div class="hint">{{ HINT[s.id] }}</div>
+      <div class="drop" cdkDropList [cdkDropListData]="s.id" (cdkDropListDropped)="dropped($event)" [attr.aria-label]="s.label">
+        @for (t of shown(s.id); track t.id) { <app-task-row cdkDrag [cdkDragData]="t" [task]="t" [card]="true" /> }
+      </div>
+      @if (s.id === 'done' && lanes().done.length > DONE_SHOWN && !allDone()) {
+        <button matButton class="more" (click)="allDone.set(true)">Show all {{ lanes().done.length }}</button>
+      }
+    </div>
+  }
+</div>

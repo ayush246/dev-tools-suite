@@ -1,0 +1,74 @@
+<div class="wrap">
+  <app-tool-header tool="/excel-match" subtitle="Compare two lists and see what's missing or has a different amount">
+    @if (ready()) {
+      <button matButton (click)="close()"><mat-icon>restart_alt</mat-icon>Start again</button>
+      <button matButton="filled" (click)="download()" [disabled]="!result()"><mat-icon>download</mat-icon>Download Excel</button>
+    } @else { <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+
+  @if (!ready()) {
+    <div class="start"><div class="slots">
+      @for (i of SLOTS; track i) {
+        @if (lists()[i]; as l) {
+          <div class="card got"><mat-icon class="ic-40">check_circle</mat-icon><b>{{ l.name }}</b><span class="dim">{{ l.table.rows.length | num }} rows. {{ i ? 'Now add the first list.' : 'Now add the second list.' }}</span><button matButton (click)="remove(i)">Choose another</button></div>
+        } @else {
+          <app-file-drop icon="table_view" [heading]="i ? 'Second list' : 'First list'" [hint]="i ? 'Such as your accounts or sales system' : 'Such as a bank statement or marketplace report'" [accept]="ACCEPT" [busy]="busy() === i" [error]="errors()[i]" (file)="open(i, $event)">
+            <textarea rows="1" (paste)="onPaste(i, $event)" placeholder="Or paste rows from Excel" [attr.aria-label]="'Paste rows for the ' + (i ? 'second' : 'first') + ' list'"></textarea>
+          </app-file-drop>
+        }
+      }</div>
+      <app-tool-guide [steps]="['Add the two lists. The order doesn\'t matter.', 'The matching columns are found for you.', 'Go through the rows that need a look.']" [gets]="[['check_circle', 'What agrees in both lists'], ['difference', 'Amounts that aren\'t the same'], ['error', 'What is missing, and from which list'], ['download', 'An Excel file to work through or send on']]">
+        <svg viewBox="0 0 240 110" width="240"><rect x="8" y="8" width="92" height="94" rx="6" fill="#fff"/><rect x="140" y="8" width="92" height="94" rx="6" fill="#fff"/><g fill="#c9ccd2"><rect x="18" y="22" width="36" height="6" rx="3"/><rect x="66" y="22" width="24" height="6" rx="3"/><rect x="18" y="46" width="36" height="6" rx="3"/><rect x="18" y="70" width="36" height="6" rx="3"/><rect x="66" y="70" width="24" height="6" rx="3"/><rect x="150" y="22" width="36" height="6" rx="3"/><rect x="198" y="22" width="24" height="6" rx="3"/><rect x="150" y="46" width="36" height="6" rx="3"/></g><rect x="66" y="46" width="24" height="6" rx="3" fill="#ec4647"/><rect x="198" y="46" width="24" height="6" rx="3" fill="#ec4647"/><rect x="146" y="64" width="80" height="18" rx="4" fill="none" stroke="#ec4647" stroke-dasharray="4 3"/><circle cx="120" cy="25" r="9" fill="#008a17"/><path d="m116 25 3 3 5-6" fill="none" stroke="#fff" stroke-width="2"/><circle cx="120" cy="49" r="9" fill="#f2a600"/><path d="M116 47h8m-8 4h8m-7 3 6-10" stroke="#1f1f1f" stroke-width="1.5"/><circle cx="120" cy="73" r="9" fill="#ec4647"/><path d="m117 70 6 6m0-6-6 6" stroke="#fff" stroke-width="2"/></svg>
+      </app-tool-guide>
+    </div>
+  } @else {
+    <div class="main">
+      @if (verdict(); as v) {
+        <div class="verdict" [class.ok]="v.ok"><mat-icon class="ic-40">{{ v.ok ? 'check_circle' : 'rule' }}</mat-icon><div><h2>{{ v.title }}</h2>
+          <p>@if (v.none) { The wrong columns may be lined up. } {{ pairing() }} <button class="link" (click)="setup.set(!setup())" [attr.aria-expanded]="setup()">{{ setup() ? 'Hide settings' : 'Not right? Change it' }}</button></p></div></div>
+      }
+      @if (setup() || problem()) {
+      <section class="card">
+        <div class="how"><h3>Match rows by</h3>
+          <mat-button-toggle-group [value]="o().by" (change)="setOpt({ by: $event.value })" hideSingleSelectionIndicator aria-label="Match rows by"><mat-button-toggle value="ref">Order or invoice number</mat-button-toggle><mat-button-toggle value="amount">Amount and date</mat-button-toggle></mat-button-toggle-group>
+          </div>
+        @if (problem()) { <p class="note"><mat-icon class="ic-16">warning</mat-icon>{{ problem() }}</p> }
+          @for (i of SLOTS; track i) {
+            @let l = lists()[i]!;
+            <div class="cols"><b class="file" [title]="l.name">{{ l.name }}</b>
+              @if (l.sheets.length > 1) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sheet</mat-label><mat-select [value]="l.sheet" (selectionChange)="useSheet(i, $event.value)">@for (s of l.sheets; track $index) { <mat-option [value]="$index">{{ s.name }}</mat-option> }</mat-select></mat-form-field> }
+              <app-column-select label="Reference" none="None" [heads]="l.table.heads" [value]="sides()[i].ref" (pick)="setSide(i, { ref: $event })" />
+              <app-column-select label="Amount, or money in" none="None" [heads]="l.table.heads" [value]="sides()[i].amount" (pick)="setSide(i, { amount: $event })" />
+              <app-column-select label="Money out, if separate" none="None" [heads]="l.table.heads" [value]="sides()[i].minus" (pick)="setSide(i, { minus: $event })" />
+              <app-column-select label="Date" none="None" [heads]="l.table.heads" [value]="sides()[i].date" (pick)="setSide(i, { date: $event })" /></div>
+          }
+          <div class="opts">
+            <label class="f fl"><span>Ignore amount gaps up to</span><input #t class="in" type="number" min="0" step="0.5" [value]="o().tolerance" (input)="setOpt({ tolerance: Math.max(0, +t.value || 0) })"></label>
+            <label class="f fl"><span>Ignore date gaps up to (days)</span><input #d class="in" type="number" min="0" [value]="o().days" (input)="setOpt({ days: Math.max(0, +d.value || 0) })"></label>
+            <mat-checkbox [checked]="o().loose" (change)="setOpt({ loose: $event.checked })">Treat ORD-0012 and ord12 as the same</mat-checkbox>
+            @if (o().by === 'ref') { <mat-checkbox [checked]="o().sum" (change)="setOpt({ sum: $event.checked })">Add up rows with the same number</mat-checkbox> }
+            <mat-checkbox [checked]="o().abs" (change)="setOpt({ abs: $event.checked })">Ignore minus signs</mat-checkbox>
+          </div>
+      </section>
+      }
+      @if (result(); as r) {
+        <div class="tiles">@for (t of tiles(); track t.id) { <button class="tile" [class]="'tile ' + (t.n ? t.cls : '')" [class.on]="show() === t.id" [disabled]="!t.n" (click)="pick(t.id)"><mat-icon class="ic-20">{{ t.icon }}</mat-icon><b>{{ t.n | num }}</b><span>{{ t.label }}</span></button> }</div>
+        <p class="hint">Click a box to see only those rows. Total {{ names()[0] }}: {{ money(r.totalA) }} · Total {{ names()[1] }}: {{ money(r.totalB) }} · Difference: <b>{{ money(r.totalA - r.totalB) }}</b></p>
+        <section class="card list">
+          <div class="how"><h3>{{ show() === 'all' ? 'Rows to check' : show() === 'same' ? 'Rows that match' : show() === 'diff' ? 'Rows that are different' : show() === 'maybe' ? 'Rows that might match' : 'Only in ' + names()[show() === 'onlyA' ? 0 : 1] }}</h3>@if (show() !== 'all') { <button class="link" (click)="show.set('all')">Show all rows to check</button> }<span class="sp"></span><input #q class="in find" type="search" [value]="find()" (input)="find.set(q.value)" placeholder="Find a number or amount" aria-label="Find"></div>
+          @if (advice()) { <p class="note tip"><mat-icon class="ic-16">lightbulb</mat-icon>{{ advice() }}</p> }
+          <div class="tbl"><table>
+            <thead><tr><th>Result</th><th>{{ names()[0] }}</th><th class="r">Amount</th><th>{{ names()[1] }}</th><th class="r">Amount</th><th class="r">Difference</th></tr></thead>
+            <tbody>@for (p of rows().slice(0, limit()); track $index) {
+              <tr><td><span class="tag" [class]="'tag ' + tone(p)">{{ word(p) }}</span>@for (w of p.status === 'onlyA' || p.status === 'onlyB' ? [] : p.why; track $index) { <span class="dim why">{{ w }}</span> }</td>
+                <td>{{ p.a?.ref || (p.a ? 'No number' : '–') }}@if (p.a) { <span class="dim why">Row {{ rowsOf(p, 'a') }}{{ p.a.date ? ' · ' + dmy(p.a.date) : '' }}</span> }</td><td class="r">{{ money(p.a?.amount ?? null) }}</td>
+                <td>{{ p.b?.ref || (p.b ? 'No number' : '–') }}@if (p.b) { <span class="dim why">Row {{ rowsOf(p, 'b') }}{{ p.b.date ? ' · ' + dmy(p.b.date) : '' }}</span> }</td><td class="r">{{ money(p.b?.amount ?? null) }}</td>
+                <td class="r">{{ money(gap(p)) }}</td></tr>
+            } @empty { <tr><td colspan="6">{{ find() ? 'Nothing matches that search.' : 'Everything matches. There is nothing to check.' }}</td></tr> }</tbody></table></div>
+          @if (rows().length > limit()) { <button matButton (click)="limit.set(limit() + 200)">Show more ({{ (rows().length - limit()) | num }} left)</button> }
+        </section>
+      }
+    </div>
+  }
+  @if (!ready()) { <app-drop-zone message="Drop your two files" (files)="many($event)" /> }
+</div>

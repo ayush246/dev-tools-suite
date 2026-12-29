@@ -1,0 +1,2 @@
+<span class="ic"><mat-icon>{{ level() === 'bad' ? 'dangerous' : level() === 'warn' ? 'warning' : 'check_circle' }}</mat-icon></span>
+<div style="min-width: 0"><h3>{{ heading() }}</h3>@if (text()) { <p>{{ text() }}</p> }<ng-content /></div>

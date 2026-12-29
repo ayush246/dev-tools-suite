@@ -1,0 +1,10 @@
+/* Web workers (files ending in .worker.ts), compiled by the application builder via "webWorkerTsConfig". */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/worker",
+    "lib": ["es2022", "webworker"],
+    "types": []
+  },
+  "include": ["src/**/*.worker.ts"]
+}

@@ -1,0 +1,172 @@
+<div class="page">
+
+  <!-- Header -->
+  <app-tool-header tool="/hash-generator" subtitle="MD5, SHA-1/256/384/512 hashes and HMAC signatures, with a signature checker for webhooks">
+    <button matButton="outlined" (click)="clearAll()"><mat-icon>delete</mat-icon> Clear all</button>
+  </app-tool-header>
+
+  <div class="content">
+
+    <!-- Mode -->
+    <div class="line">
+      <mat-button-toggle-group [value]="mode" (change)="setMode($event.value)" hideSingleSelectionIndicator aria-label="Mode">
+        <mat-button-toggle value="hash">Hash</mat-button-toggle>
+        <mat-button-toggle value="hmac">HMAC (with a secret key)</mat-button-toggle>
+      </mat-button-toggle-group>
+      <span class="aside">Everything runs in your browser. Nothing is saved or sent.</span>
+    </div>
+
+    <!-- Input -->
+    <div class="card">
+      <div class="card-head">
+        <div class="line">
+          <span class="label">{{ mode === 'hmac' ? 'Message' : 'Input' }}</span>
+          <mat-button-toggle-group class="dense" [value]="source" (change)="setSource($event.value)" hideSingleSelectionIndicator aria-label="Source">
+            <mat-button-toggle value="text">Text</mat-button-toggle>
+            <mat-button-toggle value="file">File</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        @if (source === 'text') {
+          <div class="line">
+            <span class="dim">Input is</span>
+            <mat-button-toggle-group class="dense" [value]="inputEnc" (change)="inputEnc = $event.value; recompute()" hideSingleSelectionIndicator aria-label="Input encoding">
+              @for (e of inEncodings; track e.id) { <mat-button-toggle [value]="e.id">{{ e.label }}</mat-button-toggle> }
+            </mat-button-toggle-group>
+          </div>
+        }
+      </div>
+
+      @if (source === 'text') {
+        <mat-form-field class="full" appearance="outline" subscriptSizing="dynamic">
+          <textarea class="message" matInput [(ngModel)]="text" (ngModelChange)="recompute()" spellcheck="false" rows="6" [attr.aria-label]="mode === 'hmac' ? 'Message' : 'Input'"
+            [placeholder]="mode === 'hmac' ? 'Paste the exact raw request body / message to sign…' : 'Type or paste text to hash…'"
+           ></textarea>
+        </mat-form-field>
+        <div class="below">
+          <span class="dim">{{ byteCount }} bytes</span>
+          @for (w of textWarnings; track w) {
+            <span class="badge caution"><mat-icon class="ic-12">warning</mat-icon> {{ w }}</span>
+          }
+        </div>
+      } @else {
+        <label class="drop" (dragover)="$event.preventDefault()" (drop)="onDrop($event)"
+         >
+          <mat-icon class="ic-20">upload</mat-icon>
+          @if (file) {
+            <span class="file-name">{{ file.name }}</span>
+            <span class="dim">{{ fileSize }} · click or drop to replace</span>
+          } @else {
+            <span>Drop a file here or click to choose. Useful for checksums of downloads and builds.</span>
+          }
+          <input class="hidden" type="file" (change)="onFile($event)">
+        </label>
+      }
+    </div>
+
+    <!-- HMAC key -->
+    @if (mode === 'hmac') {
+      <div class="card">
+        <div class="card-head">
+          <span class="label">Secret key</span>
+          <div class="line">
+            <span class="dim">Key is</span>
+            <mat-button-toggle-group class="dense" [value]="keyEnc" (change)="keyEnc = $event.value; recompute()" hideSingleSelectionIndicator aria-label="Key encoding">
+              @for (e of inEncodings; track e.id) { <mat-button-toggle [value]="e.id">{{ e.label }}</mat-button-toggle> }
+            </mat-button-toggle-group>
+          </div>
+        </div>
+        <mat-form-field class="full" appearance="outline" subscriptSizing="dynamic">
+          <input class="mono" matInput [type]="showKey ? 'text' : 'password'" [(ngModel)]="key" (ngModelChange)="recompute()" autocomplete="off" spellcheck="false"
+            placeholder="Webhook / signing secret" aria-label="Secret key">
+          <span class="suffix" matSuffix>
+            <button matIconButton (click)="showKey = !showKey" [matTooltip]="showKey ? 'Hide' : 'Show'" [attr.aria-label]="showKey ? 'Hide key' : 'Show key'">
+              <mat-icon>{{ showKey ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            @if (key) {
+              <button matIconButton (click)="key = ''; recompute()" matTooltip="Clear key" aria-label="Clear key"><mat-icon>close</mat-icon></button>
+            }
+          </span>
+        </mat-form-field>
+        <p class="hint">Use test or sandbox secrets wherever you can. The key is kept in this tab's memory only and is cleared when you press Clear all or reload the page.</p>
+      </div>
+    }
+
+    <!-- Output format -->
+    <div class="line">
+      <span class="label">Output</span>
+      <mat-button-toggle-group [value]="outFmt" (change)="outFmt = $event.value" hideSingleSelectionIndicator aria-label="Output format">
+        @for (f of outFormats; track f.id) { <mat-button-toggle [value]="f.id">{{ f.label }}</mat-button-toggle> }
+      </mat-button-toggle-group>
+    </div>
+
+    @if (error) {
+      <div class="problem">{{ error }}</div>
+    }
+
+    <!-- Results -->
+    <div class="rows">
+      @for (r of results; track r.algo.id) {
+        <div class="row" [class.match]="isMatch(r)">
+          <div class="names">
+            <span class="strong">{{ mode === 'hmac' ? 'HMAC-' : '' }}{{ r.algo.label }}</span>
+            @if (r.algo.legacy) {
+              <span class="caution" matTooltip="Collisions are practical. Fine for checksums or legacy APIs, never for passwords or new signatures.">Legacy, not collision-safe</span>
+            }
+            @if (isMatch(r)) {
+              <span class="ok">✓ Matches expected</span>
+            }
+          </div>
+          <code class="digest">{{ fmt(r) }}</code>
+          <button matIconButton (click)="copy(fmt(r), r.algo.id)" matTooltip="Copy" aria-label="Copy" [class.done]="copiedKey() === r.algo.id">
+            <mat-icon>{{ copiedKey() === r.algo.id ? 'check' : 'content_copy' }}</mat-icon>
+          </button>
+        </div>
+      } @empty {
+        @if (!error) {
+          <p class="placeholder">{{ emptyHint }}</p>
+        }
+      }
+    </div>
+
+    <!-- Verify -->
+    <div class="card">
+      <div class="label gap">Compare with an expected value</div>
+      <mat-form-field class="full" appearance="outline" subscriptSizing="dynamic">
+        <input class="mono" matInput [(ngModel)]="expected" spellcheck="false" autocomplete="off" aria-label="Expected value"
+          placeholder="Paste a signature or checksum: hex, Base64, 'sha256=…' or a full Stripe-Signature header"
+         >
+      </mat-form-field>
+      @if (expected.trim() && results.length) {
+        <div class="verdict">
+          @if (matchInfo) {
+            <span class="badge good"><mat-icon class="ic-14">check_circle</mat-icon> Match: {{ matchInfo }}</span>
+          } @else {
+            <span class="badge bad"><mat-icon class="ic-14">cancel</mat-icon> No match</span>
+          }
+        </div>
+        @if (!matchInfo) {
+          <ul class="notes">
+            <li>Sign the <b>exact raw body</b> as received. Re-formatted or re-serialised JSON (spaces, key order, escaped "/") gives a different signature.</li>
+            <li>Watch for a trailing newline, or Windows (CRLF) line endings added by copy-paste.</li>
+            <li>Check that you have the right secret (test vs live, webhook secret vs API key) and the right key encoding.</li>
+            @if (mode === 'hash') { <li>Signatures from a provider are usually HMACs. Try HMAC mode with the secret.</li> }
+          </ul>
+        }
+      }
+    </div>
+
+    <!-- Reference -->
+    @if (mode === 'hmac') {
+      <div class="card">
+        <div class="label gap">Common payment signature formats</div>
+        <ul class="notes">
+          <li><b>Razorpay webhook</b>: HMAC-SHA256 (hex) of the raw body, using the webhook secret. Compare with the <code>X-Razorpay-Signature</code> header.</li>
+          <li><b>Razorpay checkout</b>: HMAC-SHA256 (hex) of <code>order_id|razorpay_payment_id</code>, using the API key secret.</li>
+          <li><b>Stripe webhook</b>: HMAC-SHA256 (hex) of <code>&lt;t&gt;.&lt;raw body&gt;</code>, using the endpoint secret (whsec_…). Compare with <code>v1</code> in <code>Stripe-Signature</code>.</li>
+          <li><b>PayU</b>: a plain SHA-512 hash (not an HMAC) of the pipe-separated fields ending in the salt. Use <b>Hash</b> mode.</li>
+          <li><b>GitHub-style</b>: <code>X-Hub-Signature-256: sha256=&lt;hex&gt;</code>. Paste the whole value above; the prefix is stripped.</li>
+        </ul>
+      </div>
+    }
+  </div>
+</div>

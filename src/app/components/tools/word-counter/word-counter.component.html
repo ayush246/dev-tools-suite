@@ -1,0 +1,99 @@
+<div class="wrap">
+  <app-tool-header tool="/word-counter" subtitle="Count words and characters, check SMS and post limits, change case and tidy text"></app-tool-header>
+
+  <div class="body">
+    <section class="pane" aria-label="Your text">
+      <div class="ph">
+        <button matButton="outlined" [matMenuTriggerFor]="caseMenu" [disabled]="!text()"><mat-icon>match_case</mat-icon>Change case<mat-icon iconPositionEnd>keyboard_arrow_down</mat-icon></button>
+        <mat-menu #caseMenu>
+          @for (c of CASES; track c.id) { <button mat-menu-item (click)="applyCase(c.id)">{{ c.label }}<span class="eg">{{ c.eg }}</span></button> }
+          <mat-divider></mat-divider>
+          <button mat-menu-item [matMenuTriggerFor]="devMenu"><mat-icon>code</mat-icon>For code</button>
+        </mat-menu>
+        <mat-menu #devMenu>
+          @for (c of DEV_CASES; track c.id) { <button mat-menu-item (click)="applyCase(c.id)">{{ c.label }}</button> }
+        </mat-menu>
+        <button matButton="outlined" [matMenuTriggerFor]="cleanMenu" [disabled]="!text()"><mat-icon>cleaning_services</mat-icon>Tidy up<mat-icon iconPositionEnd>keyboard_arrow_down</mat-icon></button>
+        <mat-menu #cleanMenu>
+          @for (c of CLEANS; track c.id) { <button mat-menu-item (click)="applyClean(c.id)" [matTooltip]="c.hint" matTooltipPosition="right"><mat-icon>{{ c.icon }}</mat-icon>{{ c.label }}</button> }
+        </mat-menu>
+        @if (flash()) { <span class="flash">{{ flash() }}</span> }
+        @else if (text()) { <span class="scope">{{ hasSel() ? 'Changes apply to the selected text' : 'Changes apply to all text · Ctrl+Z undoes' }}</span> }
+        <span class="sp"></span>
+        @if (text()) {
+          <button matIconButton [class.ok]="copied()" (click)="copy()" [matTooltip]="copied() ? 'Copied' : 'Copy all text'" aria-label="Copy"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+          <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>close</mat-icon></button>
+        } @else {
+          <button matButton="outlined" (click)="paste()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+        }
+      </div>
+      <textarea #ta [value]="text()" (input)="text.set(ta.value); syncSel()" (select)="syncSel()" (keyup)="syncSel()" (mouseup)="syncSel()" (blur)="syncSel()"
+                placeholder="Type or paste your text here: an email, SMS, social post, menu description or report." aria-label="Your text"></textarea>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h3>{{ hasSel() ? 'Selected text' : 'Counts' }}</h3>
+        <div class="big">
+          <div class="tile"><b>{{ s().words | number }}</b><span>Words</span></div>
+          <div class="tile"><b>{{ s().chars | number }}</b><span>Characters</span></div>
+        </div>
+        <div class="rows">
+          <div class="r">Characters without spaces <b>{{ s().charsNoSpaces | number }}</b></div>
+          <div class="r">Sentences <b>{{ s().sentences | number }}</b></div>
+          <div class="r">Paragraphs <b>{{ s().paragraphs | number }}</b></div>
+          <div class="r">Lines <b>{{ s().lines | number }}</b></div>
+          <div class="r" matTooltip="At about 238 words a minute">Reading time <b>{{ dur(s().readMin) }}</b></div>
+          <div class="r" matTooltip="At about 150 words a minute, e.g. a speech or announcement">Speaking time <b>{{ dur(s().speakMin) }}</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Check a limit</h3>
+        <mat-chip-listbox [value]="limitId()" (change)="limitId.set($event.value ?? 'sms')" aria-label="Limit" hideSingleSelectionIndicator>
+          @for (l of LIMITS; track l.id) { <mat-chip-option [value]="l.id" [matTooltip]="l.hint">{{ l.label }}</mat-chip-option> }
+        </mat-chip-listbox>
+        @if (limitId() === 'custom') {
+          <mat-form-field class="custom" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Max characters</mat-label>
+            <input matInput type="number" min="1" [value]="custom()" (input)="custom.set(+$any($event.target).value || 0)">
+          </mat-form-field>
+        }
+        @if (limitId() === 'sms') {
+          @let m = smsInfo();
+          <div class="meter" [class.warn]="m.parts > 1"><i [style.width.%]="smsFill()"></i></div>
+          <div class="lim">{{ m.parts || 0 }} SMS {{ m.parts === 1 ? 'message' : 'messages' }} · {{ m.units | number }} {{ m.unicode ? 'Unicode' : 'standard' }} characters</div>
+          <p class="muted">{{ m.parts ? (m.parts * m.perPart - m.units) + ' characters left in this message. ' : '' }}{{ m.unicode ? 'Unicode SMS fit 70 characters (67 when split).' : 'Standard SMS fit 160 characters (153 when split).' }}</p>
+          @if (m.script) {
+            <p class="muted">Text in Arabic, Chinese, Hindi and other non-Latin scripts is always sent as Unicode SMS.</p>
+          } @else if (m.unicode) {
+            <p class="muted">Switched to Unicode by:
+              @for (c of m.culprits; track c) { <span class="culprit" [title]="codeOf(c)">{{ show(c) }}</span> }
+            </p>
+            @if (fixable()) { <button matButton style="margin-top: 6px" (click)="applyClean('quotes')"><mat-icon>wand_stars</mat-icon>Use plain quotes and dashes</button> }
+          }
+        } @else {
+          @let max = limitMax();
+          <div class="meter" [class.warn]="max && fullChars() > max * 0.9" [class.over]="max && fullChars() > max"><i [style.width.%]="max ? Math.min(100, fullChars() / max * 100) : 0"></i></div>
+          @if (max) {
+            <div class="lim" [class.over]="fullChars() > max">
+              {{ fullChars() | number }} / {{ max | number }} ·
+              {{ fullChars() > max ? (fullChars() - max | number) + ' over the limit' : (max - fullChars() | number) + ' left' }}
+            </div>
+          }
+          <p class="muted">{{ limit().hint }}</p>
+        }
+      </div>
+
+      @if (top().length) {
+        <div class="card">
+          <h3>Most used words</h3>
+          <div class="kw">
+            @for (k of top(); track k.word) { <span>{{ k.word }}</span><span>{{ k.count }}×</span><span>{{ k.pct | number: '1.1-1' }}%</span> }
+          </div>
+          <p class="muted">Common words like "the" and "and" are left out. Useful for checking repetition and keywords.</p>
+        </div>
+      }
+    </aside>
+  </div>
+</div>

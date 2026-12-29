@@ -1,0 +1,53 @@
+<div class="top">
+  <input class="title" #titleIn [value]="title()" (input)="setTitle($any($event.target).value)" (keydown.enter)="$event.preventDefault(); focusDoc()"
+         placeholder="Untitled note" aria-label="Note title" />
+  <div class="tags dense">
+    @if (tags().length) {
+      <mat-chip-set aria-label="Tags">
+        @for (t of tags(); track t) {
+          <mat-chip highlighted (removed)="removeTag(t)">#{{ t }}<button matChipRemove [attr.aria-label]="'Remove tag ' + t"><mat-icon>close</mat-icon></button></mat-chip>
+        }
+      </mat-chip-set>
+    }
+    <input class="tag-in" #tagIn placeholder="Add tag…" aria-label="Add tag"
+           (keydown)="onTagKey($event, tagIn)" (blur)="commitTag(tagIn)" />
+    @for (s of suggestions(); track s) {
+      <button matButton="outlined" class="sug" (click)="addTag(s)" matTooltip="Suggested from this note's content"><mat-icon>add</mat-icon>{{ s }}</button>
+    }
+  </div>
+</div>
+
+<div class="bar dense" role="toolbar" aria-label="Formatting">
+  @for (group of groups; track $index; let last = $last) {
+    @for (t of group; track t.id) {
+      <button matIconButton [class.on]="!!active()[t.id]" [attr.aria-pressed]="t.active ? !!active()[t.id] : null" (mousedown)="$event.preventDefault()" (click)="run(t)" [matTooltip]="t.title" [attr.aria-label]="t.title">
+        <mat-icon>{{ t.icon }}</mat-icon>
+      </button>
+    }
+    @if (!last) { <mat-divider vertical></mat-divider> }
+  }
+  <span class="grow"></span>
+  <button [matButton]="source() ? 'tonal' : 'text'" [attr.aria-pressed]="source()" (click)="toggleSource()" matTooltip="Write in Markdown and see the result beside it"><mat-icon>markdown</mat-icon>Markdown</button>
+  <button matIconButton [matMenuTriggerFor]="saveMenu" matTooltip="Save or copy this note" aria-label="Save or copy this note"><mat-icon>download</mat-icon></button>
+  <mat-menu #saveMenu="matMenu">
+    <button mat-menu-item (click)="copyMarkdown()"><mat-icon>content_copy</mat-icon>Copy as Markdown</button>
+    <button mat-menu-item (click)="saveAs('md')"><mat-icon>markdown</mat-icon>Save as Markdown (.md)</button>
+    <button mat-menu-item (click)="saveAs('html')"><mat-icon>html</mat-icon>Save as a web page (.html)</button>
+  </mat-menu>
+</div>
+
+@if (pasteAlert()) {
+  <div class="alert" role="alert">
+    <mat-icon class="ic-16">gpp_maybe</mat-icon>
+    <span>What you pasted contains {{ pasteAlert() === 1 ? 'something that looks like a secret' : pasteAlert() + ' things that look like secrets' }}.</span>
+    <button matButton="outlined" (click)="maskAll(); pasteAlert.set(0)">Mask {{ pasteAlert() === 1 ? 'it' : 'them' }}</button>
+    <button matButton (click)="pasteAlert.set(0)">Keep</button>
+  </div>
+}
+
+<div class="work" [class.two]="source()">
+  @if (source()) { <textarea #md class="md" [value]="markdown()" (input)="fromSource(md.value)" aria-label="Markdown" spellcheck="false" placeholder="# Heading&#10;&#10;- a list&#10;- **bold** and *italic*&#10;&#10;| A | table |&#10;| --- | --- |&#10;| 1 | 2 |"></textarea> }
+  <div class="scroll" (mousedown)="onScrollDown($event)">
+    <div #doc></div>
+  </div>
+</div>

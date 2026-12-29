@@ -1,0 +1,90 @@
+<div class="wrap">
+  <app-tool-header tool="/pdf-convert" subtitle="Turn a PDF into Excel, Word or pictures, make it smaller, or add page numbers">
+    @if (total()) { <button matButton (click)="close()"><mat-icon>close</mat-icon>Close file</button> } @else { <button matButton (click)="example()" [disabled]="opening()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+
+  @if (!total()) {
+    <div class="start">
+      <div class="steps">
+        <section class="card"><h3><i>1</i>What do you need?</h3>
+          <div class="jobs" role="radiogroup" aria-label="What do you need?">
+            @for (j of JOBS; track j.id) {
+              <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="job.set(j.id)"><mat-icon class="ic-24">{{ j.icon }}</mat-icon><span>{{ j.label }}<span>{{ j.about }}</span></span></button>
+            }
+          </div></section>
+        <app-file-drop icon="picture_as_pdf" heading="Now drop your PDF here" hint="Scanned pages work too. You can change your mind about step 1 later." action="Choose a PDF" accept=".pdf,application/pdf" [busy]="opening()" [error]="error()" (file)="open($event)" />
+      </div>
+      <app-tool-guide [steps]="['Pick what you need.', 'Drop in a PDF and check the preview.', 'Press the main button, then download.']" [gets]="[['table_view', 'Excel files with real numbers you can add up'], ['article', 'Word files you can edit'], ['compress', 'Smaller PDFs that fit email and upload limits']]">
+        <svg viewBox="0 0 240 110" width="240"><rect x="10" y="8" width="70" height="94" rx="6" fill="#fff"/><rect x="10" y="8" width="70" height="18" rx="6" fill="#ec4647"/><text x="45" y="21" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">PDF</text><g fill="#c9ccd2"><rect x="20" y="36" width="50" height="5" rx="2"/><rect x="20" y="48" width="40" height="5" rx="2"/><rect x="20" y="60" width="50" height="5" rx="2"/><rect x="20" y="72" width="32" height="5" rx="2"/><rect x="20" y="84" width="44" height="5" rx="2"/></g><path d="M94 55h34m-9-9 9 9-9 9" fill="none" stroke="#4c66f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="142" y="14" width="90" height="82" rx="6" fill="#fff"/><path d="M142 20a6 6 0 0 1 6-6h78a6 6 0 0 1 6 6v12h-90z" fill="#008a17"/><path d="M142 48h90M142 64h90M142 80h90M172 32v64M202 32v64" stroke="#c9ccd2"/><g fill="#5c6068"><rect x="148" y="38" width="16" height="4" rx="2"/><rect x="178" y="38" width="18" height="4" rx="2"/><rect x="208" y="38" width="16" height="4" rx="2"/><rect x="148" y="54" width="18" height="4" rx="2"/><rect x="178" y="54" width="14" height="4" rx="2"/><rect x="148" y="70" width="14" height="4" rx="2"/><rect x="208" y="70" width="18" height="4" rx="2"/><rect x="178" y="86" width="18" height="4" rx="2"/></g></svg>
+      </app-tool-guide>
+    </div>
+  } @else {
+    <div class="split">
+      <aside class="side">
+        <div class="about"><mat-icon class="ic-24">picture_as_pdf</mat-icon><div><b class="file" [title]="name()">{{ name() }}</b><p class="hint">{{ count(total(), 'page') }}, {{ kb(size()) }}</p></div></div>
+        <div class="card" role="radiogroup" aria-label="What do you need?"><h3><i>1</i>What do you need?</h3>
+          @for (j of JOBS; track j.id) { <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="pick(j.id)"><mat-icon class="ic-20">{{ j.icon }}</mat-icon>{{ j.label }}</button> }
+        </div>
+
+        <div class="card"><h3><i>2</i>{{ job() === 'excel' || job() === 'word' ? 'Convert it' : 'Choose how' }}</h3>
+          @switch (job()) {
+            @case ('small') {
+              @for (l of [['light', 'A little smaller', 'Pictures stay sharp enough to print'], ['medium', 'Much smaller', 'Good for email and screens'], ['smallest', 'Smallest', 'Pages become pictures; text can\'t be selected']]; track l[0]) {
+                <button class="pick" [class.on]="level() === l[0]" (click)="level.set($any(l[0])); changed()"><span>{{ l[1] }}<span>{{ l[2] }}</span></span></button>
+              }
+            }
+            @case ('stamp') {
+              <mat-checkbox [checked]="st().numbers" (change)="stamp({ numbers: $event.checked })">Page numbers</mat-checkbox>
+              @if (st().numbers) {
+                <mat-button-toggle-group [value]="st().style" (change)="stamp({ style: $event.value })" hideSingleSelectionIndicator aria-label="Style"><mat-button-toggle value="of">Page 1 of 9</mat-button-toggle><mat-button-toggle value="n">1</mat-button-toggle></mat-button-toggle-group>
+                <mat-button-toggle-group [value]="st().place" (change)="stamp({ place: $event.value })" hideSingleSelectionIndicator aria-label="Position"><mat-button-toggle value="left">Left</mat-button-toggle><mat-button-toggle value="center">Middle</mat-button-toggle><mat-button-toggle value="right">Right</mat-button-toggle></mat-button-toggle-group>
+                <label class="f fl"><span>First number</span><input #sn class="in" type="number" min="0" [value]="st().start" (input)="stamp({ start: Math.max(0, +sn.value || 0) })"></label>
+              }
+              <label class="f fl"><span>Watermark</span><input #wm class="in" [value]="st().mark" (input)="stamp({ mark: wm.value })" maxlength="60" placeholder="Such as DRAFT (leave empty for none)"></label>
+              @if (st().mark.trim()) { <label class="f">How dark<mat-slider min="8" max="60" step="4"><input matSliderThumb [value]="st().strength" (valueChange)="stamp({ strength: $event })" aria-label="How dark"></mat-slider></label> }
+            }
+            @case ('pictures') {
+              <mat-button-toggle-group [value]="kind()" (change)="kind.set($event.value); changed()" hideSingleSelectionIndicator aria-label="Kind"><mat-button-toggle value="jpg">JPG</mat-button-toggle><mat-button-toggle value="png">PNG</mat-button-toggle></mat-button-toggle-group>
+              <mat-button-toggle-group [value]="sharp()" (change)="sharp.set($event.value); changed()" hideSingleSelectionIndicator aria-label="Sharpness"><mat-button-toggle [value]="96">Screen</mat-button-toggle><mat-button-toggle [value]="150">Sharp</mat-button-toggle><mat-button-toggle [value]="300">Print</mat-button-toggle></mat-button-toggle-group>
+            }
+          }
+          @if (job() === 'excel' || job() === 'word') {
+            <p class="hint">This works well as it is for most files.</p>
+            <details class="more"><summary>More options</summary><div class="group">
+            @if (job() === 'excel') {
+              <mat-checkbox [checked]="together()" (change)="together.set($event.checked); changed()">Join a table that runs over several pages</mat-checkbox>
+              <mat-checkbox [checked]="joinWrapped()" (change)="joinWrapped.set($event.checked); changed()">Join text that wraps onto a second line</mat-checkbox>
+            }
+            <span class="hint">If a page is a scan, it's in</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" style="width: 220px"><mat-select [value]="lang()" (selectionChange)="lang.set($event.value); changed()" aria-label="Language of scanned pages">@for (l of LANGS; track l.id) { <mat-option [value]="l.id">{{ l.label }}</mat-option> }</mat-select></mat-form-field></div></details>
+          }
+          @if (job() !== 'small' && total() > 1) {
+            <label class="f fl"><span>Pages</span><input #pg class="in" [value]="range()" (input)="range.set(pg.value); changed()" placeholder="All, or for example 1-3, 5"></label>
+            @if (!pages()) { <p class="err">Use page numbers from 1 to {{ total() }}, such as 1-3, 5.</p> }
+          }
+        @if (working()) { <button matButton="outlined" (click)="cancel()">Stop</button> }
+        @else { <button matButton="filled" (click)="go()" [disabled]="!ready()"><mat-icon>{{ current().icon }}</mat-icon>{{ current().go }}</button> }
+        </div>
+      </aside>
+
+      <section class="main">
+        @if (working()) { <div class="card"><p>{{ working() }}</p><mat-progress-bar [value]="progress()" /></div> }
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        @if (done(); as d) {
+          <div class="card result" aria-live="polite">
+            <mat-icon class="ic-24" [class.good]="!nothing(d)">{{ nothing(d) ? 'info' : 'check_circle' }}</mat-icon>
+            <div><b>{{ d.title }}</b><p class="hint">{{ d.note }}</p></div>
+            @if (!nothing(d)) { <button matButton="filled" (click)="d.save()"><mat-icon>download</mat-icon>Download</button> }
+          </div>
+          @for (t of d.tables; track t.name) {
+            <div class="card sheet"><h3>{{ t.name }}</h3><div class="tbl"><table><tbody>@for (r of t.rows; track $index) { <tr>@for (c of r; track $index) { <td>{{ c }}</td> }</tr> }</tbody></table></div></div>
+          }
+          @if (d.text) { <div class="card text">{{ d.text }}</div> }
+        }
+        <div #preview class="page" [hidden]="done()?.tables || done()?.text"></div>
+      </section>
+    </div>
+  }
+  @if (!working()) { <app-drop-zone message="Drop a PDF to open it" (files)="open($event[0])" /> }
+  <app-password-ask />
+</div>

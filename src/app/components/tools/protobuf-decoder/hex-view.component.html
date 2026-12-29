@@ -1,0 +1,24 @@
+<div class="scroller" #sc (scroll)="onScroll()">
+  <div [style.height.px]="total * ROW_H + 8"></div>
+  <div class="rows" [style.top.px]="first * ROW_H + 4">
+    @for (r of rows; track r.off) {
+      <div class="r">
+        <span class="off">{{ r.label }}</span>
+        <span class="hx">
+          @for (c of r.cells; track c.i) { <span [class]="c.cls" (click)="pick.emit(c.i)" [title]="'Byte ' + c.i">{{ c.hex }}</span> }
+        </span>
+        <span class="asc">
+          @for (c of r.cells; track c.i) { <span [class]="c.cls + (c.ch === '.' ? ' dot' : '')" (click)="pick.emit(c.i)">{{ c.ch }}</span> }
+        </span>
+      </div>
+    }
+  </div>
+</div>
+@if (sel) {
+  <div class="legend">
+    <span><i style="background: color-mix(in srgb, var(--app-data-purple) 55%, transparent)"></i>Field header</span>
+    @if (sel.valueStart > sel.tagEnd) { <span><i style="background: color-mix(in srgb, var(--app-blue) 55%, transparent)"></i>Length</span> }
+    <span><i style="background: color-mix(in srgb, var(--mat-sys-primary) 45%, transparent)"></i>Value</span>
+    <span style="margin-left:auto">bytes {{ sel.start }}–{{ sel.end - 1 }} · {{ sel.end - sel.start }} long</span>
+  </div>
+}

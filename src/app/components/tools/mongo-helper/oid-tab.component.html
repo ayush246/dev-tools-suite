@@ -1,0 +1,61 @@
+<div class="cols">
+  <div class="card">
+    <div class="card-head">
+      <span class="label">Decode ObjectIds</span>
+      <span class="meta">{{ ids().length ? ids().length + ' found' : '' }}</span>
+      <span class="spacer"></span>
+      @if (st.oidText()) { <button matIconButton (click)="st.oidText.set('')" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button> }
+    </div>
+    @if (!st.oidText()) {
+      <div class="hint">Paste one or more ObjectIds — or any text containing them — to see when each was created. <button (click)="st.oidText.set(sample)">Try an example</button></div>
+    }
+    <textarea class="input" style="flex: 0 0 120px" [value]="st.oidText()" (input)="st.oidText.set($any($event.target).value)" spellcheck="false"
+              placeholder="6765a1b2c3d4e5f601234567" aria-label="ObjectIds"></textarea>
+    <div class="ids">
+      @for (d of decoded(); track d.hex) {
+        <div class="id">
+          <code>{{ d.hex }}</code>
+          <span class="when">{{ d.zoned }} {{ zone().label }} <span class="meta">· {{ d.rel }}</span></span>
+          <small>UTC {{ d.utc }} · counter {{ d.counter }} · machine/process {{ d.random }}</small>
+          <button matIconButton [class.done]="copied() === d.hex" (click)="copy(d.hex, d.hex)" matTooltip="Copy" aria-label="Copy ObjectId"><mat-icon>{{ copied() === d.hex ? 'check' : 'content_copy' }}</mat-icon></button>
+        </div>
+      }
+      @if (ids().length > max) { <div class="empty">Showing the first {{ max }} of {{ ids().length }}.</div> }
+      @if (st.oidText().trim() && !ids().length) { <div class="empty">No ObjectIds found — they are 24 hex characters (0–9, a–f).</div> }
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="label">ObjectId for a date</span>
+      <span class="spacer"></span>
+      <mat-button-toggle-group aria-label="Time zone" hideSingleSelectionIndicator [value]="st.prefs().zone" (change)="st.setPref('zone', $event.value)">
+        @for (z of ZONES; track z.id) { <mat-button-toggle [value]="z.id" [matTooltip]="z.tz">{{ z.label }}</mat-button-toggle> }
+      </mat-button-toggle-group>
+    </div>
+    <div class="form">
+      <p class="small">_id starts with its creation time, so you can find documents created in a time range without a date field — and the query uses the _id index.</p>
+      <div class="row"><span>From</span><mat-form-field appearance="outline" subscriptSizing="dynamic"><input matInput type="datetime-local" step="1" [value]="from()" (input)="from.set($any($event.target).value)" aria-label="From date and time" /></mat-form-field>
+        <button matButton (click)="setNow()">Now</button><button matButton (click)="setToday()">Today 00:00</button></div>
+      <div class="row"><span>To (optional)</span><mat-form-field appearance="outline" subscriptSizing="dynamic"><input matInput type="datetime-local" step="1" [value]="to()" (input)="to.set($any($event.target).value)" aria-label="To date and time" /></mat-form-field>
+        @if (to()) { <button matButton (click)="to.set('')">Clear</button> }</div>
+      <div class="row"><span>Collection</span><mat-form-field appearance="outline" subscriptSizing="dynamic" style="width: 180px"><input matInput [value]="coll()" (input)="coll.set($any($event.target).value)" aria-label="Collection name" /></mat-form-field></div>
+      @if (gen(); as g) {
+        @if (g.error) { <div class="err" style="margin: 0">{{ g.error }}</div> }
+        @else {
+          <h4>ObjectId</h4>
+          <div class="out"><code>{{ g.oid }}</code><button matIconButton [class.done]="copied() === 'oid'" (click)="copy(g.oid, 'oid')" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() === 'oid' ? 'check' : 'content_copy' }}</mat-icon></button></div>
+          <h4>mongosh</h4>
+          <div class="out"><code>{{ g.shell }}</code><button matIconButton [class.done]="copied() === 'shell'" (click)="copy(g.shell, 'shell')" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() === 'shell' ? 'check' : 'content_copy' }}</mat-icon></button></div>
+          <h4>Java driver</h4>
+          <div class="out"><code>{{ g.java }}</code><button matIconButton [class.done]="copied() === 'java'" (click)="copy(g.java, 'java')" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() === 'java' ? 'check' : 'content_copy' }}</mat-icon></button></div>
+          <p class="small">{{ g.explain }}</p>
+        }
+      }
+      <h4>Test data</h4>
+      <div class="out"><code>{{ fresh() }}</code>
+        <button matIconButton (click)="fresh.set(newId())" matTooltip="Generate another" aria-label="Generate another"><mat-icon>refresh</mat-icon></button>
+        <button matIconButton [class.done]="copied() === 'new'" (click)="copy(fresh(), 'new')" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() === 'new' ? 'check' : 'content_copy' }}</mat-icon></button></div>
+    </div>
+  </div>
+</div>

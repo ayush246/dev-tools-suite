@@ -1,0 +1,143 @@
+<div class="wrap">
+  <app-tool-header tool="/bug-report" subtitle="A complete, consistent bug report with environment details and annotated screenshots, ready for Jira">
+    <button matButton="outlined" (click)="newReport()"><mat-icon>note_add</mat-icon> New report</button>
+  </app-tool-header>
+
+  <div class="body">
+    <section class="form"><div class="form-in">
+      <mat-form-field class="big" appearance="outline" subscriptSizing="dynamic"><mat-label>Title</mat-label>
+        <input matInput [value]="r.title" (input)="set('title', $event)" placeholder="What is broken, where: e.g. Payment fails with a saved card on the checkout page" maxlength="200">
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Summary (optional)</mat-label>
+        <textarea matInput rows="2" [value]="r.summary" (input)="set('summary', $event)" placeholder="One or two sentences of context"></textarea>
+      </mat-form-field>
+
+      <div class="fld"><span>Severity</span>
+        <mat-chip-listbox aria-label="Severity" [value]="r.severity" (change)="pick('severity', $event.value)">
+          @for (s of SEVERITIES; track s.id) { <mat-chip-option [value]="s.id" [matTooltip]="s.hint">{{ s.id }}</mat-chip-option> }
+        </mat-chip-listbox>
+      </div>
+      <div class="two">
+        <div class="fld"><span>Environment</span>
+          <mat-chip-listbox aria-label="Environment" [value]="r.envName" (change)="pick('envName', $event.value)">
+            @for (e of ENVIRONMENTS; track e) { <mat-chip-option [value]="e">{{ e }}</mat-chip-option> }
+          </mat-chip-listbox>
+        </div>
+        <div class="fld"><span>Reproducible</span>
+          <mat-chip-listbox aria-label="Reproducible" [value]="r.frequency" (change)="pick('frequency', $event.value)">
+            @for (f of FREQUENCIES; track f) { <mat-chip-option [value]="f">{{ f }}</mat-chip-option> }
+          </mat-chip-listbox>
+        </div>
+      </div>
+      <div class="two">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>URL / screen</mat-label><input matInput [value]="r.url" (input)="set('url', $event)" placeholder="https://… or app screen name"></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Build / version</mat-label><input matInput [value]="r.build" (input)="set('build', $event)" placeholder="e.g. 4.12.0 (build 381)"></mat-form-field>
+      </div>
+
+      <div class="fld">
+        <span class="lbl">Steps to reproduce <small class="sub">Enter adds a step · pasting a list splits it into steps</small></span>
+        @for (s of r.steps; track $index; let i = $index) {
+          <div class="step">
+            <span class="n">{{ i + 1 }}.</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput [attr.data-step]="i" [value]="s" (input)="setStep(i, $event)" (keydown)="stepKey(i, $event)" (paste)="stepPaste(i, $event)" [placeholder]="i === 0 ? 'Open any product page' : 'Next step'" [attr.aria-label]="'Step ' + (i + 1)">
+            </mat-form-field>
+            <button matIconButton (click)="removeStep(i)" [disabled]="r.steps.length === 1" disabledInteractive matTooltip="Remove step" aria-label="Remove step"><mat-icon>close</mat-icon></button>
+          </div>
+        }
+        <div><button matButton (click)="addStep(r.steps.length - 1)"><mat-icon>add</mat-icon> Add step</button></div>
+      </div>
+
+      <div class="two">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Expected result</mat-label><textarea matInput rows="3" [value]="r.expected" (input)="set('expected', $event)" placeholder="What should happen"></textarea></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Actual result</mat-label><textarea matInput rows="3" [value]="r.actual" (input)="set('actual', $event)" placeholder="What happens instead (error message, wrong value…)"></textarea></mat-form-field>
+      </div>
+
+      <div class="fld">
+        <span class="lbl">Screenshots & recordings <small class="sub">paste (Ctrl+V), drop, capture, or click one to annotate</small></span>
+        <div class="atts">
+          @for (a of attachments; track a.id) {
+            <div class="att">
+              @if (a.shapes.length) { <span class="badge">annotated</span> }
+              <div class="th" (click)="a.kind === 'image' && (editing = a)" [matTooltip]="a.kind === 'image' ? 'Annotate' : a.name">
+                @if (a.kind === 'image') { <img [src]="a.url" alt=""> }
+                @else if (a.kind === 'video') { <video [src]="a.url" muted preload="metadata"></video> }
+                @else { <mat-icon class="ic-28" style="color: #fff">attach_file</mat-icon> }
+              </div>
+              <div class="meta dense">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input matInput [value]="a.name" (change)="rename(a, $event)" spellcheck="false" aria-label="File name">
+                </mat-form-field>
+                <div class="acts">
+                  @if (a.kind === 'image') {
+                    <button matIconButton (click)="editing = a" matTooltip="Annotate" aria-label="Annotate"><mat-icon>edit</mat-icon></button>
+                    <button matIconButton [class.done]="copied() === a.id" (click)="copyImage(a)" matTooltip="Copy image (paste into Jira/Slack)" aria-label="Copy image"><mat-icon>{{ copied() === a.id ? 'check' : 'content_copy' }}</mat-icon></button>
+                  }
+                  <button matIconButton (click)="saveFile(a)" matTooltip="Download" aria-label="Download"><mat-icon>download</mat-icon></button>
+                  <button matIconButton (click)="removeAtt(a)" matTooltip="Remove" aria-label="Remove"><mat-icon>close</mat-icon></button>
+                </div>
+              </div>
+            </div>
+          }
+          <div class="drop">
+            <button matButton="outlined" (click)="captureScreen()" matTooltip="Pick a tab or window and grab one frame"><mat-icon>photo_camera</mat-icon> Capture screen</button>
+            <button matButton (click)="fileInput.click()"><mat-icon>attach_file</mat-icon> Add file</button>
+            <span>or paste / drop</span>
+            <input #fileInput type="file" hidden multiple accept="image/*,video/*,.har,.log,.txt,.json" (change)="onFiles($event)">
+          </div>
+        </div>
+        @if (attachments.length > 1) { <div><button matButton (click)="saveAll()"><mat-icon>download</mat-icon> Download all ({{ attachments.length }})</button></div> }
+      </div>
+
+      <div class="two">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Test data (optional)</mat-label><textarea matInput rows="3" [value]="r.testData" (input)="set('testData', $event)" placeholder="Order number, test user, card type, promo code… (no real customer data)"></textarea></mat-form-field>
+        <mat-form-field class="mono" appearance="outline" subscriptSizing="dynamic"><mat-label>Logs / console errors (optional)</mat-label><textarea matInput rows="3" [value]="r.logs" (input)="set('logs', $event)" placeholder="Paste console errors, request IDs, stack traces"></textarea></mat-form-field>
+      </div>
+
+      <div class="env">
+        <div class="env-h">
+          <mat-checkbox [checked]="r.includeEnv" (change)="toggleEnv()">Include environment details</mat-checkbox>
+          <span style="flex: 1;"></span>
+          <mat-button-toggle-group [value]="otherDevice" (change)="setOtherDevice($event.value)" hideSingleSelectionIndicator aria-label="Environment source">
+            <mat-button-toggle [value]="false">This browser</mat-button-toggle>
+            <mat-button-toggle [value]="true">Another device</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        @if (otherDevice) {
+          <div style="padding: 8px 12px;">
+            <mat-form-field class="mono" appearance="outline" subscriptSizing="dynamic">
+              <textarea matInput rows="2" [value]="r.otherUa" (input)="set('otherUa', $event)" aria-label="User agent" placeholder="Paste the user agent of the device you tested on (on that device, search &quot;what is my user agent&quot;)"></textarea>
+            </mat-form-field>
+          </div>
+        }
+        @if (r.includeEnv) {
+          <table>@for (e of env; track e.label) { <tr><td>{{ e.label }}</td><td>{{ e.value }}</td></tr> }</table>
+        }
+      </div>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Notes (optional)</mat-label><textarea matInput rows="2" [value]="r.notes" (input)="set('notes', $event)" placeholder="Workaround, first seen, related tickets…"></textarea></mat-form-field>
+    </div></section>
+
+    <aside class="out">
+      <div class="out-h">
+        <mat-button-toggle-group [value]="format" (change)="setFormat($event.value)" hideSingleSelectionIndicator aria-label="Output format">
+          <mat-button-toggle value="md" matTooltip="GitHub, GitLab, Jira Cloud (paste), Teams">Markdown</mat-button-toggle>
+          <mat-button-toggle value="jira" matTooltip="Jira wiki markup (Jira Server/Data Center, Cloud text mode)">Jira</mat-button-toggle>
+        </mat-button-toggle-group>
+        <span style="flex: 1;"></span>
+        <button matButton [class.done]="copied() === 'title'" (click)="copyText(r.title, 'title')" [disabled]="!r.title.trim()" disabledInteractive matTooltip="Copy the title for the ticket's Summary field">{{ copied() === 'title' ? 'Copied' : 'Copy title' }}</button>
+        <button matButton="outlined" [class.done]="copied() === 'body'" (click)="copyText(output, 'body')"><mat-icon>{{ copied() === 'body' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'body' ? 'Copied' : 'Copy report' }}</button>
+        <button matIconButton (click)="downloadReport()" matTooltip="Download .md" aria-label="Download .md"><mat-icon>download</mat-icon></button>
+      </div>
+      <div class="todo">
+        @for (c of todo; track c) { <span class="pill"><mat-icon class="ic-12">warning</mat-icon>{{ c }}</span> }
+        @if (!todo.length) { <span class="pill ok"><mat-icon class="ic-12">check_circle</mat-icon>Ready to file</span> }
+      </div>
+      <pre>{{ output }}</pre>
+      <div class="foot">Attach the screenshots and recordings to the ticket separately; the report lists them by file name. The draft text is kept in this browser for up to 7 days; attachments are not.</div>
+    </aside>
+  </div>
+
+  @if (editing) { <app-annotator [source]="editing.original" [initial]="editing.shapes" (done)="annotated($event)" (cancelled)="editing = null"></app-annotator> }
+  @if (!editing) { <app-drop-zone message="Drop to attach" (files)="attachAll($event)" /> }
+</div>

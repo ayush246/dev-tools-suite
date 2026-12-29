@@ -1,0 +1,17 @@
+<div class="wrap">
+  <app-tool-header tool="/mongo-helper" [subtitle]="about()">
+    <mat-button-toggle-group aria-label="Tools" hideSingleSelectionIndicator [value]="st.tab()" (change)="st.tab.set($event.value)">
+      @for (t of TABS; track t.id) {
+        <mat-button-toggle [value]="t.id" [matTooltip]="t.about">{{ t.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </app-tool-header>
+  <div class="body">
+    @switch (st.tab()) {
+      @case ('shell') { <app-mongo-shell-tab /> }
+      @case ('oid') { <app-mongo-oid-tab /> }
+      @case ('pipeline') { <app-mongo-pipeline-tab /> }
+      @case ('sql') { <app-mongo-sql-tab /> }
+    }
+  </div>
+</div>

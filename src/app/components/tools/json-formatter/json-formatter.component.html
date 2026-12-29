@@ -1,0 +1,176 @@
+<div class="wrap" [style.--jf-font]="fontSize + 'px'" [style.--jf-line]="lineHeight + 'px'" [style.--jf-tline]="textLineHeight + 'px'">
+  <!-- Header -->
+  <app-tool-header tool="/json-formatter" subtitle="Format, validate and explore JSON as text or a tree"></app-tool-header>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <mat-button-toggle-group class="tg" aria-label="View" hideSingleSelectionIndicator [value]="tab" (change)="$event.value === 'viewer' ? openViewer() : (tab = 'text')">
+      <mat-button-toggle value="text" matTooltip="Edit as text ({{ mod }}+Enter to switch)"><mat-icon class="ic-18">title</mat-icon>Text</mat-button-toggle>
+      <mat-button-toggle value="viewer" matTooltip="Explore as a tree ({{ mod }}+Enter to switch)"><mat-icon class="ic-18">account_tree</mat-icon>Viewer</mat-button-toggle>
+    </mat-button-toggle-group>
+    <mat-divider vertical></mat-divider>
+
+    @if (tab === 'text') {
+      <div class="group">
+        <button matButton (click)="paste()" matTooltip="Paste from clipboard (auto-formats valid JSON)"><mat-icon>content_paste_go</mat-icon><span class="lbl">Paste</span></button>
+        <button matButton (click)="fileInput.click()" matTooltip="Open a .json file — or drop one on the editor"><mat-icon>upload_file</mat-icon><span class="lbl">Open file</span></button>
+      </div>
+      <mat-divider vertical></mat-divider>
+      <div class="group">
+        <button matButton="outlined" (click)="format()" [disabled]="!text" disabledInteractive matTooltip="Format with 2-space indent (Alt+Shift+F)"><mat-icon>wand_stars</mat-icon><span class="lbl">Format</span></button>
+        <button matButton="outlined" (click)="removeWhiteSpace()" [disabled]="!text" disabledInteractive matTooltip="Remove whitespace (Alt+Shift+M)"><mat-icon>close_fullscreen</mat-icon><span class="lbl">Remove whitespace</span></button>
+      </div>
+      <mat-divider vertical></mat-divider>
+      <div class="group">
+        <button matButton [class.done]="copied() === 'text'" (click)="copy()" [disabled]="!text" disabledInteractive matTooltip="Copy all"><mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon><span class="lbl">{{ copied() === 'text' ? 'Copied!' : 'Copy' }}</span></button>
+        <button matButton (click)="download()" [disabled]="!text" disabledInteractive matTooltip="Download as .json"><mat-icon>download</mat-icon><span class="lbl">Download</span></button>
+        <button matButton (click)="clear()" [disabled]="!text" disabledInteractive matTooltip="Clear"><mat-icon>delete</mat-icon><span class="lbl">Clear</span></button>
+      </div>
+    } @else {
+      <div class="group">
+        <button matButton [class.done]="copied() === 'text'" (click)="copy()" [disabled]="!text" disabledInteractive matTooltip="Copy all"><mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon><span class="lbl">{{ copied() === 'text' ? 'Copied!' : 'Copy' }}</span></button>
+        <button matButton (click)="setAll(true)" [disabled]="parsed === undefined" disabledInteractive matTooltip="Expand all"><mat-icon>unfold_more</mat-icon><span class="lbl">Expand all</span></button>
+        <button matButton (click)="setAll(false)" [disabled]="parsed === undefined" disabledInteractive matTooltip="Collapse all"><mat-icon>unfold_less</mat-icon><span class="lbl">Collapse all</span></button>
+      </div>
+      <mat-divider vertical></mat-divider>
+      <mat-form-field class="search dense" appearance="outline" subscriptSizing="dynamic">
+        <mat-icon matPrefix class="ic-18" style="padding: 0 4px 0 12px; color: var(--mat-sys-outline)">search</mat-icon>
+        <input matInput #searchBox type="text" [value]="query" (input)="onSearch($any($event.target).value)" (keydown)="onSearchKey($event)"
+               placeholder="Find keys or values…" spellcheck="false" autocomplete="off" aria-label="Find keys or values"
+               [disabled]="parsed === undefined">
+        @if (search) {
+          <span matSuffix class="sfx">
+            <span class="count" [class.none]="!search.order.length">{{ search.order.length ? (hitIdx + 1) + ' / ' + search.order.length : 'No matches' }}</span>
+            <button matIconButton (click)="stepHit(-1)" [disabled]="!search.order.length" disabledInteractive matTooltip="Previous (Shift+Enter)" aria-label="Previous match"><mat-icon>keyboard_arrow_up</mat-icon></button>
+            <button matIconButton (click)="stepHit(1)" [disabled]="!search.order.length" disabledInteractive matTooltip="Next (Enter)" aria-label="Next match"><mat-icon>keyboard_arrow_down</mat-icon></button>
+            <button matIconButton (click)="onSearch('')" matTooltip="Clear search (Esc)" aria-label="Clear search"><mat-icon>close</mat-icon></button>
+          </span>
+        }
+      </mat-form-field>
+    }
+    <input #fileInput type="file" accept=".json,.txt,application/json" hidden (change)="handleFile($event)">
+
+    <span class="spacer"></span>
+    @if (text) {
+      @if (error) {
+        <button class="pill bad" (click)="goToError()" matTooltip="{{ error }} — click to jump there">
+          <mat-icon class="ic-14">error</mat-icon><span>{{ errorLine ? 'Error on line ' + errorLine : 'Invalid JSON' }}</span>
+        </button>
+      } @else if (parsed !== undefined) {
+        <span class="pill ok"><mat-icon class="ic-14">check_circle</mat-icon><span>Valid JSON</span></span>
+      }
+    }
+    <div class="zoom" role="group" aria-label="Font size">
+      <button matIconButton (click)="zoom(-1)" [disabled]="fontSize <= FONT_MIN" disabledInteractive matTooltip="Smaller text" aria-label="Decrease font size"><mat-icon>text_decrease</mat-icon></button>
+      <button matButton class="size" (click)="zoom(0)" matTooltip="Reset to {{ FONT_DEFAULT }}px">{{ fontSize }}px</button>
+      <button matIconButton (click)="zoom(1)" [disabled]="fontSize >= FONT_MAX" disabledInteractive matTooltip="Larger text" aria-label="Increase font size"><mat-icon>text_increase</mat-icon></button>
+    </div>
+    <button matIconButton (click)="aboutOpen = !aboutOpen" matTooltip="Help & shortcuts" aria-label="Help and shortcuts"><mat-icon>help</mat-icon></button>
+    @if (aboutOpen) {
+      <div class="about" (click)="aboutOpen = false">
+        <b>JSON Formatter</b>
+        <p>Paste, drop or open JSON in <em>Text</em> — it is checked as you type. Switch to <em>Viewer</em> to explore it as a tree:
+           click a row to see its path, hover to copy a subtree, and search to jump between matches.
+           Everything runs in your browser — nothing is sent anywhere.</p>
+        <div class="keys">
+          <kbd>Alt+Shift+F</kbd><span>Format</span>
+          <kbd>Alt+Shift+M</kbd><span>Remove whitespace</span>
+          <kbd>{{ mod }}+Enter</kbd><span>Switch Text / Viewer</span>
+          <kbd>{{ mod }}+F</kbd><span>Find in Viewer</span>
+          <kbd>Enter / Shift+Enter</kbd><span>Next / previous match</span>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+    @if (tab === 'text') {
+      <div class="editor">
+      <app-drop-zone message="Drop to load the file" (files)="readFile($event[0])" />
+        @if (!wrapped && text) {
+          <div class="gutter" #gutter aria-hidden="true">
+            @if (errorLine) { <div class="err-no" [style.top.px]="errorTop">{{ errorLine }}</div> }
+            <pre>{{ gutterText }}</pre>
+          </div>
+        }
+        <div class="ta-wrap">
+          @if (errorLine && !wrapped) { <div class="err-band" #band [style.top.px]="errorTop - scrollTop"></div> }
+          <textarea
+            #ta
+            class="text"
+            [class.wrapped]="wrapped"
+            [attr.wrap]="wrapped ? 'soft' : 'off'"
+            spellcheck="false"
+            aria-label="JSON text"
+            placeholder="Paste, type or drop JSON here…"
+            [value]="text"
+            (input)="onInput($any($event.target).value)"
+            (paste)="handlePaste($event)"
+            (scroll)="onScroll()"
+            (keyup)="updateCaret()" (click)="updateCaret()" (select)="updateCaret()"
+          ></textarea>
+        </div>
+      </div>
+    } @else {
+      <div class="tree" #tree tabindex="-1" aria-label="JSON tree">
+        @if (parsed !== undefined) {
+          <div class="tree-inner lined" [style.--gutter]="gutterWidth">
+            <app-json-node [value]="parsed" [isLast]="true" [depth]="0" [line]="1" path="$" [expand]="expandCmd" [search]="search"></app-json-node>
+          </div>
+        } @else {
+          <div class="empty-state">
+            <div class="card">
+              <span class="big"><mat-icon class="ic-28">{{ text ? 'error' : 'account_tree' }}</mat-icon></span>
+              <h3>{{ text ? 'This JSON has an error' : 'Nothing to show yet' }}</h3>
+              <p>{{ text ? (errorLine ? 'Line ' + errorLine + ': ' : '') + error : 'Paste or load some JSON in the Text tab to explore it here as a tree.' }}</p>
+              <div class="row">
+                @if (text) {
+                  <button matButton="filled" (click)="tab = 'text'; goToErrorSoon()">Fix it in Text</button>
+                } @else {
+                  <button matButton="filled" (click)="tab = 'text'">Go to Text</button>
+                  <button matButton (click)="loadSample(); openViewer()"><mat-icon>star_shine</mat-icon> Try a sample</button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+      @if (parsed !== undefined) {
+        <div class="pathbar">
+          @if (ctx.selected(); as sel) {
+            <mat-icon class="ic-16">route</mat-icon>
+            <code [title]="sel.path">{{ sel.path }}</code>
+            <button matButton [class.done]="copied() === 'path'" (click)="copyPath(sel.path)">
+              <mat-icon>{{ copied() === 'path' ? 'check' : 'content_copy' }}</mat-icon> Copy path</button>
+            <button matButton [class.done]="copied() === 'value'" (click)="copyValue(sel.value)">
+              <mat-icon>{{ copied() === 'value' ? 'check' : 'content_copy' }}</mat-icon> Copy value</button>
+          } @else {
+            <mat-icon class="ic-16">ads_click</mat-icon>
+            <span class="hint">Click any row to see its path</span>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Status bar -->
+  <div class="status">
+    @if (text) {
+      <span class="dot" [class.ok]="!error && parsed !== undefined" [class.bad]="!!error"></span>
+      @if (error) {
+        <span class="err">{{ errorLine ? 'Line ' + errorLine + ', col ' + errorCol + ' — ' : '' }}{{ error }}</span>
+      } @else if (stats) {
+        <span>{{ stats.kind }}</span>
+        <span>{{ stats.keys | number }} {{ stats.keys === 1 ? 'key' : 'keys' }}</span>
+        <span>depth {{ stats.depth }}</span>
+      }
+      <span class="right">
+        @if (tab === 'text') { Ln {{ caretLine }}, Col {{ caretCol }} · }
+        {{ lineCount | number }} {{ lineCount === 1 ? 'line' : 'lines' }} · {{ sizeLabel }}
+      </span>
+    } @else {
+      <span>Ready — nothing loaded</span>
+    }
+  </div>
+</div>

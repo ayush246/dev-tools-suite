@@ -1,0 +1,47 @@
+@use '../shared/shell';
+.ttl { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 20px; color: var(--mat-sys-on-surface); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); white-space: nowrap; }
+.chip.err { color: var(--mat-sys-error); }
+
+.body { flex: 1; min-height: 0; display: flex; }
+.side { width: 290px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface-container-low); }
+.search { padding: 12px; }
+.search mat-form-field { width: 100%; }
+.search mat-icon[matPrefix] { color: var(--mat-sys-outline); }
+.hint { padding: 0 16px 8px; font-size: 12px; color: var(--mat-sys-outline); }
+.list { flex: 1; overflow: auto; padding: 0 8px 8px; }
+.row {
+  position: relative; display: block; width: 100%; padding: 12px 12px; margin-bottom: 2px; text-align: left; border: none; border-radius: 12px;
+  background: transparent; color: var(--mat-sys-on-surface); cursor: pointer;
+}
+.row:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent); }
+.row.on { background: var(--mat-sys-surface-container-highest); box-shadow: inset 3px 0 var(--mat-sys-primary); }
+.row b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; padding-right: 48px; }
+.row b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--mat-sys-outline); }
+.badge { padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 16px; background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface-variant); }
+.badge.mean { background: var(--app-data-teal-container); color: var(--app-data-teal); }
+.hover { position: absolute; top: 2px; right: 2px; display: none; gap: 0; }
+.row:hover .hover, .row:focus-within .hover { display: flex; }
+.empty { padding: 24px 16px; font-size: 14px; line-height: 20px; color: var(--mat-sys-on-surface-variant); }
+.foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--mat-sys-outline-variant); font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.foot span { flex: 1; }
+.undo { display: flex; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 8px 8px 8px 12px; border-radius: 12px; font-size: 14px; color: var(--mat-sys-inverse-on-surface); background: var(--mat-sys-inverse-surface); }
+.undo span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo button { color: var(--mat-sys-inverse-primary); }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.status { display: flex; align-items: center; gap: 12px; padding: 6px 32px; border-top: 1px solid var(--mat-sys-outline-variant); font-size: 12px; color: var(--mat-sys-outline); }
+.status .grow { flex: 1; }
+.seg mat-icon { margin-right: 6px; vertical-align: middle; }
+.banner { display: flex; gap: 8px; align-items: center; padding: 8px 16px; font-size: 14px; color: var(--app-warn-ink); background: var(--app-warn-container); }
+
+/* Phones: the list of notes sits above the open note. */
+@container (max-width: 760px) {
+  .body { flex-direction: column; }
+  .side { width: auto; max-height: 36%; border-right: none; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+  .main { min-height: 0; }
+  .status { padding: 6px 12px; overflow-x: auto; }
+  app-note-insights { display: none; } /* the warning about pasted secrets is still shown in the note */
+}

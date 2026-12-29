@@ -1,0 +1,103 @@
+<app-tool-header tool="/grammar" subtitle="Check an email, reply or notice before you send it">
+  <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  @if (text()) { <button matButton (click)="clear()"><mat-icon>clear_all</mat-icon>Clear</button> }
+  <button matButton="filled" (click)="paste()"><mat-icon>content_paste_go</mat-icon>Paste text</button>
+  <button matIconButton [matMenuTriggerFor]="opts" matTooltip="Settings" aria-label="Settings"><mat-icon>tune</mat-icon></button>
+</app-tool-header>
+<mat-menu #opts="matMenu">
+  @for (d of DIALECTS; track d.id) {
+    <button mat-menu-item role="menuitemradio" [attr.aria-checked]="set().dialect === d.id" (click)="setDialect(d.id)">
+      <mat-icon>{{ set().dialect === d.id ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>{{ d.label }} <span class="eg">{{ d.eg }}</span>
+    </button>
+  }
+  <mat-divider />
+  <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="set().style" (click)="toggleStyle()"><mat-icon>{{ set().style ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>Suggest clearer wording</button>
+  <button mat-menu-item [matMenuTriggerFor]="mine" [disabled]="!set().words.length"><mat-icon>menu_book</mat-icon>My words ({{ set().words.length }})</button>
+</mat-menu>
+<mat-menu #mine="matMenu">
+  @for (w of set().words; track w) { <button mat-menu-item (click)="removeWord(w); $event.stopPropagation()" [attr.aria-label]="'Remove ' + w"><mat-icon>close</mat-icon>{{ w }}</button> }
+</mat-menu>
+
+<div class="body">
+  <section class="pane" #pane aria-label="Your text">
+    <app-hl-textarea class="ed" [value]="text()" [ranges]="ranges()" (valueChange)="onText($event)" (caret)="onCaret($event)" (keydown.escape)="close()"
+      placeholder="Type or paste your text here" label="Your text" />
+    @if (state() === 'loading' || state() === 'checking') { <mat-progress-bar class="bar" mode="indeterminate" /> }
+    @if (pop(); as p) {
+      @if (active(); as i) {
+        <div class="pop" [style.left.px]="p.x" [style.top.px]="p.y" role="dialog" [attr.aria-label]="i.title">
+          <div class="pt"><i class="dot gx-{{ i.group }}"></i>{{ i.title }}</div>
+          <p>{{ i.why }}</p>
+          <div class="acts">
+            @for (f of i.fixes; track f) { <button class="fx" (click)="fix(i, f)">{{ f || 'Remove' }}</button> }
+            @if (i.group === 'spelling' || i.group === 'name') { <button class="lk" (click)="addWord(i)">Add to my words</button> }
+            <button class="lk" (click)="ignore(i)">Ignore</button>
+          </div>
+        </div>
+      }
+    }
+    <footer>
+      <span>{{ words() }} {{ words() === 1 ? 'word' : 'words' }}</span>
+      @if (text()) { <span class="hint">Click an underlined word to fix it</span> }
+      <span class="sp"></span>
+      <button matButton="outlined" [disabled]="!text()" (click)="copy()"><mat-icon>content_copy</mat-icon>Copy text</button>
+    </footer>
+  </section>
+
+  <aside class="side" aria-label="Results">
+    @switch (true) {
+      @case (!text().trim()) {
+        <div class="card empty">
+          <h3>What it checks</h3>
+          <ul>
+            <li><mat-icon class="gx-spelling">spellcheck</mat-icon><span>Spelling, with many company, city and people's names built in</span></li>
+            <li><mat-icon class="gx-grammar">match_word</mat-icon><span>Grammar: “your order <s>are</s> <b>is</b> confirmed”</span></li>
+            <li><mat-icon class="gx-style">lightbulb</mat-icon><span>Phrases that readers in other countries may not understand</span></li>
+          </ul>
+          <button class="lk" (click)="example()">Try an example</button>
+          <p class="note">English only. It catches most mistakes, not every one, so read important messages once more.</p>
+        </div>
+      }
+      @case (state() === 'error') {
+        <div class="ban bad" role="alert"><mat-icon>error</mat-icon><div><b>The checker could not start</b><span>Check your connection to this site, then try again.</span></div></div>
+        <button matButton="outlined" (click)="check()"><mat-icon>refresh</mat-icon>Try again</button>
+      }
+      @case (state() === 'loading') {
+        <div class="ban"><mat-icon>hourglass_top</mat-icon><div><b>Getting the checker ready…</b><span>This takes a few seconds the first time.</span></div></div>
+      }
+      @default {
+        @if (notEnglish()) {
+          <div class="ban warn"><mat-icon>translate</mat-icon><div><b>This checker only knows English</b><span>Most of this text is in another language, so it was not checked.</span></div></div>
+        } @else if (state() === 'done' || issues().length) {
+          @if (mistakes().length) {
+            <div class="ban warn" role="status"><mat-icon>edit_note</mat-icon><div><b>{{ mistakes().length }} {{ mistakes().length === 1 ? 'mistake' : 'mistakes' }} to fix</b><span>Pick a correction below, or click a word in your text.</span></div></div>
+          } @else {
+            <div class="ban good" role="status"><mat-icon>check_circle</mat-icon><div><b>No mistakes found</b><span>{{ issues().length ? 'A few optional suggestions are below.' : 'Your text looks good to send.' }}</span></div></div>
+          }
+          @if (tooLong()) { <p class="note">This text is very long, so only the first 200,000 characters were checked.</p> }
+          @if (sure().length > 1) { <button matButton="filled" class="all" (click)="fixSure()"><mat-icon>done_all</mat-icon>Fix {{ sure().length }} clear mistakes</button> }
+          @if (chips().length > 1) {
+            <div class="chips" role="group" aria-label="Show">
+              <button [class.on]="!filter()" [attr.aria-pressed]="!filter()" (click)="filter.set('')">All {{ issues().length }}</button>
+              @for (c of chips(); track c.id) { <button [class.on]="filter() === c.id" [attr.aria-pressed]="filter() === c.id" (click)="filter.set(filter() === c.id ? '' : c.id)"><i class="dot gx-{{ c.id }}"></i>{{ c.label }} {{ c.n }}</button> }
+            </div>
+          }
+        }
+        <div class="list">
+          @for (i of listed(); track $index) {
+            <div class="it" [class.on]="i === active()">
+              <button class="top" (click)="show(i)" [attr.aria-label]="i.title + ': ' + i.text"><i class="dot gx-{{ i.group }}"></i><span>{{ i.title }}</span><code>{{ i.text.trim() || 'space' }}</code></button>
+              <p>{{ i.why }}</p>
+              <div class="acts">
+                @for (f of i.fixes; track f) { <button class="fx" (click)="fix(i, f)">{{ f || 'Remove' }}</button> }
+                @if (i.group === 'spelling' || i.group === 'name') { <button class="lk" (click)="addWord(i)">Add to my words</button> }
+                <button class="lk" (click)="ignore(i)">Ignore</button>
+              </div>
+            </div>
+          }
+          @if (shown().length > listed().length) { <p class="note">Showing the first {{ listed().length }}. More appear as you fix these.</p> }
+        </div>
+      }
+    }
+  </aside>
+</div>

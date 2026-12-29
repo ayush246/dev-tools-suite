@@ -1,0 +1,15 @@
+@if (icon()) {
+  <button matIconButton [matMenuTriggerFor]="m" (click)="$event.stopPropagation()" [matTooltip]="value() ? 'Due ' + label() : 'Set a due date'" aria-label="Due date"><mat-icon>event</mat-icon></button>
+} @else {
+  <button class="chip" [class.set]="!!value()" [class.late]="late()" [matMenuTriggerFor]="m" (click)="$event.stopPropagation()" type="button">
+    <mat-icon>event</mat-icon>{{ value() ? label() : placeholder() }}
+  </button>
+}
+<input #picker class="hidden-date" type="date" tabindex="-1" aria-hidden="true" [value]="value()" (change)="pick($any($event.target).value)">
+<mat-menu #m="matMenu">
+  @for (o of options(); track o.label) {
+    <button mat-menu-item (click)="pick(o.date)"><div class="opt"><mat-icon>{{ o.icon }}</mat-icon><span>{{ o.label }}</span><span>{{ o.hint }}</span></div></button>
+  }
+  <button mat-menu-item (click)="openPicker()"><mat-icon>calendar_month</mat-icon>Pick a date…</button>
+  @if (value()) { <button mat-menu-item (click)="pick('')"><mat-icon>event_busy</mat-icon>No due date</button> }
+</mat-menu>

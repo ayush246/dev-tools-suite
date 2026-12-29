@@ -1,0 +1,157 @@
+<div class="wrap">
+  <app-tool-header tool="/protobuf-decoder" subtitle="Read Protobuf bytes without the .proto file — or add it for real field names.">
+    <button [matButton]="pop === 'schema' ? 'tonal' : 'text'" (mousedown)="$event.stopPropagation()" (click)="toggle('schema')" matTooltip="Add a .proto schema for field names">
+      <mat-icon>file_json</mat-icon> Schema
+      @if (schema) { <span class="count">✓</span> }
+    </button>
+    <button matIconButton [class.on]="pop === 'help'" (mousedown)="$event.stopPropagation()" (click)="toggle('help')" matTooltip="How it works" aria-label="Help">
+      <mat-icon>help</mat-icon>
+    </button>
+
+    @if (pop === 'schema') {
+      <div class="pop dense" (mousedown)="$event.stopPropagation()">
+        <h3><mat-icon class="ic-16">file_json</mat-icon> Schema (.proto) <span class="spacer"></span>
+          <button matIconButton (click)="pop = null" matTooltip="Close" aria-label="Close"><mat-icon>close</mat-icon></button></h3>
+        <p>Optional. Paste the message definitions and fields get their real names, enums show their names and Timestamps show as dates.
+           Imports aren't needed for google.protobuf types. Kept in this browser only.</p>
+        <mat-form-field class="proto" appearance="outline" subscriptSizing="dynamic">
+          <textarea matInput spellcheck="false" placeholder="message Order {&#10;  string order_id = 1;&#10;  Customer customer = 3;&#10;}"
+                    [value]="schemaText" (input)="setSchema($any($event.target).value)" aria-label=".proto schema"></textarea>
+        </mat-form-field>
+        @if (schemaError) {
+          <div class="bad">{{ schemaError }}</div>
+        } @else if (schema) {
+          <div class="row">
+            <span class="ok">✓ {{ schemaSummary }}</span>
+            <span class="spacer"></span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" style="width: 240px">
+              <mat-label>Message type</mat-label>
+              <mat-select [value]="rootChoice" (selectionChange)="setRoot($event.value)">
+                <mat-option value="auto">Best match{{ autoRoot ? ' (' + short(autoRoot) + ')' : bytes?.length ? ' (none fits)' : '' }}</mat-option>
+                @for (m of schema.order; track m) { <mat-option [value]="m">{{ m }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        }
+        <div class="row">
+          <button matButton (click)="protoFile.click()"><mat-icon>folder_open</mat-icon> Open .proto</button>
+          @if (schemaText) {
+            <button matButton (click)="setSchema('')"><mat-icon>delete</mat-icon> Remove schema</button>
+          } @else {
+            <button class="link" (click)="setSchema(SAMPLE_PROTO)">Use the example schema</button>
+          }
+          <input #protoFile type="file" accept=".proto,text/plain" hidden (change)="openProto($event)">
+        </div>
+      </div>
+    }
+
+    @if (pop === 'help') {
+      <div class="pop" (mousedown)="$event.stopPropagation()">
+        <h3><mat-icon class="ic-16">help</mat-icon> How it works <span class="spacer"></span>
+          <button matIconButton (click)="pop = null" matTooltip="Close" aria-label="Close"><mat-icon>close</mat-icon></button></h3>
+        <ol>
+          <li>Paste bytes as hex, Base64, a byte array (<kbd>[10, 3, …]</kbd>, Java's signed bytes work too) or an escaped string (<kbd>b'\n\x03…'</kbd>), or open a file. It decodes as you type.</li>
+          <li>Streams are split for you: several length-prefixed messages, or gRPC / gRPC-Web frames.</li>
+          <li>Without a schema each field is a best guess. Click a field's type badge to read it differently — e.g. as text, raw bytes or a list.</li>
+          <li>Double-click a field number (or press <kbd>F2</kbd>) to give it a name. Names and type choices are remembered in this browser and used in the JSON.</li>
+          <li>Click a field to see its bytes highlighted, or click a byte to find its field.</li>
+        </ol>
+        <p>Badges: <b>message</b> nested fields · <b>string</b> text · <b>number</b> varint · <b>float/double</b> decimals · <b>list</b> packed numbers · <b>bytes</b> anything else. A dot on a badge means you changed it.</p>
+        <p>Keys in the tree: <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>←</kbd> <kbd>→</kbd> fold · <kbd>F2</kbd> name a field.</p>
+      </div>
+    }
+  </app-tool-header>
+
+  <div class="cols">
+    <div class="left">
+      <div class="card">
+        <div class="card-head">
+          <span class="label">Bytes</span>
+          <mat-form-field class="pick dense" appearance="outline" subscriptSizing="dynamic" matTooltip="How the text is written">
+            <mat-select [value]="formatChoice" (selectionChange)="setFormat($event.value)" aria-label="Input format">
+              <mat-option value="auto">{{ format && formatChoice === 'auto' ? 'Auto: ' + FORMAT_LABEL[format] : 'Auto-detect' }}</mat-option>
+              @for (f of formats; track f) { <mat-option [value]="f">{{ FORMAT_LABEL[f] }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="pick dense" appearance="outline" subscriptSizing="dynamic" matTooltip="One message, or several in a row">
+            <mat-select [value]="framingChoice" (selectionChange)="setFraming($event.value)" aria-label="Framing">
+              <mat-option value="auto">{{ framing && framingChoice === 'auto' ? 'Auto: ' + FRAMING_LABEL[framing] : 'Auto framing' }}</mat-option>
+              @for (f of framings; track f) { <mat-option [value]="f">{{ FRAMING_LABEL[f] }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <span class="spacer"></span>
+          @if (bytes) { <span class="meta">{{ bytes.length.toLocaleString() }} B</span> }
+          <button matIconButton (click)="file.click()" matTooltip="Open a binary file" aria-label="Open file"><mat-icon>folder_open</mat-icon></button>
+          @if (input || fileName) {
+            <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button>
+          } @else {
+            <button matIconButton (click)="paste()" matTooltip="Paste from clipboard" aria-label="Paste"><mat-icon>content_paste_go</mat-icon></button>
+          }
+          <input #file type="file" hidden (change)="openFile($event)">
+        </div>
+        @if (fileName) {
+          <div class="file"><mat-icon class="ic-16">folder_open</mat-icon> {{ fileName }}</div>
+        } @else {
+          <textarea #ta class="input" spellcheck="false" aria-label="Protobuf bytes"
+            placeholder="0a 09 4f 52 44 2d 32 34 30 31 37 10 02 …   or   CglPUkQtMjQwMTcQAg…"
+            [value]="input" (input)="setInput($any($event.target).value)"></textarea>
+        }
+      </div>
+
+      @if (!input && !fileName) {
+        <div class="hint">Hex, Base64, byte arrays or escaped strings — or drop a .bin file here. <button class="link" (click)="loadSample()">Try an example</button></div>
+      } @else if (bytes && bytes.length) {
+        <div class="card grow">
+          <app-pb-hex [bytes]="bytes" [sel]="selected" [stopAt]="result?.stop?.offset ?? null" (pick)="pickByte($event)"></app-pb-hex>
+        </div>
+      }
+    </div>
+
+    <div class="card grow">
+      <div class="card-head">
+        <span class="label">Decoded</span>
+        <span class="meta" [title]="resultMeta">{{ resultMeta }}</span>
+        <span class="spacer"></span>
+        @if (result) {
+          <mat-button-toggle-group [value]="view" (change)="setView($event.value)" hideSingleSelectionIndicator aria-label="View">
+            <mat-button-toggle value="tree">Tree</mat-button-toggle>
+            <mat-button-toggle value="json">JSON</mat-button-toggle>
+            <mat-button-toggle value="text" matTooltip="protoc --decode_raw style">Text</mat-button-toggle>
+          </mat-button-toggle-group>
+        }
+        <button matIconButton [class.done]="copied() === 'out'" (click)="copyOut()" [disabled]="!result" disabledInteractive [matTooltip]="view === 'text' ? 'Copy text' : 'Copy JSON'" aria-label="Copy">
+          <mat-icon>{{ copied() === 'out' ? 'check' : 'content_copy' }}</mat-icon>
+        </button>
+        <button matIconButton [class.done]="copied() === 'proto'" [matMenuTriggerFor]="moreMenu" [disabled]="!result" disabledInteractive
+                [matTooltip]="copied() === 'proto' ? '.proto draft copied' : 'More'" aria-label="More">
+          <mat-icon>{{ copied() === 'proto' ? 'check' : 'more_horiz' }}</mat-icon>
+        </button>
+        <mat-menu #moreMenu="matMenu" xPosition="before">
+          <button mat-menu-item (click)="download()"><mat-icon>download</mat-icon>Download JSON</button>
+          <button mat-menu-item (click)="copyProto()"><mat-icon>file_json</mat-icon>Copy as .proto draft</button>
+          <button mat-menu-item [disabled]="!hintCount" (click)="resetHints()"><mat-icon>rotate_left</mat-icon>Forget my names &amp; types{{ hintCount ? ' (' + hintCount + ')' : '' }}</button>
+        </mat-menu>
+      </div>
+
+      @if (error) {
+        <div class="empty"><b><mat-icon class="ic-18">error</mat-icon> {{ error }}</b>
+          @if (formatChoice !== 'auto' || framingChoice !== 'auto') { <span>Try setting the format and framing back to Auto.</span> }
+        </div>
+      } @else if (result) {
+        @if (view === 'tree') {
+          <app-pb-tree #tree [roots]="result.roots" [stop]="result.stop" [selectedKey]="selected?.key ?? null"
+            (select)="select($event)" (rename)="rename($event.path, $event.name)" (readAs)="readAs($event.path, $event.as)"></app-pb-tree>
+        } @else {
+          <textarea class="code" readonly wrap="off" spellcheck="false" [value]="outText" aria-label="Decoded output" (keydown)="selectAll($event)"></textarea>
+        }
+      } @else if (input || fileName) {
+        <div class="empty"><span>Nothing to decode.</span></div>
+      } @else {
+        <div class="empty">
+          <span>Fields appear here as soon as you paste. Each one shows its number, a best guess at its type and its value.</span>
+        </div>
+      }
+    </div>
+  </div>
+  <app-drop-zone message="Drop a .proto or a binary file" (files)="dropFile($event[0])" />
+</div>

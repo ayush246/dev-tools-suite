@@ -1,0 +1,15 @@
+@for (r of shown(); track $index) {
+  <div class="r" [class]="r.level">
+    <mat-icon class="ic-20">{{ ICON[r.level] }}</mat-icon>
+    <div style="min-width: 0">
+      <div class="t">{{ r.title }}</div>
+      @if (r.detail) { <div class="d">{{ r.detail }}</div> }
+      @if (r.evidence?.length) { <div class="ev">@for (e of r.evidence!.slice(0, 3); track $index) { <span [title]="e">{{ e }}</span> }</div> }
+    </div>
+  </div>
+}
+@if (hidden() > 0) {
+  <button class="more" matButton (click)="all.set(true)"><mat-icon>keyboard_arrow_down</mat-icon> Show {{ hidden() }} more reason{{ hidden() === 1 ? '' : 's' }}</button>
+} @else if (all() && reasons().length > limit()) {
+  <button class="more" matButton (click)="all.set(false)"><mat-icon>keyboard_arrow_up</mat-icon> Show fewer</button>
+}

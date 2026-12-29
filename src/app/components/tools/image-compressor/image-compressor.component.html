@@ -1,0 +1,132 @@
+<div class="wrap">
+  <app-tool-header tool="/image-compressor" subtitle="Shrink photos, convert iPhone HEIC to JPG, resize for web or email">
+    <input #fileIn type="file" hidden multiple accept="image/*,.heic,.heif" (change)="addFiles(fileIn.files); fileIn.value = ''">
+    @if (items().length) {
+      <button matButton="outlined" (click)="fileIn.click()"><mat-icon>add_photo_alternate</mat-icon>Add images</button>
+      <button matButton (click)="clear()"><mat-icon>delete</mat-icon>Clear</button>
+      <button matButton="filled" [disabled]="!doneCount() || busy()" (click)="downloadAll()">
+        <mat-icon>download</mat-icon>{{ doneCount() > 1 ? 'Download all (.zip)' : 'Download' }}
+      </button>
+    }
+  </app-tool-header>
+
+  <div class="body">
+    <aside class="set" aria-label="Settings">
+      <div>
+        <h3>Save as</h3>
+        <mat-button-toggle-group [value]="s().format" (change)="patch({ format: $event.value })" hideSingleSelectionIndicator aria-label="Output format">
+          <mat-button-toggle value="auto" matTooltip="Photos and HEIC → JPG; PNG with transparency stays PNG">Auto</mat-button-toggle>
+          <mat-button-toggle value="jpeg">JPG</mat-button-toggle>
+          <mat-button-toggle value="webp" matTooltip="Smallest files; fine for websites and most apps">WebP</mat-button-toggle>
+          <mat-button-toggle value="png" matTooltip="Lossless and keeps transparency, but large">PNG</mat-button-toggle>
+        </mat-button-toggle-group>
+        <p class="hint">{{ formatHint() }}</p>
+      </div>
+
+      <div>
+        <h3>Make smaller by</h3>
+        <mat-button-toggle-group [value]="s().mode" (change)="patch({ mode: $event.value })" hideSingleSelectionIndicator aria-label="Compression mode">
+          <mat-button-toggle value="quality">Quality</mat-button-toggle>
+          <mat-button-toggle value="size">Target file size</mat-button-toggle>
+        </mat-button-toggle-group>
+        @if (s().mode === 'quality') {
+          <div class="qlbl" style="margin-top: 12px">Quality {{ s().quality }}<span>{{ qualityWord() }}</span></div>
+          <mat-slider min="10" max="100" step="5" discrete [disabled]="s().format === 'png'">
+            <input matSliderThumb [value]="s().quality" (valueChange)="patch({ quality: $event })" aria-label="Quality">
+          </mat-slider>
+          <p class="hint">{{ s().format === 'png' ? 'PNG is lossless, so quality does not apply. Use resizing, or pick WebP/JPG.' : '70–85 looks the same as the original for most photos.' }}</p>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 12px">
+            <mat-label>Each file under (KB)</mat-label>
+            <input matInput type="number" min="20" [value]="s().targetKB" (change)="patch({ targetKB: Math.max(20, +$any($event.target).value || 500) })">
+          </mat-form-field>
+          <mat-chip-listbox class="chips" [value]="s().targetKB" (change)="$event.value && patch({ targetKB: $event.value })" aria-label="Common sizes" hideSingleSelectionIndicator>
+            @for (t of TARGETS; track t) { <mat-chip-option [value]="t">{{ t >= 1024 ? (t / 1024) + ' MB' : t + ' KB' }}</mat-chip-option> }
+          </mat-chip-listbox>
+          <p class="hint">For upload forms with a size limit. Quality is lowered just enough, and the picture is made smaller only if needed.</p>
+        }
+      </div>
+
+      <div>
+        <h3>Resize</h3>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Longest side</mat-label>
+          <mat-select [value]="sideChoice()" (selectionChange)="pickSide($event.value)">
+            @for (o of SIDES; track o.v) { <mat-option [value]="o.v">{{ o.label }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        @if (sideChoice() === -1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 12px">
+            <mat-label>Longest side (px)</mat-label>
+            <input matInput type="number" min="16" [value]="s().maxSide || 1600" (change)="patch({ maxSide: Math.max(16, +$any($event.target).value || 1600) })">
+          </mat-form-field>
+        }
+        <p class="hint">Pictures are only made smaller, never larger. The shape stays the same.</p>
+      </div>
+
+      <div>
+        <mat-slide-toggle [checked]="s().stripMeta" (change)="patch({ stripMeta: $event.checked })">Remove location and camera details</mat-slide-toggle>
+        <p class="hint">Phone photos can contain the GPS location where they were taken. Recommended before you share or post them.</p>
+      </div>
+    </aside>
+
+    <section class="list" aria-label="Images">
+      @if (!items().length) {
+        <div class="drop" (click)="fileIn.click()" role="button" tabindex="0" (keydown.enter)="fileIn.click()">
+          <mat-icon class="ic-48">add_photo_alternate</mat-icon>
+          <strong>Drop photos here, or click to choose</strong>
+          <span>JPG, PNG, WebP, GIF, BMP and iPhone HEIC. Add up to {{ MAX_FILES }} at once, or paste a screenshot with Ctrl+V. Change the settings on the left at any time.</span>
+        </div>
+      } @else {
+        <div class="sum">
+          @if (busy()) { <mat-spinner diameter="18"></mat-spinner><span>Working… {{ doneCount() }} of {{ items().length }}</span> }
+          @else {
+            <span><b>{{ items().length }}</b> image{{ items().length === 1 ? '' : 's' }} · {{ size(totals().before) }} → <b>{{ size(totals().after) }}</b></span>
+            @if (totals().before) { <span class="save" [class.bad]="totals().after >= totals().before">{{ pct(totals().before, totals().after) }}</span> }
+          }
+          <span class="sp"></span>
+          <span class="muted">Click a picture to compare before and after</span>
+        </div>
+        <div class="rows">
+          @for (it of items(); track it.id) {
+            <div class="row">
+              @if (it.result) { <img class="thumb" [src]="it.result.url" alt="" (click)="openCompare(it)"> }
+              @else { <div class="thumb ph">@if (it.status === 'error') {<mat-icon>broken_image</mat-icon>} @else {<mat-spinner diameter="20"></mat-spinner>}</div> }
+              <div class="info">
+                <div class="name" [title]="it.file.name">{{ it.result ? outName(it.file.name, it.result.mime) : it.file.name }}</div>
+                @if (it.result; as r) {
+                  <div class="dim">{{ it.srcW }} × {{ it.srcH }}{{ r.width !== it.srcW ? ' → ' + r.width + ' × ' + r.height : '' }} px · {{ typeOf(it.file) }} → {{ EXT[r.mime].toUpperCase() }}{{ r.usedQuality ? ' · quality ' + r.usedQuality : '' }}</div>
+                  @for (n of r.notes; track n) { <div class="note">{{ n }}</div> }
+                } @else if (it.status === 'error') { <div class="err">{{ it.error }}</div> }
+                @else { <div class="dim">{{ isHeic(it.file) && !it.decoded ? 'Reading HEIC photo (can take a few seconds)…' : 'Waiting…' }}</div> }
+              </div>
+              <div class="sizes">
+                {{ size(it.file.size) }}@if (it.result; as r) { → <b>{{ size(r.blob.size) }}</b><span class="save" [class.bad]="r.blob.size >= it.file.size">{{ pct(it.file.size, r.blob.size) }}</span> }
+              </div>
+              <button matIconButton [disabled]="!it.result" (click)="downloadOne(it)" matTooltip="Download" aria-label="Download"><mat-icon>download</mat-icon></button>
+              <button matIconButton (click)="remove(it)" matTooltip="Remove" aria-label="Remove"><mat-icon>close</mat-icon></button>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  @if (compare(); as c) {
+    <div class="cmp" role="dialog" aria-label="Compare before and after">
+      <div class="cmp-bar">
+        <b>{{ c.file.name }}</b>
+        <span>Before {{ size(c.file.size) }} · After {{ size(c.result!.blob.size) }} · drag across the picture to compare</span>
+        <span class="sp"></span>
+        <button matIconButton (click)="compare.set(null)" aria-label="Close" matTooltip="Close (Esc)" style="color: #fff"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="stage" (pointerdown)="slide($event, true)" (pointermove)="slide($event)" (pointerup)="sliding = false">
+        <img [src]="c.beforeUrl" alt="Before">
+        <img [src]="c.result!.url" alt="After" [style.clip-path]="'inset(0 0 0 ' + split() + '%)'">
+        <div class="divider" [style.left.%]="split()"></div>
+        <span class="tag" style="left: 8px">Before</span><span class="tag" style="right: 8px">After</span>
+      </div>
+    </div>
+  }
+  <app-drop-zone message="Drop images to compress them" (files)="addFiles($event)" />
+</div>

@@ -1,0 +1,24 @@
+:host {
+  // Material icon buttons on the dark bar.
+  --mat-icon-button-icon-color: var(--app-bar-muted);
+  --mat-icon-button-state-layer-color: var(--app-bar-text);
+  position: relative; z-index: 45; display: flex; align-items: center; gap: 16px; flex-shrink: 0; height: 48px; padding: 0 12px;
+  color: var(--app-bar-text); background: var(--app-bar-bg); border-bottom: 1px solid var(--app-bar-line);
+}
+:host :focus-visible { outline-color: var(--app-bar-text); }
+.start { display: flex; align-items: center; gap: 8px; flex: 1 1 0; }
+.home { display: flex; padding: 4px; border-radius: 8px; color: inherit; text-decoration: none; }
+.find {
+  display: flex; align-items: center; gap: 8px; flex: 0 1 480px; min-width: 0; height: 32px; padding: 0 8px 0 12px; border-radius: 6px;
+  font: 400 14px/20px var(--app-font); text-align: left; color: var(--app-bar-muted); background: var(--app-bar-field); border: 1px solid var(--app-bar-edge);
+}
+.find:hover { color: var(--app-bar-text); border-color: var(--app-bar-muted); }
+.find span { flex: 1; }
+kbd { padding: 1px 6px; border-radius: 6px; font: 400 12px/14px var(--app-mono); border: 1px solid var(--app-bar-edge); }
+.end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 0; }
+@media (max-width: 760px) {
+  :host { gap: 8px; padding: 0 8px; }
+  .find { flex: none; width: 32px; padding: 0; justify-content: center; background: none; border-color: transparent; }
+  .find span, kbd { display: none; }
+  .end { flex: none; gap: 0; }
+}

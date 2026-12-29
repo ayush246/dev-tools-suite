@@ -1,0 +1,36 @@
+<div class="cols">
+  <div class="card">
+    <div class="card-head">
+      <span class="label">Shell output or Extended JSON</span>
+      <span class="spacer"></span>
+      <button matButton (click)="paste()" matTooltip="Paste from clipboard"><mat-icon>content_paste_go</mat-icon>Paste</button>
+      @if (st.shellText()) { <button matIconButton (click)="st.shellText.set('')" matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button> }
+    </div>
+    @if (!st.shellText()) {
+      <div class="hint">Paste results from mongosh, Compass or mongoexport — ObjectId(…), ISODate(…), Long(…), {{ '{"$oid": …}' }} all work. <button (click)="st.shellText.set(sample)">Try an example</button></div>
+    }
+    <textarea class="input" [value]="st.shellText()" (input)="st.shellText.set($any($event.target).value)" spellcheck="false"
+              placeholder="{ _id: ObjectId('…'), orderDate: ISODate('…'), total: Long('6720') }" aria-label="Shell output"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <mat-button-toggle-group aria-label="Output format" hideSingleSelectionIndicator [value]="fmt()" (change)="st.setPref('format', $event.value)">
+        @for (f of FORMATS; track f.id) {
+          <mat-button-toggle [value]="f.id" [matTooltip]="f.hint">{{ f.label }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+      <span class="spacer"></span>
+      <button matIconButton [class.done]="copied()" [disabled]="!result().text" disabledInteractive (click)="copy()" matTooltip="Copy" aria-label="Copy"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon></button>
+      <button matButton [disabled]="!result().text" disabledInteractive (click)="open('/json-formatter')" matTooltip="Open in JSON Formatter (as plain JSON)"><mat-icon>code</mat-icon>Formatter</button>
+      <button matButton [disabled]="!result().text" disabledInteractive (click)="open('/json-to-table')" matTooltip="Open in JSON to Table (as plain JSON)"><mat-icon>table</mat-icon>Table</button>
+    </div>
+    @if (result().error; as e) {
+      <div class="err" role="alert"><mat-icon class="ic-16">error</mat-icon>{{ e }}</div>
+    } @else if (result().meta) {
+      <div class="hint" style="padding-bottom: 4px">{{ result().meta }}</div>
+    }
+    <textarea class="input" readonly [value]="result().text" spellcheck="false" aria-label="Converted output"
+              placeholder="The converted JSON appears here"></textarea>
+  </div>
+</div>

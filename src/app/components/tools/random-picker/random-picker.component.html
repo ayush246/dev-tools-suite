@@ -1,0 +1,71 @@
+<div class="wrap">
+  <app-tool-header tool="/random-picker" subtitle="Draw names, make teams, roll dice, flip a coin or pick a number. Everyone has the same chance.">
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  </app-tool-header>
+  <div class="split">
+    <aside class="side">
+      <div class="card jobs" role="radiogroup" aria-label="What do you need?"><h3><i>1</i>What do you need?</h3>
+        @for (j of JOBS; track j.id) {
+          <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="pick(j.id)"><mat-icon class="ic-20">{{ j.icon }}</mat-icon><span>{{ j.label }}<span>{{ j.about }}</span></span></button>
+        }
+      </div>
+      <div class="card"><h3><i>2</i>{{ job() === 'names' || job() === 'teams' ? 'Who is in?' : job() === 'coin' ? 'Ready?' : 'Choose how' }}</h3>
+        @switch (job()) {
+          @case ('dice') {
+            <label class="f fl"><span>How many dice</span><input #d class="in" type="number" min="1" max="20" [value]="dice()" (change)="dice.set(whole(d.value, 1, 20, 1)); d.value = '' + dice()"></label>
+            <mat-button-toggle-group [value]="sides()" (change)="sides.set($event.value); faces.set([])" hideSingleSelectionIndicator aria-label="Sides">@for (s of [4, 6, 8, 10, 12, 20]; track s) { <mat-button-toggle [value]="s" [attr.aria-label]="s + ' sides'">{{ s }}</mat-button-toggle> }</mat-button-toggle-group>
+            <p class="hint">Sides on each one. A normal die has 6.</p>
+          }
+          @case ('number') {
+            <div class="two">
+              <label class="f fl"><span>From</span><input #a class="in" type="number" step="1" [value]="from()" (change)="from.set(whole(a.value, -1e9, 1e9, 1)); a.value = '' + from()"></label>
+              <label class="f fl"><span>To</span><input #b class="in" type="number" step="1" [value]="to()" (change)="to.set(whole(b.value, -1e9, 1e9, 100)); b.value = '' + to()"></label>
+            </div>
+            <label class="f fl"><span>How many</span><input #m class="in" type="number" min="1" max="1000" [value]="many()" (change)="many.set(whole(m.value, 1, 1000, 1)); m.value = '' + many()"></label>
+            <mat-checkbox [checked]="repeat()" (change)="repeat.set($event.checked)">The same number may come up twice</mat-checkbox>
+          }
+          @case ('coin') { <p class="hint">Heads or tails, each with a one in two chance.</p> }
+          @default {
+            <label class="f fl"><span>Names, one on each line</span><textarea #t rows="9" [value]="text()" (input)="text.set(t.value)" placeholder="Type or paste the names" spellcheck="false"></textarea></label>
+            <p class="hint">{{ list().length }} {{ list().length === 1 ? 'name' : 'names' }}. A name written twice has twice the chance.</p>
+            @if (job() === 'names') {
+              <label class="f fl"><span>How many to draw</span><input #w class="in" type="number" min="1" max="1000" [value]="winners()" (change)="winners.set(whole(w.value, 1, 1000, 1)); w.value = '' + winners()"></label>
+              <mat-checkbox [checked]="remove()" (change)="remove.set($event.checked)">Take a name off the list once it's drawn</mat-checkbox>
+            } @else {
+              <mat-button-toggle-group [value]="by()" (change)="by.set($event.value)" hideSingleSelectionIndicator aria-label="Split by"><mat-button-toggle value="count">Number of teams</mat-button-toggle><mat-button-toggle value="size">People in each</mat-button-toggle></mat-button-toggle-group>
+              <label class="f fl"><span>{{ by() === 'count' ? 'Teams' : 'People in each team, at most' }}</span><input #g class="in" type="number" min="1" max="500" [value]="groups()" (change)="groups.set(whole(g.value, 1, 500, 2)); g.value = '' + groups()"></label>
+            }
+          }
+        }
+        <button matButton="filled" (click)="go()" [disabled]="!!problem() || rolling()"><mat-icon>{{ current().icon }}</mat-icon>{{ current().go }}</button>
+        @if (problem()) { <p class="hint">{{ problem() }}</p> }
+      </div>
+    </aside>
+
+    <section class="main">
+      <div class="card stage" [class.rolling]="rolling()" [attr.aria-live]="rolling() ? 'off' : 'polite'">
+        @switch (job()) {
+          @case ('names') { @for (n of picked(); track $index) { <div class="winner" [class.many]="picked().length > 3">{{ n }}</div> } @empty { <mat-icon class="wait">person_search</mat-icon><p class="hint">The name you draw shows here.</p> } }
+          @case ('teams') {
+            @if (teams().length) { <div class="teams">@for (t of teams(); track $index) { <div class="team"><h3>Team {{ $index + 1 }}</h3><ul>@for (n of t; track $index) { <li>{{ n }}</li> }</ul></div> }</div> }
+            @else { <mat-icon class="wait">groups</mat-icon><p class="hint">Your teams show here.</p> }
+          }
+          @case ('dice') {
+            @if (faces().length) {
+              <div class="dice">@for (f of faces(); track $index) { @if (sides() === 6) { <div class="die" role="img" [attr.aria-label]="f">@for (s of NINE; track s) { <i [class.dot]="SPOTS[f - 1].includes(s)"></i> }</div> } @else { <div class="die n">{{ f }}</div> } }</div>
+              @if (faces().length > 1) { <p class="sum">{{ sum() }} <span>in total</span></p> }
+            } @else { <mat-icon class="wait">casino</mat-icon><p class="hint">Press Roll.</p> }
+          }
+          @case ('coin') { @if (heads() === null) { <mat-icon class="wait">toll</mat-icon><p class="hint">Press Flip.</p> } @else { <div class="coin" [class.tails]="!heads()">{{ heads() ? 'Heads' : 'Tails' }}</div> } }
+          @case ('number') { @for (n of drawn(); track $index) { <div class="winner" [class.many]="drawn().length > 3">{{ num(n) }}</div> } @empty { <mat-icon class="wait">tag</mat-icon><p class="hint">Your number shows here.</p> } }
+        }
+      </div>
+      @if (!rolling() && (picked().length || teams().length || faces().length || drawn().length)) {
+        <div><button matButton="outlined" (click)="copy.copy(result())"><mat-icon>{{ copy.what() ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() ? 'Copied' : 'Copy' }}</button></div>
+      }
+      @if (history().length > 1) {
+        <div class="card"><h3>Before this</h3><ol class="past">@for (h of history().slice(1); track $index) { <li>{{ h }}</li> }</ol></div>
+      }
+    </section>
+  </div>
+</div>

@@ -1,0 +1,59 @@
+<div class="wrap">
+  <app-tool-header tool="/barcode-generator" subtitle="Make one barcode, or a whole sheet of labels from an Excel list">
+    @if (mode() === 'many' && table()) { <button matButton (click)="close()"><mat-icon>close</mat-icon>Close list</button> }
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example list</button>
+  </app-tool-header>
+  <div class="split">
+    <aside class="side">
+      <mat-button-toggle-group class="modes" [value]="mode()" (change)="mode.set($event.value)" hideSingleSelectionIndicator aria-label="How many"><mat-button-toggle value="one">One barcode</mat-button-toggle><mat-button-toggle value="many">Many from a list</mat-button-toggle></mat-button-toggle-group>
+      <div class="card"><h3><i>1</i>Kind of barcode</h3>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Kind</mat-label><mat-select [value]="kind()" (selectionChange)="setKind($event.value)">@for (k of KINDS; track k.id) { <mat-option [value]="k.id">{{ k.label }}</mat-option> }</mat-select></mat-form-field>
+        <p class="hint">{{ about().about }}</p>
+        @if (kind() !== 'datamatrix') { <mat-checkbox [checked]="shown()" (change)="shown.set($event.checked)">Show the number under the bars</mat-checkbox> }
+      </div>
+      @if (mode() === 'one') {
+        <div class="card"><h3><i>2</i>What it says</h3>
+          <label class="f fl"><span>Text or number</span><input #v class="in" [value]="value()" (input)="value.set(v.value)" spellcheck="false" autocomplete="off"></label>
+          @if (problem()) { <p class="err" role="alert">{{ problem() }}</p> }
+          @if (kind() !== 'datamatrix') { <mat-button-toggle-group [value]="height()" (change)="height.set($event.value)" hideSingleSelectionIndicator aria-label="Height"><mat-button-toggle [value]="8">Low</mat-button-toggle><mat-button-toggle [value]="15">Normal</mat-button-toggle><mat-button-toggle [value]="25">Tall</mat-button-toggle></mat-button-toggle-group> }
+          @if (kind() === 'ean13' || kind() === 'upca' || kind() === 'ean8') { <p class="hint">To sell in shops, use a number you got from GS1. Made-up numbers can belong to someone else's product.</p> }
+        </div>
+      } @else if (table(); as t) {
+        <div class="card"><h3><i>2</i>What goes where</h3>
+          <p class="hint file" [title]="name()">{{ name() }}, {{ count(t.rows.length, 'row') }}</p>
+          <app-column-select label="Barcode" [heads]="t.heads" [value]="code()" (pick)="code.set($event)" />
+          <app-column-select label="Text above" none="Nothing" [heads]="t.heads" [value]="above()" (pick)="above.set($event)" />
+          <app-column-select label="Text below" none="Nothing" [heads]="t.heads" [value]="below()" (pick)="below.set($event)" />
+          <app-column-select label="How many of each" none="One of each" [heads]="t.heads" [value]="copies()" (pick)="copies.set($event)" />
+        </div>
+        <div class="card"><h3><i>3</i>Your labels</h3>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Label paper</mat-label><mat-select [value]="paper()" (selectionChange)="paper.set($event.value); skip.set(0)">@for (p of PAPERS; track p.id) { <mat-option [value]="p.id">{{ p.label }}</mat-option> }</mat-select></mat-form-field>
+          @if (perPage() > 1) { <label class="f fl"><span>Labels already used on the first sheet</span><input #s class="in" type="number" min="0" [max]="perPage() - 1" [value]="skip()" (change)="skip.set(whole(s.value, perPage() - 1)); s.value = '' + skip()"></label> }
+          <button matButton="filled" (click)="pdf()" [disabled]="working() || !items().good.length"><mat-icon>print</mat-icon>Make a PDF to print</button>
+          <button matButton="outlined" (click)="zip()" [disabled]="working() || !items().good.length"><mat-icon>folder_zip</mat-icon>Download as pictures</button>
+          <p class="hint">Print at 100% or "Actual size", not "Fit to page".</p>
+        </div>
+      }
+    </aside>
+
+    <section class="main">
+      @if (mode() === 'one') {
+        <div class="card stage"><div class="paper">@if (picture(); as p) { <img [src]="p" [alt]="'Barcode for ' + value()"> } @else { <p>{{ problem() || 'Drawing…' }}</p> }</div>
+          <div class="acts"><button matButton="filled" (click)="png()" [disabled]="!drawing()"><mat-icon>download</mat-icon>Download PNG</button><button matButton="outlined" (click)="svg()" [disabled]="!drawing()"><mat-icon>download</mat-icon>SVG for print</button><button matButton="outlined" (click)="copyPng()" [disabled]="!drawing()"><mat-icon>{{ copy.what() ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() ? 'Copied' : 'Copy' }}</button></div></div>
+        <p class="hint">Keep the white space at both sides: scanners need it. Try one print with your own scanner before you make many.</p>
+      } @else if (!table()) {
+        <app-file-drop icon="barcode" heading="Drop your list here" hint="Excel or CSV, with one item on each row." action="Choose a file" [accept]="ACCEPT" [busy]="opening()" [error]="error()" (file)="open($event)" />
+      } @else {
+        @if (working()) { <div class="card"><p>Making your labels…</p><mat-progress-bar [value]="progress()" /></div> }
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        <div class="tiles"><div class="tile"><b>{{ items().good.length }}</b><span>Labels</span></div><div class="tile"><b>{{ pages() }}</b><span>{{ perPage() > 1 ? 'Sheets of paper' : 'Pages' }}</span></div><div class="tile" [class.bad]="items().bad.length"><b>{{ items().bad.length }}</b><span>Rows left out</span></div></div>
+        @if (items().bad.length) {
+          <div class="card sheet"><h3>Rows that can't be a barcode</h3><div class="tbl"><table><thead><tr><th>Row</th><th>Value</th><th>What's wrong</th></tr></thead><tbody>@for (x of items().bad.slice(0, 100); track $index) { <tr><td>{{ x.row }}</td><td>{{ x.value }}</td><td>{{ x.error }}</td></tr> }</tbody></table></div></div>
+        }
+        <div class="labels">@for (s of samples(); track $index) { <div class="paper"><b>{{ s.label.above }}</b><img [src]="s.src" [alt]="s.label.value"><span>{{ s.label.below }}</span></div> }</div>
+        @if (items().good.length > samples().length) { <p class="hint">These are the different labels, up to the first 12. The PDF has all {{ items().good.length }}.</p> }
+      }
+    </section>
+  </div>
+  <app-drop-zone message="Drop a list to make labels" (files)="open($event[0])" />
+</div>

@@ -1,0 +1,258 @@
+<app-tool-header tool="/pdf-editor" [subtitle]="pages.length ? subtitle : 'Fill forms, sign, edit or erase text, highlight, redact, and merge or reorder pages'">
+  @if (pages.length) {
+    <button matButton [class.danger]="confirmClose" (click)="close()" [matTooltip]="dirty ? 'Close without saving' : 'Close file'">
+      <mat-icon>close</mat-icon> {{ confirmClose ? 'Discard changes?' : 'Close' }}</button>
+  }
+</app-tool-header>
+
+<input #file class="hidden-input" type="file" multiple accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif,image/bmp" (change)="picked($event)">
+
+@if (!pages.length) {
+  <div class="start">
+    <div class="drop">
+      <mat-icon class="ic-32">description</mat-icon>
+      <strong>{{ loading ? 'Opening…' : 'Drop a PDF here' }}</strong>
+      <span>Several PDFs or images are combined into one document</span>
+      <button matButton="filled" (click)="openPicker(false)" [disabled]="loading"><mat-icon>upload</mat-icon> Choose files</button>
+    </div>
+    <span>No PDF to hand? <button class="link" (click)="example()">Try an example</button></span>
+    @if (error) { <span class="err">{{ error }}</span> }
+    <div class="caps">
+      @for (c of CAPS; track c.title) {
+        <div class="cap"><mat-icon class="ic-20">{{ c.icon }}</mat-icon><div><strong>{{ c.title }}</strong><span>{{ c.text }}</span></div></div>
+      }
+    </div>
+  </div>
+} @else {
+  <div class="bar">
+    <mat-button-toggle-group class="tools" aria-label="Tools" hideSingleSelectionIndicator [value]="tool" (change)="setTool($event.value)">
+      @for (t of TOOLS; track t.k) {
+        <mat-button-toggle [value]="t.k" [class.gs]="t.gap" [matTooltip]="t.label + ' (' + t.key + ')'" [aria-label]="t.label">
+          <mat-icon>{{ t.icon }}</mat-icon><span class="tl">{{ t.short }}</span></mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <span class="sp"></span>
+    <button [matButton]="pop === 'find' ? 'tonal' : 'text'" (mousedown)="$event.stopPropagation()" (click)="toggle('find')" matTooltip="Find text, or every email / phone number, and black it out (Ctrl+F)">
+      <mat-icon>find_in_page</mat-icon> Find &amp; redact</button>
+    <button matIconButton [matMenuTriggerFor]="moreMenu" matTooltip="More" aria-label="More"><mat-icon>more_horiz</mat-icon></button>
+    <mat-menu #moreMenu="matMenu">
+      <button mat-menu-item (click)="openPicker(true)"><mat-icon>note_add</mat-icon>Add pages from files…</button>
+      <button mat-menu-item (click)="copyText(false)">Copy text of this page</button>
+      <button mat-menu-item (click)="copyText(true)">Copy all text</button>
+    </mat-menu>
+    <button matButton="filled" (mousedown)="$event.stopPropagation()" (click)="toggle('save')" matTooltip="Save a copy (Ctrl+S)"><mat-icon>download</mat-icon> Save</button>
+
+    @if (pop === 'find') {
+      <div class="pop dense" style="right: 140px; width: 340px" (mousedown)="$event.stopPropagation()">
+        <h4>Find &amp; redact</h4>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select [value]="finder" (selectionChange)="finder = $event.value; search()" aria-label="Look for">
+            <mat-option value="">Text I type</mat-option>
+            @for (f of FINDERS; track f.key) { <mat-option [value]="f.key">{{ f.label }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        @if (!finder) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput class="q" placeholder="e.g. a name, order number or account number" aria-label="Text to find" [value]="query" (input)="query = $any($event.target).value; search()" (keydown.enter)="redactAll()" spellcheck="false">
+          </mat-form-field>
+        }
+        <span>{{ findStatus }}</span>
+        @if (hits.length) {
+          <div class="hits">
+            @for (h of hits.slice(0, 60); track $index) { <button (click)="goTo(h.page)"><small>Page {{ h.n }}</small>{{ h.text }}</button> }
+          </div>
+          <button matButton="filled" style="align-self: flex-end" (click)="redactAll()">Redact all {{ hits.length }}</button>
+        }
+        @if (noText) { <div class="note"><mat-icon class="ic-16">info</mat-icon><span>{{ noText }} {{ noText === 1 ? 'page has' : 'pages have' }} no text layer (scanned?). Redact those by drawing boxes.</span></div> }
+      </div>
+    }
+    @if (pop === 'save') {
+      <div class="pop dense" style="right: 12px; width: 320px" (mousedown)="$event.stopPropagation()">
+        <h4>Save a copy</h4>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput [value]="saveName" (input)="saveName = $any($event.target).value" (keydown.enter)="save()" aria-label="File name" spellcheck="false">
+        </mat-form-field>
+        @if (savePlan.hasForm) {
+          <mat-checkbox class="chk" [checked]="keepForm && savePlan.canKeepForm" [disabled]="!savePlan.canKeepForm" (change)="keepForm = $event.checked">
+            <span>Keep form fields fillable<small>{{ savePlan.canKeepForm ? 'Untick to flatten your answers into the page' : 'Not possible here: ' + savePlan.why }}</small></span></mat-checkbox>
+        }
+        @if (savePlan.erased) {
+          <mat-checkbox class="chk" [checked]="burnErase" (change)="burnErase = $event.checked">
+            <span>Remove erased content for good<small>Otherwise it's only covered: someone could still copy it out of the file. Removing saves those pages as images.</small></span></mat-checkbox>
+        }
+        <mat-checkbox class="chk" [checked]="stripMeta" (change)="stripMeta = $event.checked">
+          <span>Remove document info<small>Author, title, creating software</small></span></mat-checkbox>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Password to open it (optional)</mat-label>
+          <input matInput [type]="showPassword ? 'text' : 'password'" [value]="password" (input)="password = $any($event.target).value" (keydown.enter)="save()" autocomplete="new-password" spellcheck="false">
+          <button matIconButton matSuffix type="button" (click)="showPassword = !showPassword" [matTooltip]="showPassword ? 'Hide password' : 'Show password'" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"><mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon></button>
+        </mat-form-field>
+        @if (password) { <span>Keep it somewhere safe. Without it, nobody can open this copy, and it can't be recovered.</span> }
+        @else if (hadPassword) { <span>The original had a password. This copy won't, unless you type one.</span> }
+        @if (savePlan.rasterPages) {
+          <div class="note"><mat-icon class="ic-16">info</mat-icon><span>{{ rasterNote }}</span></div>
+        }
+        @for (n of saveNotes; track n) { <div class="note"><mat-icon class="ic-16">info</mat-icon><span>{{ n }}</span></div> }
+        @if (saveError) { <div class="note e"><mat-icon class="ic-16">error</mat-icon><span>{{ saveError }}</span></div> }
+        <button matButton="filled" style="align-self: flex-end" (click)="save()" [disabled]="saving">
+          <mat-icon>download</mat-icon> {{ saving ? 'Preparing ' + saveProgress : 'Download' }}</button>
+      </div>
+    }
+  </div>
+
+  <div class="opts">
+    @if (matching) {
+      <mat-icon class="oi">colorize</mat-icon><b>Match text</b>
+      <button matButton (click)="matching = false">Cancel</button>
+    } @else {
+      <mat-icon class="oi">{{ optIcon }}</mat-icon><b>{{ optTitle }}</b>
+      @if (styleKind) {
+        <span class="anchor">
+          <button [matButton]="pop === 'style' ? 'tonal' : 'outlined'" class="style-btn" (mousedown)="$event.stopPropagation()" (click)="toggle('style')" [matTooltip]="styleTip">
+            @if (styleKind !== 'sign') { <span class="dot" [class.auto]="styleColor === 'auto'" [style.background]="styleColor === 'auto' ? null : styleColor"></span> }
+            {{ styleLabel }}<mat-icon iconPositionEnd>arrow_drop_down</mat-icon></button>
+    @if (pop === 'style') {
+            <div class="pop dense" style="left: 0; width: 280px" (mousedown)="$event.stopPropagation()">
+              @if (styleKind === 'sign') {
+                <h4>Signature</h4>
+                <span>{{ signature ? 'Click on a page to place it. Drag its corner to resize.' : 'No signature yet.' }}</span>
+                <button matButton="outlined" style="align-self: flex-start" (click)="pop = ''; showPad = true">{{ signature ? 'Draw a new one' : 'Draw signature' }}</button>
+              } @else if (styleKind === 'erase') {
+                <h4>Fill</h4>
+                <div class="row">
+                  @if (!selMarkPublic) {
+                    <button class="sw auto" [class.on]="styleColor === 'auto'" (click)="setStyle({ fill: 'auto' })" matTooltip="Match the page under each box" aria-label="Match the page"></button>
+                  }
+                  @for (c of FILLS; track c) { <button class="sw" [class.on]="styleColor === c" [style.background]="c" (click)="setStyle({ fill: c })" [attr.aria-label]="'Fill ' + c"></button> }
+                  <label class="sw any" [class.custom]="styleColor !== 'auto' && !FILLS.includes(styleColor)" [class.on]="styleColor !== 'auto' && !FILLS.includes(styleColor)" [style.--c]="styleColor" matTooltip="Any colour">
+                    <input type="color" [value]="styleColor === 'auto' ? '#ffffff' : styleColor" (input)="setStyle({ fill: $any($event.target).value })" aria-label="Custom fill colour"></label>
+                  @if (EYEDROPPER) {
+                    <button matIconButton (click)="dropper('fill')" matTooltip="Pick the fill from the screen" aria-label="Pick the fill from the screen"><mat-icon>colorize</mat-icon></button>
+                  }
+                </div>
+                <span>{{ styleColor === 'auto' ? 'Each box takes the colour of the page around it.' : 'Boxes are filled with this colour.' }}</span>
+              } @else {
+                @if (styleKind === 'text') {
+                  <button matButton="outlined" class="match" (click)="startMatch()" matTooltip="Then click any text on the page to copy its font, size and colour (M)">
+                    <mat-icon>colorize</mat-icon> Match text on the page</button>
+                }
+                <div class="row wrap">
+                  @for (c of styleColors; track c) { <button class="sw" [class.on]="styleColor === c" [style.background]="c" (click)="setStyle({ color: c })" [attr.aria-label]="'Colour ' + c"></button> }
+                  <label class="sw any" [class.custom]="!styleColors.includes(styleColor)" [class.on]="!styleColors.includes(styleColor)" [style.--c]="styleColor" matTooltip="Any colour">
+                    <input type="color" [value]="styleColor" (change)="setStyle({ color: $any($event.target).value })" aria-label="Custom colour"></label>
+                  @if (EYEDROPPER) {
+                    <button matIconButton (click)="dropper('color')" matTooltip="Pick a colour from the screen" aria-label="Pick a colour from the screen"><mat-icon>colorize</mat-icon></button>
+                  }
+                </div>
+                @if (styleKind === 'text') {
+                  <div class="row">
+                    <mat-button-toggle-group hideSingleSelectionIndicator [value]="txt.font ?? 'sans'" (change)="setStyle({ font: $event.value })" aria-label="Font">
+                      <mat-button-toggle value="sans" style="font-family: Helvetica, Arial, sans-serif">Sans</mat-button-toggle>
+                      <mat-button-toggle value="serif" style="font-family: 'Times New Roman', Times, serif">Serif</mat-button-toggle>
+                      <mat-button-toggle value="mono" style="font-family: 'Courier New', Courier, monospace">Mono</mat-button-toggle>
+                    </mat-button-toggle-group>
+                  </div>
+                  <div class="row">
+                    <div class="grp" role="group" aria-label="Text style">
+                      <button matIconButton [class.on]="txt.bold" [attr.aria-pressed]="!!txt.bold" (click)="setStyle({ bold: !txt.bold })" matTooltip="Bold" aria-label="Bold"><mat-icon>format_bold</mat-icon></button>
+                      <button matIconButton [class.on]="txt.italic" [attr.aria-pressed]="!!txt.italic" (click)="setStyle({ italic: !txt.italic })" matTooltip="Italic" aria-label="Italic"><mat-icon>format_italic</mat-icon></button>
+                      <button matIconButton [class.on]="txt.underline" [attr.aria-pressed]="!!txt.underline" (click)="setStyle({ underline: !txt.underline })" matTooltip="Underline" aria-label="Underline"><mat-icon>format_underlined</mat-icon></button>
+                    </div>
+                    <span class="sp"></span>
+                    <div class="grp" role="group" aria-label="Alignment">
+                      @for (a of ALIGNS; track a.k) {
+                        <button matIconButton [class.on]="(txt.align ?? 'left') === a.k" [attr.aria-pressed]="(txt.align ?? 'left') === a.k" (click)="setStyle({ align: a.k })" [matTooltip]="a.label" [attr.aria-label]="a.label"><mat-icon>{{ a.icon }}</mat-icon></button>
+                      }
+                    </div>
+                  </div>
+                  <div class="row">
+                    <span class="lbl">Size</span>
+                    <mat-slider min="6" max="72" step="1"><input matSliderThumb [value]="styleSize" (valueChange)="setStyle({ size: $event })" aria-label="Text size"></mat-slider>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="size">
+                      <input matInput type="number" min="4" max="200" step="0.5" [value]="styleSize" (focus)="$any($event.target).select()" (change)="sizeInput($event)" aria-label="Text size in points">
+                      <span matTextSuffix>pt</span>
+                    </mat-form-field>
+                  </div>
+                }
+                @if (styleKind === 'draw') {
+                  <div class="row">Width <mat-slider min="0.5" max="10" step="0.5"><input matSliderThumb [value]="styleSize" (valueChange)="setStyle({ width: $event })" aria-label="Line width"></mat-slider> {{ styleSize }} pt</div>
+                }
+              }
+            </div>
+          }
+        </span>
+      }
+      @if (selected) { <button matButton (click)="deleteSelected()" matTooltip="Remove it (Delete)"><mat-icon>delete</mat-icon> Delete</button> }
+    }
+    <span class="hint" [class.notice]="!!notice" [title]="hintText">@if (notice) { <mat-icon class="ic-16">info</mat-icon> }<span>{{ hintText }}</span></span>
+    <button matIconButton (click)="undo()" [disabled]="!undoStack.length" disabledInteractive matTooltip="Undo (Ctrl+Z)" aria-label="Undo"><mat-icon>undo</mat-icon></button>
+    <button matIconButton (click)="redo()" [disabled]="!redoStack.length" disabledInteractive matTooltip="Redo (Ctrl+Shift+Z)" aria-label="Redo"><mat-icon>redo</mat-icon></button>
+    <mat-divider vertical></mat-divider>
+    <button matIconButton (click)="zoomBy(1 / 1.2)" matTooltip="Zoom out (Ctrl+−)" aria-label="Zoom out"><mat-icon>zoom_out</mat-icon></button>
+    <button matButton (click)="fitWidth()" [matTooltip]="fit ? 'Fitted to width' : 'Fit to width (Ctrl+0)'">{{ fit ? 'Fit' : zoomPct + '%' }}</button>
+    <button matIconButton (click)="zoomBy(1.2)" matTooltip="Zoom in (Ctrl+=)" aria-label="Zoom in"><mat-icon>zoom_in</mat-icon></button>
+    <span class="pg">Page {{ current + 1 }} of {{ pages.length }}</span>
+  </div>
+
+  <div class="main">
+    <div class="rail" (dragover)="railOver($event)" (drop)="railDrop($event)">
+      @if (railSel.size > 1) {
+        <div class="multi dense">
+          <span>{{ railSel.size }} pages selected</span>
+          <button matIconButton (click)="rotatePages([...railSel])" matTooltip="Rotate selected" aria-label="Rotate selected"><mat-icon>rotate_right</mat-icon></button>
+          <button matIconButton (click)="deletePages([...railSel])" matTooltip="Delete selected" aria-label="Delete selected"><mat-icon>delete</mat-icon></button>
+          <button matIconButton (click)="extract()" matTooltip="Save selected pages as a new PDF" aria-label="Save selected pages"><mat-icon>download</mat-icon></button>
+        </div>
+      }
+      @for (p of pages; track p.id; let i = $index) {
+        <div class="th" [class.cur]="i === current" [class.picked]="railSel.has(p.id) && railSel.size > 1"
+             [class.drop-before]="dropAt === i" [class.drop-after]="dropAt === pages.length && i === pages.length - 1"
+             draggable="true" (dragstart)="thumbDrag($event, p)" (dragend)="dropAt = -1; railDragId = ''" (click)="thumbClick($event, i)"
+             [title]="'Page ' + (i + 1) + ' · drag to reorder'">
+          <app-pdf-thumb [doc]="sources.get(p.src)!.doc" [index]="p.index" [rotation]="total(p)" [width]="96" [style.width.px]="96" [style.height.px]="thumbH(p)"></app-pdf-thumb>
+          <span class="n">{{ i + 1 }}</span>
+          @if (byPage.get(p.id)?.length; as c) { <span class="badge" [title]="c + ' edits on this page'">{{ c }}</span> }
+          <div class="acts">
+            <button (click)="$event.stopPropagation(); rotatePages([p.id])" matTooltip="Rotate" aria-label="Rotate page"><mat-icon class="ic-14">rotate_right</mat-icon></button>
+            <button (click)="$event.stopPropagation(); deletePages([p.id])" matTooltip="Delete page" aria-label="Delete page"><mat-icon class="ic-14">delete</mat-icon></button>
+          </div>
+        </div>
+      }
+      <button matButton class="rail-add" (click)="openPicker(true)" matTooltip="Add pages from PDFs or images"><mat-icon>note_add</mat-icon> Add pages</button>
+      <p class="rail-tip">Drag a page to move it. Ctrl-click or Shift-click to pick several.</p>
+    </div>
+
+    <div #view class="view" tabindex="-1" (scroll)="onScroll()" (wheel)="wheel($event)" (pointerdown)="view.focus({ preventScroll: true })">
+      <div class="col">
+        @for (p of pages; track p.id) {
+          <app-pdf-page [item]="p" [doc]="sources.get(p.src)!.doc" [zoom]="zoom" [marks]="byPage.get(p.id) ?? EMPTY" [tool]="tool" [matching]="matching" [selected]="selected"
+            [pen]="pen" [signature]="signature" [found]="pop === 'find' ? (foundByPage.get(p.id) ?? EMPTY_BOX) : EMPTY_BOX" [form]="form"
+            (add)="onAdd($event)" (append)="onAppend($event)" (checkpoint)="checkpoint()" (pick)="selected = $event" (remove)="removeMark($event)"
+            (formChange)="onForm($event)" (needSignature)="showPad = true" (notice)="flash($event)" (matched)="onMatched($event)"></app-pdf-page>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="status">
+    <span>{{ markSummary || 'No changes yet' }}{{ dirty ? ' · not saved yet' : '' }}</span>
+    <span class="sp"></span>
+    <button class="keys-btn" (mousedown)="$event.stopPropagation()" (click)="toggle('keys')"><mat-icon class="ic-16">keyboard</mat-icon> Keyboard shortcuts <kbd>?</kbd></button>
+  </div>
+  @if (pop === 'keys') {
+    <div class="pop keys dense" (mousedown)="$event.stopPropagation()">
+      <div class="row"><h4>Keyboard shortcuts</h4><span class="sp"></span>
+        <button matIconButton (click)="pop = ''" aria-label="Close"><mat-icon>close</mat-icon></button></div>
+      <div class="kcols">
+        @for (g of KEYS; track g.title) {
+          <div><h5>{{ g.title }}</h5>
+            @for (r of g.rows; track r[0]) { <div class="krow"><kbd>{{ r[0] }}</kbd><span>{{ r[1] }}</span></div> }
+          </div>
+        }
+      </div>
+    </div>
+  }
+}
+
+@if (dragging) { <div class="dragover">{{ pages.length ? 'Drop to add pages' : 'Drop to open' }}</div> }
+@if (showPad) { <app-sign-pad (done)="useSignature($event)" (cancel)="showPad = false"></app-sign-pad> }
+
+<app-password-ask />

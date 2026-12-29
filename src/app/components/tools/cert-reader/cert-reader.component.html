@@ -1,0 +1,223 @@
+<div class="wrap">
+  <app-tool-header tool="/cert-reader" [subtitle]="summary() || 'See expiry, website names, key strength and chain order, and check that a private key matches'">
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon> Try an example</button>
+    @if (!empty() || text()) {
+      <button matButton (click)="clear()" matTooltip="Clear (also forgets any private key)"><mat-icon>delete_sweep</mat-icon> Clear</button>
+    }
+    <button matButton="filled" (click)="pick.click()"><mat-icon>folder_open</mat-icon> Open files</button>
+    <input #pick type="file" multiple hidden accept=".pem,.crt,.cer,.der,.csr,.key,.p7b,.p7c,.pfx,.p12,.txt" (change)="addFiles($any($event.target).files); $any($event.target).value = ''">
+  </app-tool-header>
+
+  <div class="body">
+    <section class="in">
+      <label class="in-l" for="cert-in"><mat-icon class="ic-16">content_paste</mat-icon> Paste certificates or keys here</label>
+      <textarea id="cert-in" [value]="text()" (input)="setText($any($event.target).value)" spellcheck="false" aria-label="Certificates, request or key"
+                placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----&#10;&#10;A certificate, a whole chain, a certificate request (CSR), a private key or a certificate bundle (.p7b). Or drop the files anywhere on this page."></textarea>
+      @if (fileNames().length) {
+        <div class="filelist">
+          @for (f of fileNames(); track f) {
+            <span class="fchip"><mat-icon class="ic-16">description</mat-icon>{{ f }}<button (click)="removeFile(f)" [attr.aria-label]="'Remove ' + f"><mat-icon class="ic-16">close</mat-icon></button></span>
+          }
+        </div>
+      }
+      <div class="note"><mat-icon class="ic-16">shield_lock</mat-icon><span>Read on this computer only. A private key pasted here is never saved and is forgotten when you press Clear or leave this tool.</span></div>
+    </section>
+
+    <section class="out">
+      @if (empty()) {
+        <div class="hint">
+          <mat-icon class="big">workspace_premium</mat-icon>
+          <h3>Check a website certificate before you install it</h3>
+          <ul>
+            <li><b>When does it expire</b> and which website names does it cover?</li>
+            <li><b>Is the chain complete</b> and in the right order?</li>
+            <li><b>Does the private key match</b> the certificate?</li>
+            <li><b>What's in a certificate request</b> (CSR) before you send it?</li>
+          </ul>
+          <button matButton="outlined" (click)="example()"><mat-icon>wand_stars</mat-icon> Try an example</button>
+        </div>
+      }
+
+      @if (overview(); as ov) {
+        <div class="verdict" [class]="ov.level" role="status">
+          <mat-icon class="vi">{{ VERDICT[ov.level].icon }}</mat-icon>
+          <div><b>{{ ov.title }}</b><span>{{ ov.parts.join(' · ') }}</span></div>
+        </div>
+        @if (ov.todo.length) {
+          <div class="todo">
+            <div class="todo-h"><mat-icon class="ic-18">checklist</mat-icon> What to do</div>
+            <ul>@for (t of ov.todo; track t) { <li>{{ t }}</li> }</ul>
+          </div>
+        }
+      }
+
+      @for (n of notes(); track $index) {
+        <div class="card notec" [class]="n.level">
+          <div class="f"><mat-icon class="ic-18" [style.color]="COLOR[n.level === 'bad' ? 'bad' : n.level]">{{ ICON[n.level === 'bad' ? 'bad' : n.level] }}</mat-icon>
+            <div><b>{{ n.title }}</b><small>{{ n.source }}</small>
+              @if (n.detail) { <p>{{ n.detail }}</p> }
+              @for (c of n.commands ?? []; track c) {
+                @if (c.startsWith('#')) { <p class="cmd-note">{{ c.slice(2) }}</p> } @else {
+                  <div class="cmd"><code>{{ c }}</code><button matIconButton (click)="copy(c, c)" aria-label="Copy command" matTooltip="Copy"><mat-icon>{{ copied() === c ? 'check' : 'content_copy' }}</mat-icon></button></div>
+                }
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ── Chain ── -->
+      @if (chain(); as ch) {
+        <div class="card">
+          <div class="card-h"><span class="label">{{ ch.order.length > 1 ? 'Chain of trust' : 'Certificate' }}</span><span class="flex"></span>
+            @if (certs().length > 1 && (!ch.inOrder || ch.unrelated.length || serverPem() !== orderedPem())) {
+              <button matButton (click)="copy(serverPem(), 'order')" matTooltip="The certificates a server should send: website certificate first, then intermediates, no root">
+                <mat-icon>{{ copied() === 'order' ? 'check' : 'sort' }}</mat-icon> {{ copied() === 'order' ? 'Copied' : 'Copy in the right order' }}</button>
+            }
+          </div>
+          <ol class="chain">
+            @for (l of ch.links; track l.index; let k = $index; let last = $last) {
+              @let c = certAt(l.index);
+              @let v = viewAt(l.index);
+              <li>
+                <mat-icon class="node" [class.leaf]="k === 0">{{ k === 0 && !c.ca ? 'language' : c.selfIssued ? 'verified' : 'account_tree' }}</mat-icon>
+                <div class="nd">
+                  <button class="cn" (click)="toggle('c' + l.index)">{{ c.subject.cn }}</button>
+                  <div class="meta">
+                    <span>{{ v?.role }}</span>
+                    @let val = validity(c);
+                    <span class="pill" [class]="val.level">{{ val.text }}</span>
+                    @let s = sigText(l);
+                    <span class="sig" [style.color]="COLOR[s.level]"><mat-icon class="ic-14">{{ ICON[s.level] }}</mat-icon>{{ s.text }}</span>
+                  </div>
+                </div>
+                @if (!last || l.sig === 'missing') { <span class="arrow" aria-hidden="true">issued by</span> }
+              </li>
+            }
+            @if (ch.links[ch.links.length - 1].sig === 'missing') {
+              <li class="ghost"><mat-icon class="node">more_horiz</mat-icon><div class="nd"><span class="cn plain">{{ certAt(ch.links[ch.links.length - 1].index).issuer.cn }}</span><div class="meta"><span>Not included</span></div></div></li>
+            }
+          </ol>
+          @for (f of ch.findings; track $index) {
+            <div class="f"><mat-icon class="ic-16" [style.color]="COLOR[f.level]">{{ ICON[f.level] }}</mat-icon><div>{{ f.title }}@if (f.detail) {<small>{{ f.detail }}</small>}</div></div>
+          }
+        </div>
+
+        <!-- ── Covers? ── -->
+        @if (leaf(); as lf) {
+          <div class="card">
+            <div class="card-h"><span class="label">Does it cover a website name?</span></div>
+            <div class="cover">
+              <input [value]="host()" (input)="host.set($any($event.target).value)" placeholder="e.g. www.example.com" spellcheck="false" aria-label="Website name to check">
+              @if (coverage(); as cv) {
+                <span class="res" [style.color]="cv.ok ? COLOR.ok : COLOR.bad"><mat-icon class="ic-18">{{ cv.ok ? 'check_circle' : 'cancel' }}</mat-icon>{{ cv.note }}</span>
+              } @else { <span class="res muted">Type a name to check it against "{{ lf.cert.subject.cn }}".</span> }
+            </div>
+          </div>
+        }
+      }
+
+      <!-- ── Keys ── -->
+      @for (k of keyViews(); track $index) {
+        <div class="card">
+          <div class="card-h"><span class="label">Private key</span><span class="sub">{{ k.key.type }}{{ k.key.curve ? ' ' + k.key.curve : k.key.bits ? ' ' + k.key.bits + '-bit' : '' }}</span></div>
+          @if (k.matches.length) {
+            <div class="f"><mat-icon class="ic-18" [style.color]="COLOR.ok">key</mat-icon><div><b>Matches {{ k.matches.join(' and ') }}.</b><small>This key and certificate belong together, so the server will work with them.</small></div></div>
+          } @else if (!k.resolved) {
+            <div class="f"><mat-icon class="ic-18" [style.color]="COLOR.info">info</mat-icon><div>This browser can't read the public part of this {{ k.key.type }} key, so it can't be matched here.</div></div>
+          } @else if (certs().length || csrs().length) {
+            <div class="f"><mat-icon class="ic-18" [style.color]="COLOR.bad">key_off</mat-icon><div><b>Does not match any certificate or request here.</b><small>Installing these together will fail. Find the key that was made with this certificate's request (CSR), or request a new certificate with this key.</small></div></div>
+          } @else {
+            <div class="f"><mat-icon class="ic-18" [style.color]="COLOR.info">info</mat-icon><div>Add the certificate too, to check that they belong together.</div></div>
+          }
+          @if (k.key.type === 'RSA' && k.key.bits < 2048) { <div class="f"><mat-icon class="ic-16" [style.color]="COLOR.bad">cancel</mat-icon><div>Weak key: RSA {{ k.key.bits }}-bit. Use 2048 bits or more.</div></div> }
+          <div class="f"><mat-icon class="ic-16" [style.color]="COLOR.warn">lock</mat-icon><div>Keep this key secret. Never email it or put it in a ticket. It was checked on this computer only and is forgotten when you leave.</div></div>
+        </div>
+      }
+
+      <!-- ── CSRs ── -->
+      @for (r of csrViews(); track $index; let i = $index) {
+        <div class="card">
+          <div class="card-h"><span class="label">Certificate request (CSR)</span><span class="sub">{{ r.source }}</span></div>
+          <dl>
+            <dt>For</dt><dd>{{ r.csr.subject.text || '(empty)' }}</dd>
+            <dt>Names requested</dt><dd>@for (s of r.csr.san; track $index) { <span class="chip">{{ s.value }}</span> } @empty { <span class="warn-t">None. Browsers need the website names here; most providers add them for you, but check.</span> }</dd>
+            <dt>Key</dt><dd>{{ r.csr.key.label }}@if (r.csr.key.type === 'RSA' && r.csr.key.bits < 2048) { <span class="bad-t"> — too weak, use 2048 bits or more</span> }</dd>
+            <dt>Signature</dt><dd>{{ r.csr.sigAlg.name }} ·
+              @if (r.sig === 'ok') { <span class="ok-t">valid: made with the matching private key</span> } @else if (r.sig === 'bad') { <span class="bad-t">broken: the request was changed or damaged</span> } @else { <span class="muted">can't be checked here</span> }</dd>
+            @if (r.csr.keyUsage.length || r.csr.eku.length) { <dt>Purpose</dt><dd>{{ purpose(r.csr.eku, r.csr.keyUsage) }}</dd> }
+            @if (r.csr.challenge) { <dt>Challenge password</dt><dd>Present (rarely needed; providers ignore it)</dd> }
+          </dl>
+          <button class="raw" (click)="toggle('r' + i)"><mat-icon class="ic-16">{{ isOpen('r' + i) ? 'keyboard_arrow_down' : 'chevron_right' }}</mat-icon>Show raw structure (ASN.1)</button>
+          @if (isOpen('r' + i)) { <pre>{{ asn1(r.csr) }}</pre> }
+        </div>
+      }
+
+      <!-- ── Certificate details ── -->
+      @for (v of certViews(); track v.idx) {
+        @let c = v.cert;
+        @let id = 'c' + v.idx;
+        <div class="card cert">
+          <button class="card-h toggle" (click)="toggle(id)" [attr.aria-expanded]="isOpen(id)">
+            <mat-icon class="ic-18">{{ isOpen(id) ? 'keyboard_arrow_down' : 'chevron_right' }}</mat-icon>
+            <span class="cn">{{ c.subject.cn }}</span><span class="sub">{{ v.role }}</span><span class="flex"></span>
+            @let val = validity(c);
+            <span class="pill" [class]="val.level">{{ val.text }}</span>
+          </button>
+          @if (isOpen(id)) {
+            @for (f of v.findings; track $index) {
+              <div class="f"><mat-icon class="ic-16" [style.color]="COLOR[f.level]">{{ ICON[f.level] }}</mat-icon><div>{{ f.title }}@if (f.detail) {<small>{{ f.detail }}</small>}</div></div>
+            }
+            <dl>
+              <dt>Issued to</dt><dd>@for (a of c.subject.attrs.slice().reverse(); track $index) { <span class="kv"><b>{{ a.key }}</b> {{ a.value }}</span> }</dd>
+              <dt>Issued by</dt><dd>{{ c.issuer.text }}</dd>
+              <dt>Valid</dt><dd>{{ fmt(c.notBefore) }} → {{ fmt(c.notAfter) }}</dd>
+              @if (c.san.length) {
+                <dt>Names covered</dt><dd class="chips">@for (s of c.san; track $index) { <span class="chip" [class.wild]="s.value.startsWith('*.')">@if (s.type !== 'DNS') {<i>{{ s.type }}</i> }{{ s.value }}</span> }</dd>
+              }
+              <dt>Key</dt><dd>{{ c.key.label }}@if (c.key.type === 'RSA' && c.key.bits < 2048) { <span class="bad-t"> — too weak</span> }</dd>
+              <dt>Signature</dt><dd>{{ c.sigAlg.name }}@if (c.sigAlg.weak) { <span class="bad-t"> — outdated</span> }</dd>
+              @if (c.keyUsage.length || c.eku.length) { <dt>Can be used for</dt><dd>{{ purpose(c.eku, c.keyUsage) }}</dd> }
+              @if (c.validation) { <dt>Checked by provider</dt><dd><b>{{ c.validation }}</b> — {{ validationText(c.validation) }}</dd> }
+              <dt>Certificate authority</dt><dd>{{ c.ca ? 'Yes — can sign other certificates' + (c.pathLen !== null ? ' (up to ' + c.pathLen + ' more levels below it)' : '') : 'No' }}</dd>
+              <dt>From</dt><dd class="muted">{{ v.source }}</dd>
+            </dl>
+            <div class="acts">
+              <button class="raw" (click)="toggle('t' + v.idx)" [attr.aria-expanded]="isOpen('t' + v.idx)"><mat-icon class="ic-16">{{ isOpen('t' + v.idx) ? 'keyboard_arrow_down' : 'chevron_right' }}</mat-icon>Technical details</button>
+              <button matButton (click)="copy(toPemOf(c), 'pem' + v.idx)"><mat-icon>{{ copied() === 'pem' + v.idx ? 'check' : 'content_copy' }}</mat-icon> Copy as PEM</button>
+            </div>
+            @if (isOpen('t' + v.idx)) {
+              <dl class="tech">
+              @if (v.fp) {
+                <dt>SHA-256 fingerprint</dt><dd class="mono">{{ v.fp.sha256 }} <button matIconButton class="cp" (click)="copy(v.fp.sha256, 'fp' + v.idx)" aria-label="Copy fingerprint" matTooltip="Copy"><mat-icon>{{ copied() === 'fp' + v.idx ? 'check' : 'content_copy' }}</mat-icon></button></dd>
+                <dt>SHA-1 fingerprint</dt><dd class="mono">{{ v.fp.sha1 }}</dd>
+              }
+              <dt>Serial number</dt><dd class="mono">{{ c.serial }}</dd>
+              @if (c.ski) { <dt>Key ID</dt><dd class="mono">{{ c.ski }}</dd> }
+              @if (c.aki) { <dt>Issuer's key ID</dt><dd class="mono">{{ c.aki }}</dd> }
+              @if (c.ocsp.length) { <dt>Revocation check (OCSP)</dt><dd class="mono">{{ c.ocsp.join(' · ') }}</dd> }
+              @if (c.crl.length) { <dt>Revocation list (CRL)</dt><dd class="mono">{{ c.crl.join(' · ') }}</dd> }
+              @if (c.caIssuers.length) { <dt>Issuer certificate at</dt><dd class="mono">{{ c.caIssuers.join(' · ') }}</dd> }
+              @if (c.policies.length) { <dt>Policies</dt><dd>{{ policyNames(c) }}</dd> }
+              @if (!c.ca) { <dt>Certificate Transparency</dt><dd>{{ c.sct ? 'Logged publicly (required by browsers for public websites)' : 'No proof of public logging — fine for internal certificates, not for public websites' }}</dd> }
+              @if (c.mustStaple) { <dt>OCSP must-staple</dt><dd>Yes — the server must attach a fresh revocation check</dd> }
+              <dt>Extensions</dt><dd>@for (e of c.extensions; track $index) { <span class="chip" [matTooltip]="e.oid">{{ e.name }}{{ e.critical ? ' (critical)' : '' }}</span> } @empty { None (version {{ c.version }} certificate) }</dd>
+              </dl>
+              <button class="raw" (click)="toggle('a' + v.idx)"><mat-icon class="ic-16">{{ isOpen('a' + v.idx) ? 'keyboard_arrow_down' : 'chevron_right' }}</mat-icon>Show raw structure (ASN.1)</button>
+              @if (isOpen('a' + v.idx)) { <pre>{{ asn1(c) }}</pre> }
+            }
+          }
+        </div>
+      }
+
+      @for (p of pubs(); track $index) {
+        <div class="card"><div class="card-h"><span class="label">Public key</span><span class="sub">{{ p.source }}</span></div>
+          <div class="f"><mat-icon class="ic-16" [style.color]="COLOR.info">key</mat-icon><div>{{ p.key.label }}@if (p.key.type === 'RSA' && p.key.bits < 2048) { <span class="bad-t"> — too weak</span> }
+            @for (c of certs(); track $index) { @if (c.cert.key.id === p.key.id) { <small>Belongs to certificate "{{ c.cert.subject.cn }}".</small> } }</div></div>
+        </div>
+      }
+    </section>
+  </div>
+
+  <app-drop-zone message="Drop certificate, request or key files" (files)="addFiles($event)" />
+</div>

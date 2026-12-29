@@ -1,0 +1,39 @@
+<h4>Look for</h4>
+<p>Number = values found in your input. Pick how each kind is replaced.</p>
+@for (d of DETECTORS; track d.id) {
+  <div class="det" [class.off]="!s().enabled[d.id]" [title]="d.hint">
+    <mat-checkbox [checked]="s().enabled[d.id]" (change)="state.toggle(d.id)">{{ d.label }}</mat-checkbox>
+    <span class="n" [class.hit]="found(d.id)">{{ found(d.id) }}</span>
+    <mat-form-field class="strat" appearance="outline" subscriptSizing="dynamic">
+      <mat-select [value]="s().strategy[d.id]" [disabled]="!s().enabled[d.id]" (selectionChange)="state.setStrategy(d.id, $event.value)" [attr.aria-label]="'How to replace ' + d.label">
+        @for (st of STRATEGIES; track st.id) { <mat-option [value]="st.id" [matTooltip]="st.hint" matTooltipPosition="left">{{ st.label }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+  </div>
+}
+<mat-divider />
+<h4>Your fields</h4>
+<p>Other field / column names to mask, e.g. orderId, customerId, memberNo.</p>
+<div class="row">
+  <mat-form-field class="grow" appearance="outline" subscriptSizing="dynamic">
+    <input matInput [value]="s().custom.join(', ')" (change)="setCustom($any($event.target).value)" placeholder="orderId, customerId" aria-label="Extra field names" />
+  </mat-form-field>
+</div>
+<h4>Same result every time</h4>
+<p>Leave empty for new replacements per visit. Type a seed to get identical output on every run (and for teammates who use the same seed).</p>
+<div class="row">
+  <mat-form-field class="grow" appearance="outline" subscriptSizing="dynamic">
+    <input matInput [value]="s().seed" (input)="setSeed($any($event.target).value)" placeholder="seed (optional)" aria-label="Seed" />
+  </mat-form-field>
+  <button matButton="outlined" (click)="setSeed(random())" matTooltip="Pick a random seed"><mat-icon>shuffle</mat-icon>Random</button>
+</div>
+<h4>Input format</h4>
+<div class="row">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="width: 200px">
+    <mat-select [value]="state.format()" (selectionChange)="state.format.set($event.value)" aria-label="Input format">
+      @for (f of FORMATS; track f.id) { <mat-option [value]="f.id">{{ f.label }}</mat-option> }
+    </mat-select>
+  </mat-form-field>
+</div>
+<mat-divider />
+<div class="row" style="margin-bottom: 2px"><button matButton="outlined" (click)="state.reset()">Reset to defaults</button></div>

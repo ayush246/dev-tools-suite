@@ -1,0 +1,132 @@
+<div class="wrap">
+  <app-tool-header tool="/calendar" [subtitle]="summary()">
+    <button matIconButton [matMenuTriggerFor]="mm" aria-label="More options"><mat-icon>more_vert</mat-icon></button>
+    <mat-menu #mm="matMenu">
+      <button mat-menu-item (click)="store.dialog.set('offs')"><mat-icon>celebration</mat-icon>Holidays &amp; days off</button>
+      <button mat-menu-item (click)="store.dialog.set('count')"><mat-icon>calculate</mat-icon>Count days between dates</button>
+      <button mat-menu-item (click)="importIcs()"><mat-icon>upload</mat-icon>Import from Outlook or Google (.ics)</button>
+      <button mat-menu-item (click)="exportIcs()" [disabled]="!store.data().events.length"><mat-icon>download</mat-icon>Export for Outlook or Google (.ics)</button>
+      <button mat-menu-item (click)="backup()"><mat-icon>save</mat-icon>Save a backup file</button>
+      <button mat-menu-item (click)="restore()"><mat-icon>settings_backup_restore</mat-icon>Restore from a backup file</button>
+    </mat-menu>
+  </app-tool-header>
+
+  <div class="tb">
+    <button matButton="outlined" (click)="store.goToday()" matTooltip="Go to today (T)">Today</button>
+    <button matIconButton (click)="store.step(-1)" aria-label="Previous" matTooltip="Previous (←)"><mat-icon>chevron_left</mat-icon></button>
+    <button matIconButton (click)="store.step(1)" aria-label="Next" matTooltip="Next (→)"><mat-icon>chevron_right</mat-icon></button>
+    <span class="period">{{ store.title() }}</span>
+    <span class="sp"></span>
+    <div class="qa">
+      <mat-icon style="color: var(--app-accent-ink)">wand_stars</mat-icon>
+      <input #qa [value]="quick()" (input)="quick.set($any($event.target).value)" (keydown.enter)="addQuick()" (keydown.escape)="quick.set(''); qa.blur()"
+             placeholder="Quick add: Team lunch friday 1pm" aria-label="Quick add event" maxlength="300">
+      @if (quick().trim()) {
+        <button matIconButton (click)="openQuick()" matTooltip="Add more details" aria-label="Add more details"><mat-icon>tune</mat-icon></button>
+        <button matButton="filled" (click)="addQuick()" style="height: 32px">Add</button>
+      }
+    </div>
+    <div class="find">
+      <mat-icon style="color: var(--mat-sys-on-surface-variant)">search</mat-icon>
+      <input #find [value]="q()" (input)="q.set($any($event.target).value)" (keydown.escape)="q.set(''); find.blur()" (keydown.enter)="results()[0] && pick(results()[0])" placeholder="Search" aria-label="Search events">
+      @if (q().trim()) {
+        <div class="results" role="listbox">
+          @for (r of results(); track r.ev.id) {
+            <div class="res" [style.--c]="catColor(r.ev.cat)" (click)="pick(r)" tabindex="0" (keydown.enter)="pick(r)" role="option">
+              <span class="bar"></span>
+              <div><b>{{ r.ev.title }}</b><span>{{ pretty(r.when) }}{{ r.ev.allDay ? '' : ' · ' + timeLabel(r.ev.start) }}{{ r.ev.repeat !== 'none' ? ' · ' + repeatLabel(r.ev.repeat, r.ev.date) : '' }}{{ r.when < store.today() ? ' · past' : '' }}</span></div>
+            </div>
+          } @empty { <div class="noresults">No events match "{{ q() }}".</div> }
+        </div>
+      }
+    </div>
+    <mat-button-toggle-group [value]="store.view()" (change)="store.setView($event.value)" hideSingleSelectionIndicator aria-label="View">
+      <mat-button-toggle value="month" matTooltip="M">Month</mat-button-toggle>
+      <mat-button-toggle value="week" matTooltip="W">Week</mat-button-toggle>
+      <mat-button-toggle value="day" matTooltip="D">Day</mat-button-toggle>
+      <mat-button-toggle value="agenda" matTooltip="A">Upcoming</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+  <div class="prev">
+    @if (preview(); as p) {
+      <span>Will add:</span>
+      <span class="pill" [style.--c]="catColor(p.cat ?? 'work')"><i></i>{{ p.title || '…' }}</span>
+      <span class="pill"><mat-icon>event</mat-icon>{{ pretty(p.date) }}</span>
+      <span class="pill"><mat-icon>schedule</mat-icon>{{ p.allDay ? 'All day' : timeLabel(p.start) + ' – ' + timeLabel(p.end) }}</span>
+      @if (p.repeat !== 'none') { <span class="pill"><mat-icon>repeat</mat-icon>{{ repeatLabel(p.repeat, p.date) }}</span> }
+      @if (p.location) { <span class="pill"><mat-icon>location_on</mat-icon>{{ p.location }}</span> }
+      <span>· Enter to add</span>
+    } @else {
+      <span>Type things like <b>Call with Maria tomorrow 3pm</b>, <b>Leave 24 Dec</b>, <b>Weekly review every monday 10-11am</b>, <b>Sam's birthday 12 Mar</b> or <b>Lunch fri 1pm &#64;Cafe Roma</b>. Click a day or time to add with details.</span>
+    }
+  </div>
+
+  <div class="main">
+    <aside class="side">
+      <button matButton="filled" class="newbtn" (click)="store.newEvent(store.cursor())"><mat-icon>add</mat-icon>New event</button>
+
+      <div class="mini">
+        <div class="mh">
+          <span style="flex: 1">{{ miniTitle() }}</span>
+          <button matIconButton (click)="miniShift(-1)" aria-label="Previous month"><mat-icon>chevron_left</mat-icon></button>
+          <button matIconButton (click)="miniShift(1)" aria-label="Next month"><mat-icon>chevron_right</mat-icon></button>
+        </div>
+        <div class="mg">
+          @for (w of miniWeekdays(); track $index) { <span class="mw">{{ w }}</span> }
+          @for (c of miniCells(); track c.d) {
+            <button class="md" [class.out]="!c.inMonth" [class.today]="c.d === store.today()" [class.inr]="c.inRange" [class.dot]="c.busy"
+                    (click)="store.go(c.d)" [attr.aria-label]="pretty(c.d)">{{ +c.d.slice(8) }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="sec">
+        <h4>Show</h4>
+        @for (c of CATS; track c.id) {
+          <div class="catrow">
+            <mat-checkbox [checked]="!hidden().has(c.id)" (change)="store.toggleCat(c.id)" [style.--mat-checkbox-selected-icon-color]="c.color" [style.--mat-checkbox-selected-focus-icon-color]="c.color" [style.--mat-checkbox-selected-hover-icon-color]="c.color">{{ c.label }}</mat-checkbox>
+            @if (counts().get(c.id); as n) { <span class="n">{{ n }}</span> }
+          </div>
+        }
+        <h4 style="margin-top: 12px">Also show</h4>
+        <mat-checkbox [checked]="store.settings().showHolidays" (change)="store.patchSettings({ showHolidays: $event.checked })">Holidays</mat-checkbox>
+        <mat-checkbox [checked]="store.settings().showTasks" (change)="store.patchSettings({ showTasks: $event.checked })">Due dates from My Tasks{{ store.tasks().length ? ' (' + store.tasks().length + ')' : '' }}</mat-checkbox>
+      </div>
+
+      @if (store.leave(); as l) {
+        <div class="sec">
+          <h4>Leave in {{ l.year }}</h4>
+          <div class="leave"><b>{{ l.working }}</b> working day{{ l.working === 1 ? '' : 's' }}<br><span style="font-size: 12px; color: var(--mat-sys-on-surface-variant)">{{ l.total }} calendar day{{ l.total === 1 ? '' : 's' }} marked as "Leave &amp; days off"</span></div>
+        </div>
+      }
+
+      <div class="sec">
+        <h4>Tools</h4>
+        <button matButton class="tool" (click)="store.dialog.set('count')"><mat-icon>calculate</mat-icon>Count days &amp; working days</button>
+        <button matButton class="tool" (click)="store.dialog.set('offs')"><mat-icon>celebration</mat-icon>Holidays &amp; days off</button>
+      </div>
+    </aside>
+
+    <section class="view">
+      @switch (store.view()) {
+        @case ('month') { <app-cal-month /> }
+        @case ('agenda') { <app-cal-agenda /> }
+        @default { <app-cal-time-grid /> }
+      }
+    </section>
+  </div>
+
+  @if (store.alerts().length) {
+    <div class="alerts" role="alert">
+      @for (a of store.alerts(); track a.key) {
+        <div class="alert" [style.--c]="catColor(a.ev.cat)" (click)="store.dismiss(a.key); store.go(a.occ); store.edit(a.ev, a.occ)">
+          <mat-icon style="color: var(--c)">notifications_active</mat-icon>
+          <div style="flex: 1; min-width: 0"><b>{{ a.title }}</b><span>{{ a.when }}{{ a.ev.location ? ' · ' + a.ev.location : '' }}</span></div>
+          <button matIconButton (click)="$event.stopPropagation(); store.dismiss(a.key)" aria-label="Dismiss"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+    </div>
+  }
+  @if (store.draft()) { <app-cal-editor (click)="store.draft.set(null)" /> }
+  @if (store.dialog()) { <app-cal-dialogs (click)="store.dialog.set(null)" /> }
+</div>

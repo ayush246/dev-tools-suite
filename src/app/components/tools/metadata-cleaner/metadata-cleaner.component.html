@@ -1,0 +1,147 @@
+<div class="wrap">
+  <app-tool-header tool="/metadata-cleaner" subtitle="See and remove the hidden details in photos, Office files and PDFs before you share them">
+    <input #fileIn type="file" hidden multiple accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.pdf,image/*,application/pdf" (change)="addFiles(fileIn.files); fileIn.value = ''">
+    <button matButton (click)="example()"><mat-icon>science</mat-icon>Try an example</button>
+    @if (items().length) {
+      <button matButton (click)="clear()"><mat-icon>delete</mat-icon>Clear</button>
+    }
+    <button matButton="filled" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>{{ items().length ? 'Add files' : 'Open files' }}</button>
+    <button matIconButton (click)="optsOpen.set(!optsOpen())" [class.on]="optsOpen()" matTooltip="Options: choose what to remove"
+            aria-label="Options" [attr.aria-expanded]="optsOpen()"><mat-icon>tune</mat-icon></button>
+  </app-tool-header>
+
+  @if (optsOpen()) {
+    <section class="opts" aria-label="Options">
+      <div class="oh">
+        <b>Always removed:</b> photo location and camera details, author and company names, folder paths.
+        <button matIconButton class="ox" (click)="optsOpen.set(false)" matTooltip="Close options" aria-label="Close options"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="tgs">
+        <mat-slide-toggle [checked]="opts().acceptChanges" (change)="setOpt('acceptChanges', $event.checked)" matTooltip="Word: deleted text is truly removed, and the document reads as it currently looks">Accept tracked changes</mat-slide-toggle>
+        <mat-slide-toggle [checked]="opts().comments" (change)="setOpt('comments', $event.checked)" matTooltip="Word, Excel and PowerPoint comments, and the list of people who wrote them">Remove comments</mat-slide-toggle>
+        <mat-slide-toggle [checked]="opts().docInfo" (change)="setOpt('docInfo', $event.checked)" matTooltip="These often keep old or internal names like “draft — do not share”">Clear title and keywords</mat-slide-toggle>
+        <mat-slide-toggle [checked]="opts().pdfMarkup" (change)="setOpt('pdfMarkup', $event.checked)" matTooltip="Sticky notes, highlights and drawings. Links and form fields stay">Remove PDF notes</mat-slide-toggle>
+        <mat-slide-toggle [checked]="opts().pdfAttachments" (change)="setOpt('pdfAttachments', $event.checked)" matTooltip="Files attached inside a PDF">Remove files inside PDFs</mat-slide-toggle>
+      </div>
+    </section>
+  }
+
+  <main class="main">
+    @if (!items().length) {
+      <div class="start">
+        <button class="drop" type="button" (click)="fileIn.click()">
+          <mat-icon class="big">cleaning_services</mat-icon>
+          <strong>Drop the photos or documents you want to share</strong>
+          <span>or click to choose them. You'll get a clean copy to download.</span>
+          <span class="types">Photos (JPG, PNG, WebP) · Word · Excel · PowerPoint · PDF</span>
+        </button>
+        <div class="checks">
+          <h3>What gets removed</h3>
+          <ul>
+            <li><mat-icon>location_on</mat-icon>Where a photo was taken, and on which phone</li>
+            <li><mat-icon>person</mat-icon>Author, editor and company names</li>
+            <li><mat-icon>comment</mat-icon>Comments and tracked changes in Office files</li>
+            <li><mat-icon>picture_as_pdf</mat-icon>Notes and attached files inside PDFs</li>
+          </ul>
+        </div>
+        <p class="lock"><mat-icon class="ic-16">lock</mat-icon>Files stay on this computer and are never uploaded.
+          <button class="link" type="button" (click)="example()">Try an example</button></p>
+      </div>
+    } @else {
+      <div class="sumbar">
+        @if (busy()) { <mat-spinner diameter="18"></mat-spinner><span>Working…</span> }
+        @else if (totals().removed) { <mat-icon class="ok">check_circle</mat-icon><span><b>{{ totals().removed }}</b> hidden detail{{ totals().removed === 1 ? '' : 's' }} removed from {{ ready().length }} file{{ ready().length === 1 ? '' : 's' }}</span> }
+        @else { <mat-icon class="ok">check_circle</mat-icon><span>Nothing needed removing.</span> }
+        <span class="grow"></span>
+        @if (ready().length > 1) {
+          <button matButton="filled" [disabled]="busy() || zipping()" (click)="downloadAll()"><mat-icon>download</mat-icon>Download all (.zip)</button>
+        }
+      </div>
+      <div class="cards">
+        @for (i of items(); track i.id) {
+          <article class="card">
+            <div class="ch">
+              <mat-icon class="kind">{{ KIND_ICON[i.report?.kind ?? 'other'] }}</mat-icon>
+              <div class="ct">
+                <div class="cn" [title]="i.name">{{ i.name }}</div>
+                <div class="cm">{{ KIND_LABEL[i.report?.kind ?? 'other'] }} · {{ fmt(i.size) }}@if (i.example) { · example file }</div>
+              </div>
+              @switch (i.status) {
+                @case ('reading') { <span class="st"><mat-spinner diameter="16"></mat-spinner>Reading…</span> }
+                @case ('cleaning') { <span class="st"><mat-spinner diameter="16"></mat-spinner>Cleaning…</span> }
+                @case ('error') { <span class="st bad"><mat-icon class="ic-18">error</mat-icon>Couldn't clean</span> }
+                @default {
+                  @if (i.cleaned) {
+                    <button matButton="filled" class="dl" (click)="download(i)"><mat-icon>download</mat-icon>Download cleaned copy</button>
+                  } @else if (i.report?.cleanable) {
+                    <span class="st good"><mat-icon class="ic-18">check_circle</mat-icon>Nothing hidden</span>
+                  } @else {
+                    <span class="st warn"><mat-icon class="ic-18">block</mat-icon>Not supported</span>
+                  }
+                }
+              }
+              <button matIconButton (click)="remove(i.id)" matTooltip="Remove from list" aria-label="Remove from list"><mat-icon>close</mat-icon></button>
+            </div>
+
+            @if (i.status === 'error') {
+              <p class="reason">{{ i.error }}</p>
+            } @else if (i.report && !i.report.cleanable) {
+              <p class="reason">{{ i.report.reason }}</p>
+            } @else if (i.report) {
+              @if (i.report.gps) {
+                <div class="gps">
+                  <mat-icon>location_on</mat-icon>
+                  <div>
+                    <b>This photo shows where it was taken.</b>
+                    <span>{{ i.report.gps.lat.toFixed(5) }}, {{ i.report.gps.lon.toFixed(5) }} — anyone with the original file can find this place on a map.@if (i.cleaned) { The cleaned copy no longer has it. }</span>
+                  </div>
+                </div>
+              }
+              @if (i.status === 'done') {
+                @if (removedCount(i)) {
+                  <p class="line"><mat-icon class="ok">check_circle</mat-icon>
+                    <span>Removed {{ removedCount(i) }} hidden detail{{ removedCount(i) === 1 ? '' : 's' }}: {{ summary(i) }}.</span></p>
+                } @else if (!i.rows?.length) {
+                  <p class="line"><mat-icon class="ok">check_circle</mat-icon><span>No hidden details found. It's fine to share as it is.</span></p>
+                }
+                @if (leftRows(i).length) {
+                  <p class="line"><mat-icon class="wn">warning</mat-icon>
+                    <span>{{ leftRows(i).length }} detail{{ leftRows(i).length === 1 ? ' was' : 's were' }} left in because an option is off.
+                      <button class="link" type="button" (click)="optsOpen.set(true)">Options</button></span></p>
+                }
+              }
+              @for (n of i.report.notes; track $index) {
+                <p class="note"><mat-icon class="ic-16">{{ n.startsWith('Black boxes') ? 'warning' : 'visibility' }}</mat-icon><span>{{ n }}</span></p>
+              }
+              @if (i.rows?.length) {
+                <button class="more" type="button" (click)="toggleRows(i.id)" [attr.aria-expanded]="open().has(i.id)">
+                  <mat-icon>{{ open().has(i.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_right' }}</mat-icon>
+                  {{ open().has(i.id) ? 'Hide details' : 'Show all details (' + i.rows!.length + ')' }}
+                </button>
+                @if (open().has(i.id)) {
+                  <div class="fields" role="table" [attr.aria-label]="'Hidden details in ' + i.name">
+                    @for (r of i.rows; track $index) {
+                      <div class="fr" role="row" [class.hi]="r.risk === 'high'">
+                        <span class="fl" role="cell">{{ r.label }}@if (r.note) { <mat-icon class="ic-16 nt" [matTooltip]="r.note">info</mat-icon> }</span>
+                        <span class="fv" role="cell" [title]="r.value">{{ r.value }}</span>
+                        <span class="fs" role="cell">
+                          @if (i.status !== 'done') {
+                            <span class="tag">…</span>
+                          } @else if (r.removed) { <span class="tag rm">Removed</span> }
+                          @else if (r.keep) { <span class="tag kp" [matTooltip]="r.note ?? ''">Kept</span> }
+                          @else { <span class="tag st2" matTooltip="Turned off in Options">Still there</span> }
+                        </span>
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            }
+          </article>
+        }
+      </div>
+    }
+  </main>
+
+  <app-drop-zone message="Drop to see what's hidden. Nothing is uploaded" (files)="addFiles($event)" />
+</div>

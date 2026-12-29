@@ -1,0 +1,4 @@
+<div class="hl-back" #back aria-hidden="true">@for (s of segs; track $index) {<span [class]="s.cls">{{ s.text }}</span>}<span> </span></div>
+<textarea #ta class="hl-ta" spellcheck="false" autocomplete="off" [attr.aria-label]="label" [placeholder]="placeholder" [attr.rows]="rows"
+  [value]="value" (input)="onInput($event)" (scroll)="sync()" (keydown)="onKeydown($event)"
+  (keyup)="emitCaret()" (click)="emitCaret()" (select)="emitCaret()" (focus)="emitCaret()" (paste)="pasted.emit()"></textarea>

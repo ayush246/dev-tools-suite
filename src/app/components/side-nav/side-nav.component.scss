@@ -1,0 +1,19 @@
+:host { display: block; box-sizing: border-box; width: 248px; flex-shrink: 0; overflow-y: auto; background: var(--mat-sys-surface-container); border-right: 1px solid var(--mat-sys-outline-variant); }
+nav { padding: 8px 0 16px; }
+ul { margin: 0 0 8px; padding: 0; list-style: none; }
+a, button {
+  position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-height: 32px; border: none; background: none;
+  font: 400 14px/20px var(--app-font); text-align: left; text-decoration: none; color: var(--mat-sys-on-surface-variant);
+}
+a:hover, button:hover { color: var(--mat-sys-on-surface); background: var(--mat-sys-surface-container-high); }
+a:focus-visible, button:focus-visible { outline-offset: -2px; }
+.top { gap: 12px; min-height: 36px; padding: 4px 12px 4px 16px; font-weight: 500; color: var(--mat-sys-on-surface); }
+.top mat-icon { color: var(--app-icons); }
+.top span { flex: 1; min-width: 0; }
+.top i { font-size: 12px; font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); }
+.arrow { margin-left: -4px; transition: transform 120ms ease; }
+[aria-expanded=true] .arrow { transform: rotate(90deg); }
+li a { padding: 4px 12px 4px 46px; scroll-margin: 48px; }
+.on, .on:hover { font-weight: 500; color: var(--app-pill-selected-text); background: var(--app-pill-selected-bg); }
+.on mat-icon { color: inherit; }
+.on::before, .in::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--app-accent); }

@@ -1,0 +1,137 @@
+<div class="wrap">
+  @let ready = !problem() && !!preview().length && !busy();
+  <app-tool-header tool="/fake-data" subtitle="Get a list of made-up people, orders or staff for testing, training or demos. Nobody in it is real.">
+    <button matButton (click)="copy()" [disabled]="!ready" matTooltip="Copy, then paste into Excel or Google Sheets"><mat-icon>content_copy</mat-icon>Copy</button>
+    <button matButton="outlined" [matMenuTriggerFor]="dl" [disabled]="!ready"><mat-icon>expand_more</mat-icon>Other formats</button>
+    <button matButton="filled" (click)="download('xlsx')" [disabled]="!ready"><mat-icon>download</mat-icon>Download Excel</button>
+    <mat-menu #dl>
+      <button mat-menu-item (click)="download('csv')"><mat-icon>table</mat-icon>CSV (opens in any spreadsheet)</button>
+      <button mat-menu-item (click)="download('json')"><mat-icon>code</mat-icon>JSON (for developers)</button>
+      <button mat-menu-item (click)="download('sql')"><mat-icon>database</mat-icon>SQL (for databases)</button>
+    </mat-menu>
+  </app-tool-header>
+
+  <div class="body">
+    <aside class="setup">
+      <section class="card">
+        <h3><i>1</i>What do you need?</h3>
+        <div class="sets">
+          @for (p of PRESETS; track p.id) {
+            <button class="set" [class.on]="current() === p.id" [attr.aria-pressed]="current() === p.id" (click)="preset(p.id)"><mat-icon class="ic-24">{{ p.icon }}</mat-icon><span><b>{{ p.label }}</b>{{ p.about }}</span></button>
+          }
+        </div>
+        @if (before()) { <p class="undo">Your columns were replaced. <button matButton (click)="undo()"><mat-icon>undo</mat-icon>Bring them back</button></p> }
+        @else { <button matButton class="own" (click)="startEmpty()"><mat-icon>add</mat-icon>Or build your own list</button> }
+      </section>
+
+      <section class="card">
+        <h3><i>2</i>How many, and from where?</h3>
+        <div class="row">
+          <mat-button-toggle-group [value]="rows()" (change)="pickRows($event.value)" hideSingleSelectionIndicator aria-label="Number of rows">
+            @for (n of COUNTS; track n) { <mat-button-toggle [value]="n">{{ n | num }}</mat-button-toggle> }
+          </mat-button-toggle-group>
+          <label class="hint">or <input #rowsIn class="in num rows" type="number" min="1" [max]="MAX_ROWS" [value]="rows()" (change)="setRows(rowsIn)" aria-label="Number of rows" /> rows</label>
+        </div>
+        <mat-button-toggle-group class="country" [value]="country()" (change)="setCountry($event.value)" hideSingleSelectionIndicator aria-label="Country">
+          @for (c of COUNTRIES; track c.id) { <mat-button-toggle [value]="c.id">{{ c.label }}</mat-button-toggle> }
+        </mat-button-toggle-group>
+      </section>
+
+      <section class="card">
+        <h3><i>3</i>Columns <span class="hint">click one to change it</span></h3>
+        <div class="fields" cdkDropList (cdkDropListDropped)="drop($event)">
+          @for (f of fields(); track f.id; let i = $index) {
+            @let t = TYPE.get(f.type)!;
+            <div class="field" cdkDrag cdkDragLockAxis="y" [class.open]="openId() === f.id">
+              <div class="fhead">
+                <mat-icon class="ic-18 grip" cdkDragHandle matTooltip="Drag to change the order">drag_indicator</mat-icon>
+                <button class="fbtn" (click)="openId.set(openId() === f.id ? 0 : f.id)" [attr.aria-expanded]="openId() === f.id">
+                  <mat-icon class="ic-18">{{ ICONS[f.type] }}</mat-icon><b>{{ headings()[i] }}</b><span>{{ sample(i, f) }}</span>
+                </button>
+                <button matIconButton matTooltip="Remove" [attr.aria-label]="'Remove ' + headings()[i]" (click)="remove(f)"><mat-icon>close</mat-icon></button>
+              </div>
+              @if (openId() === f.id) {
+                <div class="edit">
+                  <label>Heading <input class="in" [value]="f.name" (input)="patch(f, { name: $any($event.target).value })" [placeholder]="headings()[i]" /></label>
+                  @switch (t.option) {
+                    @case ('range') { <label>Between <span><input class="in num" type="number" [value]="f.a" (input)="patch(f, { a: $any($event.target).value })" aria-label="Lowest" /> and <input class="in num" type="number" [value]="f.b" (input)="patch(f, { b: $any($event.target).value })" aria-label="Highest" /></span></label> }
+                    @case ('days') {
+                      <label>Dates <select class="in" [value]="period(f)" (change)="setPeriod(f, $any($event.target).value)">@for (p of PERIODS; track p.label) { <option [value]="p.label" [selected]="period(f) === p.label">{{ p.label }}</option> }<option value="custom" [selected]="period(f) === 'custom'">Other…</option></select></label>
+                      @if (period(f) === 'custom') { <label>Days <span><input class="in num" type="number" [value]="f.a" (input)="patch(f, { a: $any($event.target).value })" aria-label="From day" /> to <input class="in num" type="number" [value]="f.b" (input)="patch(f, { b: $any($event.target).value })" aria-label="To day" /></span></label><p class="hint">0 is today, -7 is a week ago, 7 is a week from now.</p> }
+                    }
+                    @case ('list') { <label>Choices <input class="in" [value]="f.a" (input)="patch(f, { a: $any($event.target).value })" placeholder="One, Two, Three" /></label><p class="hint">Put a comma between choices. Each row gets one at random.</p> }
+                    @case ('text') { <label>Text <input class="in" [value]="f.a" (input)="patch(f, { a: $any($event.target).value })" /></label> }
+                    @case ('prefix') { <label>Starts with <input class="in" [value]="f.a" (input)="patch(f, { a: $any($event.target).value })" /></label> }
+                  }
+                  <label>Leave blank <span><input #blankIn class="in num" type="number" min="0" max="100" [value]="f.blank" (change)="setBlank(f, blankIn)" /> % of rows</span></label>
+                </div>
+              }
+            </div>
+          } @empty { <p class="hint">No columns yet.</p> }
+        </div>
+        <button matButton="outlined" (click)="openPicker()"><mat-icon>add</mat-icon>Add columns</button>
+      </section>
+
+      <button matButton class="own" (click)="more.set(!more())" [attr.aria-expanded]="more()"><mat-icon>{{ more() ? 'expand_less' : 'expand_more' }}</mat-icon>More settings</button>
+      @if (more()) {
+        <section class="card edit">
+          <label>List number <input #seedIn class="in" type="number" min="1" [value]="seed()" (change)="setSeed(seedIn)" /></label>
+          <p class="hint">Each number gives its own list. Share it with someone who has the same settings and they get the same people. Dates count from today.</p>
+          <label>File name <input class="in" [value]="table()" (input)="table.set($any($event.target).value)" spellcheck="false" /></label>
+          <p class="hint">Also used as the table name in SQL.</p>
+        </section>
+      }
+    </aside>
+
+    <section class="card out">
+      <div class="row">
+        <h3>Preview</h3>
+        @if (preview().length) { <span class="hint">{{ rows() > PREVIEW ? 'First ' + PREVIEW + ' of ' + count() + '. The download has all of them.' : count() }}</span> }
+        <span class="sp"></span>
+        <button matButton (click)="shuffle()" matTooltip="Same columns, different people"><mat-icon>casino</mat-icon>Different people</button>
+        <button matButton [matMenuTriggerFor]="viewAs"><mat-icon>visibility</mat-icon>View: {{ format() === 'table' ? 'table' : format().toUpperCase() }}</button>
+        <mat-menu #viewAs>
+          <button mat-menu-item (click)="format.set('table')">Table</button><button mat-menu-item (click)="format.set('csv')">CSV</button>
+          <button mat-menu-item (click)="format.set('json')">JSON</button><button mat-menu-item (click)="format.set('sql')">SQL</button>
+        </mat-menu>
+      </div>
+      @if (problem(); as p) { <p class="note bad"><mat-icon class="ic-18">error</mat-icon>{{ p }}</p> }
+      @if (failed()) { <p class="note bad"><mat-icon class="ic-18">error</mat-icon>The names for this country could not be loaded. <button matButton (click)="load(country())">Try again</button></p> }
+      @else if (!fields().length) {
+        <div class="none"><mat-icon class="ic-48">playlist_add</mat-icon><b>Your list is empty</b><span>Pick a ready-made list on the left, or add the columns you want.</span><button matButton="filled" (click)="openPicker()"><mat-icon>add</mat-icon>Add columns</button></div>
+      }
+      @else if (format() === 'table') {
+        <div class="tbl"><table>
+          <thead><tr>@for (f of fields(); track f.id; let i = $index) { <th [class.r]="isNumber(preview()[0]?.[i] ?? null)"><span><mat-icon class="ic-16">{{ ICONS[f.type] }}</mat-icon>{{ headings()[i] }}</span></th> }</tr></thead>
+          <tbody>@for (r of preview(); track $index) {
+            <tr>@for (f of fields(); track f.id; let i = $index) {
+              <td [class.r]="isNumber(r[i])">@if (r[i] === null) { <em>blank</em> } @else if (f.type === 'status') { <span class="pill" [class]="tone(r[i])">{{ r[i] }}</span> } @else { {{ display(f.type, r[i]) }} }</td>
+            }</tr>
+          }</tbody>
+        </table></div>
+      } @else { <pre>{{ text() }}</pre> }
+      @if (realPhones()) { <p class="note"><mat-icon class="ic-18">warning</mat-icon><span><b>Please don't call or message these phone numbers.</b> They are random, but one could belong to a real person.</span></p> }
+    </section>
+  </div>
+
+  @if (picking()) {
+    <div class="shade" (click)="picking.set(false)"></div>
+    <div class="picker card" role="dialog" aria-modal="true" aria-label="Add columns">
+      <div class="row">
+        <h3>Add columns</h3><span class="hint">Click to add, click again to remove</span><span class="sp"></span>
+        <input class="in" [value]="find()" (input)="find.set($any($event.target).value)" placeholder="Search, e.g. phone" aria-label="Search columns" />
+        <button matButton="filled" (click)="picking.set(false)">Done{{ fields().length ? ' (' + fields().length + ')' : '' }}</button>
+      </div>
+      <div class="plist">
+        @for (g of choices(); track g.label) {
+          <h4>{{ g.label }}</h4>
+          <div class="pgrid">
+            @for (x of g.types; track x.id) {
+              <button class="set" [class.on]="used().has(x.id)" [attr.aria-pressed]="used().has(x.id)" (click)="togglePick(x.id)"><mat-icon class="ic-20">{{ used().has(x.id) ? 'check' : ICONS[x.id] }}</mat-icon><span><b>{{ x.label }}</b>{{ examples().get(x.id) }}</span></button>
+            }
+          </div>
+        } @empty { <p class="hint">Nothing matches. Try "My own list" to make your own choices.</p> }
+      </div>
+    </div>
+  }
+</div>

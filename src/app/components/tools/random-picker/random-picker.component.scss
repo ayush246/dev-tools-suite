@@ -1,0 +1,19 @@
+@use '../shared/tool';
+.side .card { gap: 12px; } .side .jobs { gap: 8px; }
+.stage { flex-direction: row; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; min-height: 280px; text-align: center; }
+.stage > .hint { flex-basis: 100%; }
+.wait { width: 48px; height: 48px; font-size: 48px; color: var(--mat-sys-outline); }
+.winner { padding: 16px 32px; border-radius: 12px; font-size: 40px; line-height: 48px; font-weight: 500; overflow-wrap: anywhere; color: var(--app-on-accent); background: var(--app-accent); }
+.winner.many { padding: 8px 16px; font-size: 20px; line-height: 28px; }
+.rolling { opacity: 0.6; }
+.teams { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; text-align: left; }
+.team { padding: 16px; border-radius: 12px; background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); }
+.team ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 24px; overflow-wrap: anywhere; }
+.dice { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.die { display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; box-sizing: border-box; width: 88px; height: 88px; padding: 12px; border-radius: 16px; background: var(--app-accent); }
+.die.n { display: grid; grid-template-columns: 1fr; font-size: 32px; font-weight: 500; color: var(--app-on-accent); }
+.die i { width: 16px; height: 16px; border-radius: 999px; } .die i.dot { background: var(--app-on-accent); }
+.sum { flex-basis: 100%; font-size: 32px; line-height: 40px; font-weight: 500; } .sum span { font-size: 14px; font-weight: 400; color: var(--mat-sys-on-surface-variant); }
+.coin { display: grid; place-items: center; width: 160px; height: 160px; border-radius: 999px; font-size: 24px; font-weight: 500; color: var(--app-on-accent); background: var(--app-accent); }
+.coin.tails { color: var(--app-accent-ink); background: none; box-shadow: inset 0 0 0 4px var(--app-accent); }
+.past { margin: 0; padding-left: 24px; font-size: 14px; line-height: 24px; overflow-wrap: anywhere; color: var(--mat-sys-on-surface-variant); }

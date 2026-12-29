@@ -1,0 +1,109 @@
+<div class="wrap">
+  <app-tool-header tool="/screen-recorder" subtitle="Record a tab, window or screen for bug repros, then trim it and save as video or GIF."></app-tool-header>
+
+  <div class="body">
+    <main class="stage">
+      @if (!canRecord) {
+        <div class="err">This browser can't record the screen. Use Chrome, Edge or Firefox on a desktop computer.</div>
+      } @else if (phase === 'idle') {
+        <div class="opt">
+          <span class="label">Sound</span>
+          <mat-button-toggle-group [value]="audio" (change)="setAudio($event.value)" hideSingleSelectionIndicator aria-label="Sound">
+            <mat-button-toggle value="none">None</mat-button-toggle>
+            <mat-button-toggle value="system" matTooltip="Sound from the tab or screen you share"><mat-icon class="ic-16">desktop_windows</mat-icon> Tab audio</mat-button-toggle>
+            <mat-button-toggle value="mic" matTooltip="Narrate with your microphone"><mat-icon class="ic-16">mic</mat-icon> Microphone</mat-button-toggle>
+            <mat-button-toggle value="both">Both</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        <div class="opt">
+          <span class="label">Countdown</span>
+          <mat-button-toggle-group [value]="countdownSec" (change)="setCountdown($event.value)" hideSingleSelectionIndicator aria-label="Countdown">
+            <mat-button-toggle [value]="0">Off</mat-button-toggle>
+            <mat-button-toggle [value]="3">3 s</mat-button-toggle>
+            <mat-button-toggle [value]="5">5 s</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+        <button matButton="filled" class="lg rec wide" (click)="start()"><mat-icon>radio_button_checked</mat-icon> Start recording</button>
+        @if (error) { <div class="err">{{ error }}</div> }
+        <div class="hint">
+          The browser asks what to share. Pick a <b>tab</b> to record just the app under test; tab audio only works when sharing a tab or (on Windows) the whole screen.
+          Saves as {{ mimeLabel }}. Recordings stay in memory until you download them.
+        </div>
+      } @else if (phase === 'countdown') {
+        <div class="big">{{ countdownLeft }}</div>
+        <div class="hint">Recording starts in {{ countdownLeft }}… Switch to the window you're recording.</div>
+        <button matButton="outlined" (click)="cancelCountdown()">Cancel</button>
+      } @else if (phase === 'recording' || phase === 'paused') {
+        <div class="row"><span class="dot" [class.paused]="phase === 'paused'"></span><span class="label">{{ phase === 'paused' ? 'Paused' : 'Recording' }}</span></div>
+        <div class="big">{{ fmtTime(elapsed) }}</div>
+        <div class="row">
+          <button matButton="outlined" class="lg" (click)="togglePause()"><mat-icon>{{ phase === 'paused' ? 'play_arrow' : 'pause' }}</mat-icon> {{ phase === 'paused' ? 'Resume' : 'Pause' }}</button>
+          <button matButton="filled" class="lg rec" (click)="stop()"><mat-icon>stop</mat-icon> Stop</button>
+        </div>
+        <div class="hint">You can also stop from the browser's "Stop sharing" bar.</div>
+      } @else if (phase === 'review' && current) {
+        <div class="review">
+          <video #player [src]="current.url" controls (loadedmetadata)="onMeta()"></video>
+          <div class="name">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput [value]="current.name" (input)="current.name = $any($event.target).value" aria-label="File name" spellcheck="false">
+            </mat-form-field>
+            <span class="meta">{{ fmtTime(current.duration) }} · {{ current.width }}×{{ current.height }} · {{ fmtSize(current.blob.size) }}</span>
+          </div>
+
+          <div>
+            <mat-slider class="trim" min="0" [max]="current.duration" step="0.01">
+              <input matSliderStartThumb [value]="trimStart" (valueChange)="setTrim('start', $event)" aria-label="Trim start">
+              <input matSliderEndThumb [value]="trimEnd" (valueChange)="setTrim('end', $event)" aria-label="Trim end">
+            </mat-slider>
+            <div class="trimrow">
+              <mat-icon class="ic-16">content_cut</mat-icon>
+              Keep <b>{{ fmtPrecise(trimStart) }}</b> – <b>{{ fmtPrecise(trimEnd) }}</b> ({{ fmtTime(trimEnd - trimStart) }})
+              <button matButton (click)="trimToPlayhead('start')">Start at playhead</button>
+              <button matButton (click)="trimToPlayhead('end')">End at playhead</button>
+              @if (trimmed) { <button matButton (click)="resetTrim()">Reset</button> }
+            </div>
+          </div>
+
+          @if (busy) {
+            <div class="busy">
+              <span>{{ busy }}</span><mat-progress-bar mode="determinate" [value]="progress * 100"></mat-progress-bar>
+              <button matButton="outlined" (click)="cancelBusy()">Cancel</button>
+            </div>
+          } @else {
+            <div class="row" style="justify-content: flex-start;">
+              <button matButton="filled" (click)="saveVideo()"><mat-icon>download</mat-icon> {{ trimmed ? 'Save trimmed .' : 'Save .' }}{{ current.ext }}</button>
+              <span class="gifopt">
+                <button matButton="outlined" (click)="saveGif()" [matTooltip]="gifTitle"><mat-icon>movie</mat-icon> Save GIF</button>
+                <mat-form-field class="dense" appearance="outline" subscriptSizing="dynamic">
+                  <mat-select [value]="gifWidth" (selectionChange)="gifWidth = $event.value" aria-label="GIF width">@for (w of [480, 720, 960]; track w) { <mat-option [value]="w">{{ w }} px</mat-option> }</mat-select>
+                </mat-form-field>
+                <mat-form-field class="dense" appearance="outline" subscriptSizing="dynamic">
+                  <mat-select [value]="gifFps" (selectionChange)="gifFps = $event.value" aria-label="GIF frame rate">@for (f of [6, 10, 15]; track f) { <mat-option [value]="f">{{ f }} fps</mat-option> }</mat-select>
+                </mat-form-field>
+              </span>
+              <button matButton="outlined" (click)="saveFrame()" matTooltip="Save the frame at the playhead as PNG"><mat-icon>photo_camera</mat-icon> Frame</button>
+              <button matButton="outlined" (click)="toBugReport()" matTooltip="Attach this recording (and the current frame) to a new bug report"><mat-icon>bug_report</mat-icon> Bug report</button>
+              <span style="flex: 1;"></span>
+              <button matButton="outlined" (click)="phase = 'idle'"><mat-icon style="color: #d93025">radio_button_checked</mat-icon> New recording</button>
+            </div>
+          }
+          @if (trimmed && !busy) { <div class="hint" style="text-align: left;"><mat-icon class="ic-14" style="vertical-align: -2px;">info</mat-icon> Saving a trimmed video replays the clip once to re-record it ({{ fmtTime(trimEnd - trimStart) }}).</div> }
+          @if (error) { <div class="err">{{ error }}</div> }
+        </div>
+      }
+    </main>
+
+    <aside class="list">
+      <div class="lh"><span class="label">This session</span></div>
+      @for (r of recordings; track r.id) {
+        <div class="item" [class.on]="r === current && phase === 'review'" (click)="open(r)">
+          <mat-icon class="ic-16">videocam</mat-icon>
+          <div class="t"><div>{{ r.name }}</div><small>{{ fmtTime(r.duration) }} · {{ fmtSize(r.blob.size) }} @if (!r.saved) {<span class="unsaved">· not saved</span>}</small></div>
+          <button matIconButton (click)="$event.stopPropagation(); remove(r)" matTooltip="Discard" aria-label="Discard"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+      @if (!recordings.length) { <div class="empty">Recordings appear here until you close or reload the page.</div> }
+    </aside>
+  </div>
+</div>

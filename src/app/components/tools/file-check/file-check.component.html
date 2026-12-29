@@ -1,0 +1,187 @@
+<div class="wrap">
+  <app-tool-header tool="/file-check" subtitle="See what a file really is before you open it — nothing is opened, run or uploaded">
+    <input #fileIn type="file" hidden multiple (change)="addFiles(fileIn.files); fileIn.value = ''">
+    <button matButton (click)="example()"><mat-icon>science</mat-icon>Try an example</button>
+    @if (items().length) {
+      <button matButton (click)="clear()"><mat-icon>delete</mat-icon>Clear</button>
+    }
+    <button matButton="filled" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>Check files</button>
+  </app-tool-header>
+
+  @if (!items().length) {
+    <div class="empty">
+      <div class="start">
+        <button class="drop" type="button" (click)="fileIn.click()">
+          <mat-icon class="big">upload_file</mat-icon>
+          <strong>Drop the file you were sent here</strong>
+          <span>or click to choose it. You can also paste it with Ctrl+V.</span>
+        </button>
+        <div class="checks">
+          <h3>What it checks</h3>
+          <ul>
+            <li><mat-icon>badge</mat-icon>Fake names like “invoice.pdf.exe”</li>
+            <li><mat-icon>terminal</mat-icon>Programs pretending to be documents</li>
+            <li><mat-icon>code</mat-icon>Office files with hidden code that runs</li>
+            <li><mat-icon>password</mat-icon>Risky PDFs, ZIP files and fake sign-in pages</li>
+          </ul>
+        </div>
+        <p class="note"><mat-icon class="ic-16">lock</mat-icon>The file stays on this computer. It is never opened, run or uploaded.
+          <button class="link" type="button" (click)="example()">Try an example</button></p>
+      </div>
+    </div>
+  } @else {
+    <div class="body">
+      <aside class="list" aria-label="Checked files">
+        <div class="sum">
+          @if (counts().danger) { <span class="pill danger"><mat-icon class="ic-16">dangerous</mat-icon>{{ counts().danger }} dangerous</span> }
+          @if (counts().warn) { <span class="pill warn"><mat-icon class="ic-16">warning</mat-icon>{{ counts().warn }} be careful</span> }
+          @if (counts().ok) { <span class="pill ok"><mat-icon class="ic-16">check_circle</mat-icon>{{ counts().ok }} look{{ counts().ok === 1 ? 's' : '' }} safe</span> }
+        </div>
+        <div class="rows" role="listbox" aria-label="Files">
+          @for (i of items(); track i.id) {
+            <div class="row" role="option" tabindex="0" [attr.aria-selected]="sel()?.id === i.id" [class.on]="sel()?.id === i.id"
+                 (click)="select(i.id)" (keydown.enter)="select(i.id)">
+              @if (i.status === 'reading') {
+                <mat-spinner diameter="22"></mat-spinner>
+              } @else if (i.status === 'error') {
+                <mat-icon class="v err">error</mat-icon>
+              } @else {
+                <mat-icon class="v" [class]="'v ' + verdictOf(i)!.cls">{{ verdictOf(i)!.icon }}</mat-icon>
+              }
+              <div class="ri">
+                <div class="rn" [title]="safeName(i.name)">{{ safeName(i.name) }}</div>
+                <div class="rm">
+                  @if (i.report) { {{ verdictOf(i)!.label }} · {{ i.report.type.label }} } @else if (i.error) { {{ i.error }} } @else { Checking… }
+                </div>
+              </div>
+              <button matIconButton class="rx" (click)="remove(i.id, $event)" matTooltip="Remove from list" aria-label="Remove from list"><mat-icon>close</mat-icon></button>
+            </div>
+          }
+        </div>
+      </aside>
+
+      <section class="detail" aria-live="polite">
+        @if (sel(); as s) {
+          @if (s.report; as r) {
+            <div class="banner" [class]="'banner ' + VERDICT[r.verdict].cls">
+              <mat-icon class="bi">{{ VERDICT[r.verdict].icon }}</mat-icon>
+              <div class="bt">
+                <div class="bv">{{ VERDICT[r.verdict].label }}</div>
+                <div class="bn">{{ safeName(s.name) }}</div>
+                <div class="bm">It is really: <b>{{ r.type.label }}</b></div>
+              </div>
+            </div>
+            @if (s.example) { <div class="exnote"><mat-icon class="ic-16">science</mat-icon>Example made for this demo: {{ s.example }}. It's harmless.</div> }
+
+            <div class="todo" [class]="'todo ' + VERDICT[r.verdict].cls">
+              <h3><mat-icon class="ic-20">checklist</mat-icon>What to do</h3>
+              @switch (r.verdict) {
+                @case ('danger') {
+                  <ul>
+                    <li><b>Don't open it</b>, extract it or click anything inside.</li>
+                    <li>Delete the file and the email it came with. At work, tell your IT team first.</li>
+                    <li>Already opened it? Disconnect from the internet and run a virus scan. At work, call your IT team.</li>
+                  </ul>
+                }
+                @case ('warn') {
+                  <ul>
+                    <li>Only open it if you expected exactly this file.</li>
+                    <li>Unsure? Phone the sender on a number you already have.</li>
+                    <li>Never click “Enable content” or “Enable macros”.</li>
+                  </ul>
+                }
+                @default {
+                  <ul>
+                    <li>No warning signs. Still, only open files you expected.</li>
+                    <li>Odd email around it? Check it in the Suspicious Email Checker.</li>
+                  </ul>
+                }
+              }
+            </div>
+
+            <h3>Why</h3>
+            <ul class="finds">
+              @for (f of r.findings; track $index; let k = $index) {
+                @if (k < 3 || moreOpen()) {
+                  <li [class]="'f ' + f.level">
+                    <mat-icon class="fi">{{ LEVEL_ICON[f.level] }}</mat-icon>
+                    <div>
+                      <div class="ft">{{ f.title }}</div>
+                      @if (f.detail) { <div class="fd">{{ f.detail }}</div> }
+                      @if (f.items?.length && f.plain) {
+                        <ul class="plain">@for (x of f.items; track $index) { <li>{{ x }}</li> }</ul>
+                      } @else if (f.items?.length) {
+                        <div class="chips">
+                          @for (x of f.items!.slice(0, 3); track $index) { <code>{{ safeName(x) }}</code> }
+                          @if (f.items!.length > 3) { <span class="more-n">+{{ f.items!.length - 3 }} more</span> }
+                        </div>
+                      }
+                    </div>
+                  </li>
+                }
+              }
+            </ul>
+            @if (r.findings.length > 3) {
+              <button matButton class="expander" (click)="moreOpen.set(!moreOpen())">
+                <mat-icon>{{ moreOpen() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}</mat-icon>
+                {{ moreOpen() ? 'Show fewer reasons' : 'Show ' + (r.findings.length - 3) + ' more reason' + (r.findings.length - 3 === 1 ? '' : 's') }}
+              </button>
+            }
+
+            <div class="it">
+              <button class="it-head" type="button" (click)="itOpen.set(!itOpen())" [attr.aria-expanded]="itOpen()">
+                <mat-icon>{{ itOpen() ? 'keyboard_arrow_down' : 'keyboard_arrow_right' }}</mat-icon>
+                <span>Technical details</span><span class="muted">file type, size, fingerprint{{ r.zip ? ', ZIP contents' : '' }}{{ techNotes(r).length ? ', technical names' : '' }}</span>
+              </button>
+              @if (itOpen()) {
+                <div class="it-body">
+                  <dl class="facts">
+                    <dt>Real type</dt><dd>{{ r.type.label }}</dd>
+                    <dt>Size</dt><dd>{{ fmt(s.size) }}</dd>
+                    @if (r.ext) { <dt>Name ends in</dt><dd>.{{ r.ext }}</dd> }
+                    @if (techNotes(r).length) {
+                      <dt>Technical names</dt>
+                      <dd>@for (t of techNotes(r); track t) { <code>{{ t }}</code> }</dd>
+                    }
+                  </dl>
+
+                  @if (s.sha) {
+                    <h4>Fingerprint (SHA-256)</h4>
+                    <div class="sha">
+                      <code>{{ s.sha }}</code>
+                      <button matButton (click)="copySha(s.sha)"><mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>{{ copied() ? 'Copied' : 'Copy' }}</button>
+                    </div>
+                    <p class="hint">You can look this up on a virus-scanning website to see if the file is known to be harmful. The file itself stays here.</p>
+                  }
+
+                  @if (r.zip; as z) {
+                    <h4>Inside the ZIP <span class="muted">({{ z.total }} file{{ z.total === 1 ? '' : 's' }}{{ z.partial ? ', list may be incomplete' : '' }})</span></h4>
+                    <div class="zip">
+                      @for (e of z.rows; track $index) {
+                        @if (!e.dir) {
+                          <div class="zr" [class.risky]="e.risky">
+                            <mat-icon class="ic-16">{{ e.risky ? 'error' : e.encrypted ? 'lock' : 'draft' }}</mat-icon>
+                            <span class="zn" [title]="safeName(e.name)">{{ safeName(e.name) }}</span>
+                            @if (e.encrypted) { <span class="tag">password</span> }
+                            <span class="zs">{{ fmt(e.size) }}</span>
+                          </div>
+                        }
+                      }
+                      @if (z.rows.length < z.total) { <div class="zr muted">…and {{ z.total - z.rows.length }} more</div> }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          } @else if (s.status === 'error') {
+            <div class="banner warn"><mat-icon class="bi">error</mat-icon><div class="bt"><div class="bv">Couldn't check this file</div><div class="bn">{{ s.error }}</div></div></div>
+          } @else {
+            <div class="loading"><mat-spinner diameter="32"></mat-spinner>Checking {{ safeName(s.name) }}…</div>
+          }
+        }
+      </section>
+    </div>
+  }
+
+  <app-drop-zone message="Drop to check. Nothing is opened or uploaded" (files)="addFiles($event)" />
+</div>

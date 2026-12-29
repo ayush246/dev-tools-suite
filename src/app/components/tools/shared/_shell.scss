@@ -1,0 +1,5 @@
+// The frame of every tool: fills its pane, header on top, content below.
+:host { display: flex; flex-direction: column; height: 100%; }
+.wrap { position: relative; display: flex; flex-direction: column; height: 100%; color: var(--mat-sys-on-surface); background: var(--mat-sys-surface); }
+.sp, .spacer { flex: 1; }
+.done { color: var(--app-green-ink) !important; }

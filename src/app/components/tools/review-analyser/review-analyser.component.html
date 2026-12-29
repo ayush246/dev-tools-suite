@@ -1,0 +1,62 @@
+<div class="wrap">
+  <app-tool-header tool="/review-analyser" subtitle="See what customers praise and complain about most">
+    @if (table()) {
+      <button matButton (click)="close()"><mat-icon>close</mat-icon>Close file</button>
+      <button matButton="filled" (click)="download()" [disabled]="!report()?.reviews?.length"><mat-icon>download</mat-icon>Download Excel</button>
+    } @else { <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+  @if (!table()) {
+    <div class="start"><app-file-drop icon="reviews" heading="Drop your downloaded reviews here" hint="An Excel or CSV file from a shop, app store, travel site or survey, with one review on each row." [accept]="ACCEPT" [busy]="busy()" [error]="error()" (file)="open($event)">
+      <textarea rows="2" (paste)="onPaste($event)" placeholder="Or paste reviews here, one on each line" aria-label="Paste reviews"></textarea>
+    </app-file-drop>
+      <app-tool-guide [steps]="['Download reviews from a website, app store or survey.', 'Drop the file here, or paste the reviews.', 'Click a topic to read what people said.']" [gets]="[['priority_high', 'What to fix first'], ['favorite', 'What customers love'], ['calendar_month', 'Whether it\'s getting better each month']]">
+        <svg viewBox="0 0 240 110" width="240"><g fill="#f5a623"><path d="m20 6 3.5 7.2 8 1.1-5.8 5.5 1.4 7.9-7.1-3.8-7.1 3.8 1.4-7.9-5.8-5.5 8-1.1z"/><path d="m50 6 3.5 7.2 8 1.1-5.8 5.5 1.4 7.9-7.1-3.8-7.1 3.8 1.4-7.9-5.8-5.5 8-1.1z"/><path d="m80 6 3.5 7.2 8 1.1-5.8 5.5 1.4 7.9-7.1-3.8-7.1 3.8 1.4-7.9-5.8-5.5 8-1.1z"/><path d="m110 6 3.5 7.2 8 1.1-5.8 5.5 1.4 7.9-7.1-3.8-7.1 3.8 1.4-7.9-5.8-5.5 8-1.1z"/></g><path d="m140 6 3.5 7.2 8 1.1-5.8 5.5 1.4 7.9-7.1-3.8-7.1 3.8 1.4-7.9-5.8-5.5 8-1.1z" fill="#5c6068"/><g fill="#ffb4ab"><rect x="70" y="42" width="58" height="12" rx="3"/><rect x="96" y="62" width="32" height="12" rx="3"/><rect x="112" y="82" width="16" height="12" rx="3"/></g><g fill="#7fdb8a"><rect x="130" y="42" width="18" height="12" rx="3"/><rect x="130" y="62" width="46" height="12" rx="3"/><rect x="130" y="82" width="84" height="12" rx="3"/></g><g fill="#7a7f8b"><rect x="12" y="45" width="44" height="6" rx="3"/><rect x="12" y="65" width="56" height="6" rx="3"/><rect x="12" y="85" width="38" height="6" rx="3"/></g></svg>
+      </app-tool-guide></div>
+  } @else if (report(); as r) {
+    <div class="main">
+      <div class="top"><b class="file" [title]="name()">{{ name() }}</b>
+        @if (sheets().length > 1) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sheet</mat-label><mat-select [value]="sheet()" (selectionChange)="useSheet($event.value)">@for (s of sheets(); track $index) { <mat-option [value]="$index">{{ s.name }}</mat-option> }</mat-select></mat-form-field> }
+        @if (groups().length) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Store, product or source</mat-label><mat-select [value]="group()" (selectionChange)="group.set($event.value); reset()"><mat-option value="">All</mat-option>@for (g of groups(); track g) { <mat-option [value]="g">{{ g }}</mat-option> }</mat-select></mat-form-field> }
+        <span class="sp"></span><button matButton (click)="columns.set(!columns())" [attr.aria-expanded]="columns()"><mat-icon>view_column</mat-icon>Columns</button></div>
+      @if (columns()) { <section class="card cols">@for (f of FIELDS; track f.k) { <app-column-select [label]="f.label" none="Not in this file" [heads]="table()!.heads" [value]="cols()[f.k]" (pick)="setCol(f.k, $event)" /> }</section> }
+
+      @if (worst() || best()) { <div class="heads">
+        @if (worst(); as w) { <button class="verdict bad" (click)="pick(w.theme.id, -1)"><mat-icon class="ic-40">{{ w.theme.icon }}</mat-icon><span><b>Look at first: {{ low(w.theme.label) }}</b><span>{{ w.bad }} {{ w.bad === 1 ? 'customer' : 'customers' }} complained{{ w.good ? ', ' + w.good + ' praised it' : '' }}</span><q>{{ w.quotes.bad[0] }}</q></span></button> }
+        @if (best(); as b) { <button class="verdict ok" (click)="pick(b.theme.id, 1)"><mat-icon class="ic-40">{{ b.theme.icon }}</mat-icon><span><b>Customers love: {{ low(b.theme.label) }}</b><span>{{ b.good }} {{ b.good === 1 ? 'customer' : 'customers' }} praised it{{ b.bad ? ', ' + b.bad + ' complained' : '' }}</span><q>{{ b.quotes.good[0] }}</q></span></button> }
+      </div> }
+      <div class="tiles">
+        <div class="tile"><b>{{ n(r.reviews.length) }}</b><span>{{ r.reviews.length === 1 ? 'review' : 'reviews' }}</span></div>
+        @if (r.average != null) { <div class="tile"><b>{{ stars(r.average) }}</b><span>average rating</span></div> }
+        <button class="tile good" [class.on]="!theme() && feel() === 1" [disabled]="!r.good" (click)="mood(1)"><b>{{ n(r.good) }}</b><span>happy</span></button>
+        <button class="tile bad" [class.on]="!theme() && feel() === -1" [disabled]="!r.bad" (click)="mood(-1)"><b>{{ n(r.bad) }}</b><span>unhappy</span></button>
+        <div class="tile"><b>{{ n(r.mixed) }}</b><span>in between</span></div>
+      </div>
+
+      <div class="cols2">
+        <section class="card topics"><div class="legend"><h3>What customers talk about</h3><span class="sp"></span><i class="bad"></i>Complaints<i class="good"></i>Praise</div>
+          <p class="hint">Click a topic to read those reviews below.</p>
+          @for (t of r.themes; track t.theme.id) {
+            <button class="topic" [class.on]="theme() === t.theme.id" (click)="pick(t.theme.id)" [attr.aria-label]="t.theme.label + ': ' + t.bad + ' complaints, ' + t.good + ' praise'"><mat-icon class="ic-20">{{ t.theme.icon }}</mat-icon><span class="nm">{{ t.theme.label }}</span>
+              <span class="half left"><em>{{ t.bad || '' }}</em><i class="bad" [style.width.%]="(t.bad / most()) * 78"></i></span><span class="half"><i class="good" [style.width.%]="(t.good / most()) * 78"></i><em>{{ t.good || '' }}</em></span></button>
+          } @empty { <p class="hint">No known topics were mentioned.</p> }
+        </section>
+        <div class="stack">
+          @if (r.months.length > 1) { <section class="card"><h3>Month by month</h3><div class="tbl short"><table><thead><tr><th>Month</th><th class="r">Reviews</th>@if (r.average != null) { <th class="r">Rating</th> }<th class="r">Unhappy</th></tr></thead><tbody>@for (m of r.months; track m.month) { <tr><td>{{ month(m.month) }}</td><td class="r">{{ m.count }}</td>@if (r.average != null) { <td class="r">{{ stars(m.average) }}</td> }<td class="r">{{ m.bad }}</td></tr> }</tbody></table></div></section> }
+          @if (r.phrases.length) { <section class="card"><h3>Words that come up in complaints</h3><div class="chips">@for (p of r.phrases; track p.text) { <button [class.on]="find() === p.text" (click)="reset(); find.set(p.text)">{{ p.text }} <b>{{ p.n }}</b></button> }</div></section> }
+        </div>
+      </div>
+
+      <section class="card" id="review-list"><div class="top"><h3>{{ current()?.theme?.label ?? 'Reviews' }}</h3><span class="dim">{{ n(list().length) }} {{ list().length === 1 ? 'review' : 'reviews' }}</span>
+          @if (theme()) { <button matButton (click)="pick(theme(), -1)" [class.sel]="feel() === -1">Complaints</button><button matButton (click)="pick(theme(), 1)" [class.sel]="feel() === 1">Praise</button> }
+          @if (theme() || feel() || find()) { <button class="link" (click)="reset()">Show all</button> }<span class="sp"></span><input #q class="in find" type="search" [value]="find()" (input)="find.set(q.value)" placeholder="Search the reviews" aria-label="Search the reviews"></div>
+        @for (x of list().slice(0, limit()); track x.row) {
+          <article><mat-icon class="ic-20" [class.good]="x.feel > 0" [class.bad]="x.feel < 0" [attr.aria-label]="x.feel > 0 ? 'Happy' : x.feel < 0 ? 'Unhappy' : 'In between'">{{ face(x) }}</mat-icon>
+            <div><p>{{ x.text || 'Rating only, with nothing written.' }}</p><p class="dim">@if (x.rating != null) { {{ stars(x.rating) }} · }{{ x.date ? dmy(x.date) + ' · ' : '' }}{{ x.group ? x.group + ' · ' : '' }}Row {{ x.row }}@for (m of x.mentions; track m.theme) { @if (m.tone) { <span class="mark" [class.good]="m.tone > 0" [class.bad]="m.tone < 0"><mat-icon class="ic-12">{{ m.tone > 0 ? 'add' : 'remove' }}</mat-icon>{{ label(m.theme) }}</span> } }</p></div></article>
+        } @empty { <p class="hint">No reviews here.</p> }
+        @if (list().length > limit()) { <button matButton (click)="limit.set(limit() + 50)">Show more ({{ n(list().length - limit()) }} left)</button> }
+      </section>
+      <p class="hint">Topics are found by looking for everyday English words, not by AI. It misses sarcasm, most other languages and unusual wording, so read the reviews behind a number before acting on it.</p>
+    </div>
+  }
+  @if (!table()) { <app-drop-zone message="Drop your reviews file" (files)="open($event[0])" /> }
+</div>

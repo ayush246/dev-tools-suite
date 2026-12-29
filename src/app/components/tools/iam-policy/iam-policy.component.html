@@ -1,0 +1,65 @@
+<div class="wrap">
+  <app-tool-header tool="/iam-policy" [subtitle]="subtitle()">
+    @if (report()) {
+      <button matButton="outlined" [class.ok]="copied()" (click)="copyReport()" matTooltip="Copy findings and explanations as Markdown (Jira, GitHub, Confluence)">
+        <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>{{ copied() ? 'Copied' : 'Copy review' }}
+      </button>
+    }
+    @if (text()) { <button matIconButton (click)="clear()" matTooltip="Clear" aria-label="Clear"><mat-icon>close</mat-icon></button> }
+  </app-tool-header>
+
+  <div class="body" [class.split]="hasResult()">
+    <div class="left">
+      <div class="hint">
+        @if (!text()) {
+          <span>Paste an IAM, S3 bucket, KMS, SQS/SNS or role trust policy — or security-group JSON from <code>aws ec2 describe-security-groups</code>, or lines like <code>tcp 22 0.0.0.0/0</code>.</span>
+          <button matButton="outlined" (click)="pasteClipboard()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+        }
+        <span>{{ text() ? 'Examples:' : 'Try:' }}</span>
+        @for (e of EXAMPLES; track e.label) { <button matButton (click)="load(e.text)">{{ e.label }}</button> }
+      </div>
+      <textarea #input [value]="text()" (input)="setText($any($event.target).value)" spellcheck="false" aria-label="Policy or security group"
+                placeholder='{ "Version": "2012-10-17", "Statement": [ … ] }'></textarea>
+      @if (result(); as r) {
+        @if (r.kind === 'error') { <div class="err"><mat-icon class="ic-16">error</mat-icon>{{ r.message }}</div> }
+      }
+      <div class="note">Runs entirely in your browser — nothing is sent to AWS or anywhere else. Account IDs and ARNs stay on this page.</div>
+    </div>
+
+    @if (result(); as r) {
+      @if (r.kind === 'policy') {
+        <div class="right" #right>
+          <div class="meta">
+            <span class="pill">{{ TYPE[r.result.type] }}</span>
+            <span>{{ r.result.statements.length }} {{ r.result.statements.length === 1 ? 'statement' : 'statements' }}</span>
+            @if (r.result.version) { <span>· Version {{ r.result.version }}</span> }
+            @if (r.docs.length > 1) {
+              <span>· {{ r.docs.length }} policies found:</span>
+              <mat-form-field class="which dense" appearance="outline" subscriptSizing="dynamic">
+                <mat-select [value]="r.pick" (selectionChange)="pick.set($event.value)" aria-label="Which policy">
+                  @for (d of r.docs; track $index) { <mat-option [value]="$index">{{ d.source }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+            }
+          </div>
+          <app-iam-findings [findings]="r.result.findings" [score]="r.result.score" title="Policy review" (goto)="goto($event)" />
+          <h3>What each statement does</h3>
+          @for (s of r.result.statements; track s.index) {
+            <app-iam-statement [id]="'iam-st-' + s.index" [stmt]="s" [findings]="byStmt(r.result.findings, s.index)" [flash]="flashed() === s.index" />
+          }
+        </div>
+      } @else if (r.kind === 'sg') {
+        <div class="right">
+          <div class="meta">
+            <span class="pill">Security group rules</span>
+            <span>{{ r.result.rules.length }} rules{{ r.result.groups > 1 ? ' in ' + r.result.groups + ' groups' : '' }}</span>
+          </div>
+          <app-iam-findings [findings]="r.result.findings" [score]="r.result.score" title="Security group review" [jump]="false" />
+          <h3>Rules</h3>
+          <app-iam-sg-rules [rules]="r.result.rules" [multi]="r.result.groups > 1" />
+        </div>
+      }
+    }
+  </div>
+  <app-drop-zone message="Drop a policy JSON file" (files)="openFile($event[0])" />
+</div>

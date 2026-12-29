@@ -1,0 +1,4 @@
+@let label = t.theme() === 'dark' ? 'Use light theme' : 'Use dark theme';
+<button matIconButton type="button" (click)="t.toggle()" [attr.aria-label]="label" [matTooltip]="label">
+  <mat-icon>{{ t.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+</button>

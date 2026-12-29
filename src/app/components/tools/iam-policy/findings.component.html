@@ -1,0 +1,29 @@
+<div class="sum">
+  <div class="score" [class.good]="score() >= 90" [class.mid]="score() >= 60 && score() < 90" [class.bad]="score() < 60" title="100 minus 25 per high, 10 per medium, 3 per low">
+    {{ score() }}<small>/100</small>
+  </div>
+  <div class="what"><b>{{ title() }}</b><span>{{ verdict() }}</span></div>
+  <div class="chips" role="group" aria-label="Filter findings by severity">
+    @for (s of SEVS; track s) {
+      <button class="chip" [class.on]="filter() === s" [disabled]="!count()[s]" (click)="filter.set(filter() === s ? null : s)">
+        <i [class]="s"></i>{{ count()[s] }} {{ s }}
+      </button>
+    }
+  </div>
+</div>
+@if (shown().length) {
+  <ul>
+    @for (f of shown(); track $index) {
+      <li [class]="f.sev">
+        <div class="body">
+          <span class="sev" [class]="f.sev">{{ f.sev }}</span><b>{{ f.title }}</b>
+          <div>{{ f.detail }}</div>
+          @if (f.fix) { <div class="fix">{{ f.fix }}</div> }
+        </div>
+        @if (f.stmt && jump()) { <button class="go" (click)="goto.emit(f.stmt)">Statement {{ f.stmt }}</button> }
+      </li>
+    }
+  </ul>
+} @else if (!findings().length) {
+  <div class="none">No issues found.</div>
+}

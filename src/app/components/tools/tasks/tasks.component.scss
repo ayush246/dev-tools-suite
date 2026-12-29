@@ -1,0 +1,57 @@
+@use '../shared/shell';
+h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 20px; color: var(--mat-sys-on-surface); }
+app-tool-header p { font-size: 12px; color: var(--mat-sys-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+app-tool-header p b { font-weight: 500; color: var(--mat-sys-error); }
+.find { display: flex; align-items: center; gap: 6px; width: 240px; height: 40px; padding: 0 12px; border-radius: 16px; background: var(--mat-sys-surface-container-high); border: 1px solid transparent; }
+.find:focus-within { border-color: var(--mat-sys-primary); }
+.find input { flex: 1; min-width: 0; height: 100%; font: 14px inherit; color: var(--mat-sys-on-surface); background: transparent; border: none; outline: none; }
+.main { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px; }
+.side { width: 232px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.li { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 12px; cursor: pointer; font: 500 14px inherit; text-align: left; color: var(--mat-sys-on-surface); background: transparent; border: none; flex-shrink: 0; }
+.li:hover { background: var(--mat-sys-surface-container-high); }
+.li.on { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+.li mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--lc); }
+.li span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li .n { font-size: 12px; font-weight: 500; color: var(--mat-sys-on-surface-variant); }
+.li .n.late { min-width: 20px; padding: 0 6px; border-radius: 6px; text-align: center; line-height: 20px; color: var(--mat-sys-on-error); background: var(--mat-sys-error); }
+.sh { margin: 16px 12px 4px; font-size: 12px; font-weight: 500; color: var(--mat-sys-on-surface-variant); }
+.note { margin: auto 12px 0; padding-top: 16px; font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); }
+.note a { color: var(--app-accent-ink); cursor: pointer; text-decoration: underline; }
+.center { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.lhd { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.lhd h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; color: var(--mat-sys-on-surface); }
+.lhd .sub { margin-top: 2px; font-size: 14px; color: var(--mat-sys-on-surface-variant); }
+.prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.prog .bar { width: 180px; height: 6px; border-radius: 8px; overflow: hidden; background: var(--mat-sys-surface-container-highest); }
+.prog .bar i { display: block; height: 100%; border-radius: 8px; background: var(--app-green); transition: width .3s; }
+.add { flex-shrink: 0; padding: 6px 8px 8px 16px; border-radius: 16px; background: var(--mat-sys-surface-container); border: 1px solid var(--mat-sys-outline-variant); }
+.add:focus-within { border-color: var(--mat-sys-primary); box-shadow: 0 0 0 1px var(--mat-sys-primary); }
+.ar { display: flex; align-items: center; gap: 8px; height: 44px; }
+.ar > mat-icon { color: var(--app-accent-ink); }
+.ar input { flex: 1; min-width: 0; height: 100%; font: 16px inherit; color: var(--mat-sys-on-surface); background: transparent; border: none; outline: none; }
+.ar input::placeholder { color: var(--mat-sys-on-surface-variant); }
+.opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-left: 32px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font: 500 12px inherit; white-space: nowrap; color: var(--mat-sys-on-surface-variant); background: transparent; border: 1px solid var(--mat-sys-outline-variant); }
+.chip:hover { background: var(--mat-sys-surface-container-highest); }
+.chip.set { color: var(--mat-sys-on-surface); border-color: transparent; background: var(--mat-sys-surface-container-highest); }
+.chip mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.tip { margin-left: auto; padding-right: 6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+.menu-in { margin: 4px 12px 8px; width: 200px; height: 36px; padding: 0 12px; border-radius: 6px; font: 14px inherit; color: var(--mat-sys-on-surface); background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); outline: none; }
+.content { flex: 1; min-height: 0; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+.grp { margin-bottom: 16px; }
+.gh { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; font-weight: 500; color: var(--mat-sys-on-surface); }
+.gh.late { color: var(--mat-sys-error); }
+.gh.today { color: var(--app-warn-ink); }
+.gh .n { font-weight: 400; color: var(--mat-sys-on-surface-variant); }
+.gh::after { content: ''; flex: 1; height: 1px; background: var(--mat-sys-outline-variant); }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 460px; margin: 48px auto; text-align: center; font-size: 14px; line-height: 20px; color: var(--mat-sys-on-surface-variant); }
+.empty .big { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 999px; background: color-mix(in srgb, var(--ec) 14%, transparent); }
+.empty .big mat-icon { font-size: 32px; width: 36px; height: 36px; color: var(--ec); }
+.empty b { font-size: 16px; color: var(--mat-sys-on-surface); }
+.ex { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 6px; }
+.ex button { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; cursor: pointer; text-align: left; font: 14px inherit; color: var(--mat-sys-on-surface); background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); border: 1px solid var(--mat-sys-outline-variant); }
+.ex button:hover { border-color: var(--mat-sys-primary); }
+.ex span { margin-left: auto; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
+app-task-detail { width: 400px; flex-shrink: 0; }
+@container (max-width: 1060px) { app-task-detail { position: absolute; right: 12px; top: 72px; bottom: 12px; z-index: 4; box-shadow: var(--mat-sys-level4); } }
+@container (max-width: 1000px) { .side { width: 64px; } .li span:nth-child(2), .li .n:not(.late), .sh, .note { display: none; } }

@@ -1,0 +1,49 @@
+@if (view() === 'fields') {
+  @if (fields().length) {
+    <div class="info">Fields where something sensitive was found. Change how a single field is handled here; Options sets the defaults for each kind of data.</div>
+    <table class="rows">
+      <thead><tr><th>Field</th><th>Found</th><th class="num">Masked</th><th>Replace with</th></tr></thead>
+      <tbody>
+        @for (f of fields(); track f.path) {
+          <tr>
+            <td><code>{{ f.path }}</code></td>
+            <td>
+              @if (f.det) { <span class="kind">{{ label(f.det) }}</span> }
+              @else { <span class="kind txt" title="Found inside longer text; only those parts are replaced">in text: {{ inText(f.inText) }}</span> }
+            </td>
+            <td class="num">{{ f.masked }} / {{ f.values }}</td>
+            <td>
+              <mat-form-field class="rule dense" [class.set]="rule(f.path) !== 'auto'" appearance="outline" subscriptSizing="dynamic">
+                <mat-select [value]="rule(f.path)" (selectionChange)="state.setRule(f.path, $event.value)" [attr.aria-label]="'How to replace ' + f.path">
+                  <mat-option value="auto">Auto · {{ autoLabel(f.det) }}</mat-option>
+                  @for (st of STRATEGIES; track st.id) { <mat-option [value]="st.id">{{ st.label }}{{ f.det ? '' : ' (whole value)' }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <div class="info">No sensitive fields found. Check Options for the kinds of data to look for, or add your own field names there.</div>
+  }
+} @else {
+  @if (!revealed()) {
+    <div class="warn"><mat-icon class="ic-18">warning</mat-icon>
+      <div>This shows the <b>real values</b> next to their replacements, to help you check the result or match records later.
+        It is kept in memory only and is gone when you clear or close the tab. Don't screenshot or share it.<br>
+        <button matButton="outlined" class="btn" (click)="revealed.set(true)"><mat-icon>visibility</mat-icon>Show {{ mapping().length.toLocaleString() }} replacements</button>
+      </div>
+    </div>
+  } @else {
+    <table class="rows">
+      <thead><tr><th>Kind</th><th>Original</th><th>Masked</th><th class="num">Times</th></tr></thead>
+      <tbody>
+        @for (m of mapping(); track $index) {
+          <tr><td><span class="kind">{{ label(m.det) }}</span></td><td><code class="orig">{{ m.original }}</code></td><td><code class="new">{{ m.masked }}</code></td><td class="num">{{ m.count }}</td></tr>
+        }
+      </tbody>
+    </table>
+    @if (mapping().length >= 5000) { <div class="info">Showing the first 5,000.</div> }
+  }
+}

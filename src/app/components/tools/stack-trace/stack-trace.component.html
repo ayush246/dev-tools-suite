@@ -1,0 +1,142 @@
+<div class="wrap">
+  <app-tool-header tool="/stack-trace" [subtitle]="subtitle()">
+    @if (reading()) {
+      <mat-form-field class="pkg" appearance="outline" subscriptSizing="dynamic" matTooltip="Frames from this package are highlighted as your code; everything else is folded. Leave empty to guess.">
+        <mat-label>Your code</mat-label>
+        <input matInput [value]="pkgInput()" [placeholder]="guessed() || 'com.yourcompany'" (input)="setPkg($any($event.target).value)" spellcheck="false" aria-label="Your package prefix" />
+      </mat-form-field>
+      <button matButton="outlined" [matMenuTriggerFor]="copyMenu"><mat-icon>content_copy</mat-icon>Copy</button>
+      <mat-menu #copyMenu xPosition="before">
+        <button mat-menu-item class="mi" (click)="copy('summary')"><span>Root cause summary<small>3 lines: what, where, meaning</small></span></button>
+        <button mat-menu-item class="mi" (click)="copy('clean')"><span>Trace — your code only<small>framework frames shown as counts</small></span></button>
+        <button mat-menu-item class="mi" (click)="copy('md')"><span>Markdown<small>for GitHub, Notepad, Slack</small></span></button>
+        <button mat-menu-item class="mi" (click)="copy('jira')"><span>Jira<small>wiki markup with a code block</small></span></button>
+        <button mat-menu-item class="mi" (click)="copy('raw')">Original trace</button>
+      </mat-menu>
+      <button matIconButton (click)="edit()" matTooltip="Edit the pasted text" aria-label="Edit"><mat-icon>edit</mat-icon></button>
+    }
+    <button matIconButton (click)="fileIn.click()" matTooltip="Open a log or text file" aria-label="Open file"><mat-icon>upload_file</mat-icon></button>
+    @if (text()) { <button matIconButton (click)="clear()" matTooltip="Clear and start over" aria-label="Clear"><mat-icon>close</mat-icon></button> }
+    <input #fileIn type="file" hidden accept=".log,.txt,.out,.err,text/plain" (change)="openFile(fileIn)" />
+  </app-tool-header>
+
+  @if (!reading()) {
+    <div class="src">
+      <div class="hint">
+        Paste a Java stack trace or a chunk of log — the root cause and your own code are picked out for you. Or
+        <button matButton="outlined" (click)="pasteClipboard()"><mat-icon>content_paste_go</mat-icon>Paste</button>
+        <button matButton="outlined" (click)="fileIn.click()"><mat-icon>upload_file</mat-icon>Open file</button>
+        <button matButton (click)="load(SAMPLE)"><mat-icon>star_shine</mat-icon>Try an example</button>
+      </div>
+      <textarea #input [value]="text()" (input)="text.set($any($event.target).value); error.set('')" (paste)="onPaste($event)"
+                placeholder="java.lang.NullPointerException: …&#10;	at com.yourcompany.Service.method(Service.java:42)&#10;	…" spellcheck="false" aria-label="Stack trace"></textarea>
+      @if (error()) { <div class="err"><mat-icon class="ic-16">error</mat-icon>{{ error() }}</div> }
+      @else if (text().trim()) { <div class="hint"><button matButton="filled" (click)="load(text())">Read trace</button><span>Ctrl+Enter</span></div> }
+    </div>
+  } @else {
+    <div class="body">
+      @if (groups().length > 1) {
+        <div class="side">
+          <h4>{{ traces().length }} traces · {{ groups().length }} different problems</h4>
+          @for (g of groups(); track g.sig; let i = $index) {
+            <button class="gi" [class.cur]="i === sel()" (click)="pick(i)" [matTooltip]="g.traces.length + ' times'">
+              <span class="n">×{{ g.traces.length }}</span>
+              <div style="min-width: 0">
+                <b>{{ simple(root(g.traces[0]).cls) }}</b>
+                <span>{{ whereShort(g.traces[0]) }}</span>
+              </div>
+            </button>
+          }
+        </div>
+      }
+      @if (cur(); as t) {
+        <div class="main">
+          @if (t.context) { <p class="ctx" [title]="t.context">{{ t.context }}</p> }
+          @let r = root(t);
+          @let yf = yours(t);
+          @let h = hint(r);
+          <div class="root">
+            <div class="lbl">Root cause</div>
+            <div class="exname">{{ simple(r.cls) }}</div>
+            <div class="expkg">{{ pkg(r.cls) }}</div>
+            @if (r.message) { <pre class="msg">{{ r.message }}</pre> }
+            <div class="where">
+              @if (yf) {
+                <mat-icon class="ic-16">code</mat-icon> In your code at <code>{{ label(yf) }}</code>
+                <button matButton class="dense" (click)="copyText(yf.cls + '.' + yf.method + '(' + (yf.file ?? '') + (yf.line != null ? ':' + yf.line : '') + ')', 'Copied the location')">Copy</button>
+              } @else {
+                No frames from your code — set “Your code” above if it was not detected.
+              }
+            </div>
+            @if (h) {
+              <div class="meaning">
+                <div class="t"><mat-icon class="ic-16" style="color: var(--app-warn-ink)">lightbulb</mat-icon>{{ h.title }}</div>
+                @if (h.text && h.text !== r.message) { <p>{{ h.text }}</p> }
+                <ul>@for (c of h.check; track c) { <li>{{ c }}</li> }</ul>
+              </div>
+            }
+          </div>
+
+          @if (t.chain.length > 1) {
+            <div class="steps">
+              What happened, outermost first:
+              @for (e of t.chain; track $index; let last = $last) {
+                <button matButton="outlined" class="dense" [class.rc]="e === r" (click)="scrollTo($index)">{{ simple(e.cls) }}</button>
+                @if (!last) { <mat-icon class="ic-14">chevron_right</mat-icon> }
+              }
+            </div>
+          } @else { <div class="steps">Call stack, most recent call first:</div> }
+
+          @for (e of t.chain; track $index; let ei = $index) {
+            <div class="ex" [id]="'st-ex-' + ei">
+              <div class="exh">
+                <span class="k" [class.rc]="e === r">{{ e === r ? 'Root cause' : e.kind === 'top' ? 'Thrown' : e.kind === 'cause' ? 'Caused by' : 'Suppressed' }}</span>
+                <b>{{ simple(e.cls) }}</b> <span class="expkg">{{ pkg(e.cls) }}</span>
+                @if (e.message && e !== r) { <pre class="msg">{{ e.message }}</pre> }
+              </div>
+              @for (s of segs(e); track $index) {
+                @switch (s.type) {
+                  @case ('frame') {
+                    <div class="fr" [class.app]="s.kind === 'app'" [title]="s.frame.raw">
+                      @if (s.kind === 'app') { <span class="you">yours</span> }
+                      <span class="m">{{ pkgShort(s.frame.cls) }}<b>{{ simple(s.frame.cls) }}.{{ s.frame.method }}</b></span>
+                      <span class="loc">{{ loc(s.frame) }}</span>
+                      <button matIconButton class="cp dense" (click)="copyText(s.frame.raw.replace('at ', ''), 'Copied the frame')" matTooltip="Copy frame" aria-label="Copy frame"><mat-icon>content_copy</mat-icon></button>
+                    </div>
+                  }
+                  @case ('fold') {
+                    @let k = ei + ':' + s.start;
+                    <button class="fr fold" (click)="toggle(k)" [attr.aria-expanded]="isOpen(k)">
+                      <mat-icon class="ic-14">{{ isOpen(k) ? 'keyboard_arrow_down' : 'chevron_right' }}</mat-icon>
+                      <span class="m">{{ s.frames.length }} framework frames · {{ s.names.join(', ') }}</span>
+                    </button>
+                    @if (isOpen(k)) {
+                      @for (f of s.frames; track $index) {
+                        <div class="fr sub" [title]="f.raw"><span class="m">{{ pkgShort(f.cls) }}{{ simple(f.cls) }}.{{ f.method }}</span><span class="loc">{{ loc(f) }}</span></div>
+                      }
+                    }
+                  }
+                  @case ('repeat') {
+                    @let k = ei + ':r' + s.start;
+                    <button class="fr fold" (click)="toggle(k)" [attr.aria-expanded]="isOpen(k)">
+                      <mat-icon class="ic-14">repeat</mat-icon>
+                      <span class="m">{{ s.frames.length }} {{ s.frames.length === 1 ? 'frame' : 'frames' }} repeated {{ s.times }} times — endless recursion?</span>
+                    </button>
+                    @if (isOpen(k)) {
+                      @for (f of s.frames; track $index) {
+                        <div class="fr sub" [class.app]="kindOf(f) === 'app'" [title]="f.raw"><span class="m">{{ pkgShort(f.cls) }}<b>{{ simple(f.cls) }}.{{ f.method }}</b></span><span class="loc">{{ loc(f) }}</span></div>
+                      }
+                    }
+                  }
+                }
+              }
+              @if (e.more) { <div class="fr more">… {{ e.more }} more frames, the same as in the exception above</div> }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <app-drop-zone message="Drop a log file to read it" (files)="readDropped($event[0])" />
+</div>
