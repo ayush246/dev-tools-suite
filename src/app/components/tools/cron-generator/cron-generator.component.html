@@ -23,7 +23,7 @@
         >
       </div>
       @if (!valid && expr.trim()) {
-        <div class="problem">Invalid expression — expected 5 space-separated fields (minute hour day month weekday)</div>
+        <div class="problem">This isn't a valid schedule. Use 5 parts with spaces between them (minute, hour, day, month, weekday), each within its range.</div>
       }
       @if (valid && description) {
         <div class="meaning">{{ description }}</div>
@@ -83,7 +83,7 @@
         }
       </div>
     } @else if (valid && expr.trim()) {
-      <div class="none">No upcoming runs found in the next 400 days.</div>
+      <div class="none">This never happens. Check the day and month.</div>
     }
 
   </div>

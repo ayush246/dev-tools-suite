@@ -12,7 +12,7 @@ th, td {
 thead th { position: sticky; top: 0; z-index: 2; text-align: left; font-weight: 500; background: var(--app-solid-raised); user-select: none; padding: 0 4px 0 12px; }
 .hc { display: flex; align-items: center; gap: 6px; height: 100%; }
 .hl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.badge { flex-shrink: 0; font: 500 10px/16px var(--app-mono); padding: 0 4px; border-radius: 6px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); }
+.badge { flex-shrink: 0; font: 500 10px/16px var(--app-mono); padding: 0 4px; border-radius: var(--app-r-xs); color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); }
 .hb { --mat-icon-button-state-layer-size: 24px; --mat-icon-button-icon-size: 16px; --mat-icon-button-icon-color: var(--mat-sys-on-surface-variant); }
 .hb.on { --mat-icon-button-icon-color: var(--mat-sys-on-surface); background: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent); }
 .sorted { color: var(--app-accent-ink); display: flex; }
@@ -28,11 +28,11 @@ td.ed::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px
 td.key { color: var(--app-blue-ink); font-family: var(--app-mono); font-size: 12px; }
 .null { color: var(--mat-sys-outline); font-style: italic; }
 .date { color: var(--app-data-teal); }
-.bool { font: 500 12px/16px var(--app-mono); padding: 1px 8px; border-radius: 6px; }
+.bool { font: 500 12px/16px var(--app-mono); padding: 1px 8px; border-radius: var(--app-r-xs); }
 .bool.t { color: var(--app-green-ink); background: var(--app-green-container); }
 .bool.f { color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); }
 .chip {
-  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; border: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--app-r-xs); border: none; cursor: pointer;
   font-size: 12px; color: var(--app-data-purple); background: var(--app-data-purple-container);
 }
 .chip.obj { color: var(--app-data-cyan); background: var(--app-data-cyan-container); }
@@ -53,4 +53,4 @@ input.edit {
 .status button { flex-shrink: 0; }
 .status .ok { --mat-button-outlined-label-text-color: var(--app-green); }
 .status .danger { --mat-button-outlined-label-text-color: var(--mat-sys-error); }
-kbd { padding: 0 4px; border-radius: 6px; font: 12px var(--app-mono); background: var(--mat-sys-surface-container-high); border: 1px solid var(--mat-sys-outline-variant); }
+kbd { padding: 0 4px; border-radius: var(--app-r-xs); font: 12px var(--app-mono); background: var(--mat-sys-surface-container-high); border: 1px solid var(--mat-sys-outline-variant); }

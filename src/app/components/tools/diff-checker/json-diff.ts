@@ -7,6 +7,7 @@
  *  - formatLines(): JSON.stringify(v, null, 2) output, one entry per line, each tagged with its path
  *  - diffLines():   Myers line diff → side-by-side rows with intra-line highlights
  */
+import { toJson } from '../../../lib/json';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type PathSeg = string | number;
@@ -21,13 +22,13 @@ type Op = '=' | '-' | '+';
 
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const isObj = (v: unknown): v is Record<string, Json> => v !== null && typeof v === 'object' && !Array.isArray(v);
-const kindOf = (v: Json) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+const kindOf = (v: Json) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'bigint' ? 'number' : typeof v);
 
 /** JSON with keys sorted at every level: a canonical form for equality and sorting. */
 export function stableStringify(v: Json): string {
   if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
   if (isObj(v)) return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
-  return JSON.stringify(v);
+  return toJson(v);
 }
 
 export function deepEqual(a: Json, b: Json): boolean {
@@ -171,7 +172,7 @@ export function formatLines(v: Json): FLine[] {
         walk(x, indent + '  ', arr ? '' : JSON.stringify(k) + ': ', [...path, k], i < entries.length - 1 ? ',' : ''));
       out.push({ text: `${indent}${close}${comma}`, path: p });
     } else {
-      out.push({ text: `${indent}${prefix}${JSON.stringify(val)}${comma}`, path: p });
+      out.push({ text: `${indent}${prefix}${toJson(val)}${comma}`, path: p });
     }
   };
   walk(v, '', '', [], '');

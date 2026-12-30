@@ -13,6 +13,9 @@ import { EXAMPLE_TEXT, exampleWorkbook } from './example';
 import { saveBlob, formatBytes } from '../../../lib/files';
 import { ToastService } from '../../../lib/toast.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { pause } from '../../../lib/platform';
+import { LockedError, openPdf } from '../shared/open-pdf';
+import { safeCsv } from '../../../lib/csv';
 
 interface Source {
   id: number;
@@ -35,7 +38,6 @@ export interface Found { m: PiiMatch; seg: Segment; src: Source; masked: string;
 
 const ICON: Record<Source['kind'], string> = { paste: 'content_paste', text: 'description', sheet: 'table_chart', docx: 'article', pptx: 'slideshow', pdf: 'picture_as_pdf' };
 const SHOW = 300;
-const tick = () => new Promise<void>(r => setTimeout(r));
 
 @Component({
   selector: 'app-pii-finder',
@@ -143,7 +145,7 @@ export class PiiFinderComponent {
       }
       try {
         this.busy.set({ name: file.name, pct: 0 });
-        await tick();
+        await pause();
         const ex = await this.extract(file, src);
         src.parts = ex.parts;
         src.notes = ex.notes;
@@ -153,7 +155,7 @@ export class PiiFinderComponent {
         for (let i = 0; i < ex.segments.length; i += 4000) {
           for (const seg of ex.segments.slice(i, i + 4000)) this.scanSeg(seg, src, found);
           this.busy.set({ name: file.name, pct: Math.round(((i + 4000) / ex.segments.length) * 100) });
-          await tick();
+          await pause();
         }
         this.done(src, { status: 'done', found });
       } catch (e) {
@@ -168,8 +170,8 @@ export class PiiFinderComponent {
     Object.assign(src, patch);
     this.sources.update(s => s.map(x => (x.id === src.id ? { ...src } : x)));
     // Found items point at their source; keep them pointing at the new object.
-    const fresh = this.sources().find(x => x.id === src.id)!;
-    for (const f of fresh.found) f.src = fresh;
+    const fresh = this.sources().find(x => x.id === src.id);
+    if (fresh) for (const f of fresh.found) f.src = fresh; // it may have been removed while it was being read
   }
 
   private async extract(file: File, src: Source): Promise<Extracted> {
@@ -189,14 +191,9 @@ export class PiiFinderComponent {
   }
 
   private async extractPdf(data: Uint8Array, name: string): Promise<Extracted> {
-    const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist');
-    if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-    let doc;
-    try {
-      doc = await getDocument({ data, standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, isEvalSupported: false }).promise;
-    } catch (e) {
-      throw new Error((e as Error)?.name === 'PasswordException' ? 'This PDF is password-protected. Open it, save a copy without a password, and try again.' : 'This PDF could not be read.');
-    }
+    const doc = await openPdf(data).catch(e => {
+      throw e instanceof LockedError ? new Error('This PDF is password-protected. Open it, save a copy without a password, and try again.') : e;
+    });
     const segments: Segment[] = [];
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
@@ -210,7 +207,7 @@ export class PiiFinderComponent {
       if (line.trim()) segments.push({ text: line, where: `Page ${p}` });
       page.cleanup();
       this.busy.set({ name, pct: Math.round((p / doc.numPages) * 50) });
-      if (p % 5 === 0) await tick();
+      if (p % 5 === 0) await pause();
     }
     const n = doc.numPages;
     await doc.destroy();
@@ -287,10 +284,9 @@ export class PiiFinderComponent {
   openInMasker() { this.handoff.send({ path: '/data-masker', text: this.paste() }); }
 
   exportCsv() {
-    const q = (v: string) => (/[",\n]/.test(v) || /^[=+\-@]/.test(v) ? `"${(/^[=+\-@]/.test(v) ? "'" : '') + v.replace(/"/g, '""')}"` : v);
     const rows = [['File', 'Location', 'Type', 'Risk', 'Value (masked)', 'How sure']];
     for (const f of this.shown()) rows.push([f.src.name, f.seg.where, this.typeName(f.m.type) + (f.m.note ? ` (${f.m.note})` : ''), PII[f.m.type].risk, maskValue(f.m.type, f.m.value, 'X'), f.m.checked ? 'Confirmed (check digit)' : 'Possible']);
-    saveBlob('\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'personal-data-report.csv', 'text/csv');
+    saveBlob('\ufeff' + safeCsv(rows), 'personal-data-report.csv', 'text/csv');
     this.toast.show('Report downloaded (values are masked)');
   }
 

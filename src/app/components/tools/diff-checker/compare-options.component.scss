@@ -1,9 +1,9 @@
 :host { position: relative; display: inline-flex; }
-.badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; font-size: 12px; line-height: 16px; text-align: center; color: var(--mat-sys-on-primary); background: var(--mat-sys-primary); }
+.badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--app-r-xs); font-size: 12px; line-height: 16px; text-align: center; color: var(--mat-sys-on-primary); background: var(--mat-sys-primary); }
 .pop {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 440px; max-height: calc(100vh - 220px); overflow: auto;
   padding: 6px 16px 16px; box-sizing: border-box; font-size: 14px; color: var(--mat-sys-on-surface);
-  background: var(--app-float-bg); backdrop-filter: var(--app-blur); border: 1px solid var(--mat-sys-outline-variant); border-radius: 12px; box-shadow: var(--app-panel-shadow);
+  background: var(--app-float-bg); backdrop-filter: var(--app-blur); border: 1px solid var(--app-glass-line); border-radius: var(--app-r-md); box-shadow: var(--app-panel-shadow);
 }
 h4 { margin: 16px 0 6px; font-size: 12px; font-weight: 500; color: var(--mat-sys-on-surface-variant); }
 .hint { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); }

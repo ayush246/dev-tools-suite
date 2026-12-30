@@ -30,8 +30,8 @@ addEventListener('message', ({ data }: MessageEvent<RunRequest>) => {
       res.replacedCount = count;
     }
     if (data.cases) {
-      const r = new RegExp(data.whole ? `^(?:${data.pattern})$` : data.pattern, base);
-      res.cases = data.cases.map(c => r.test(c));
+      const r = new RegExp(data.whole ? `(?<![^])(?:${data.pattern})(?![^])` : data.pattern, base);
+      res.cases = data.cases.map(c => { r.lastIndex = 0; return r.test(c); });
     }
   } catch (e) {
     res.error = (e as Error).message;

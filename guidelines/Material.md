@@ -12,22 +12,24 @@ the icons in use. Nothing is loaded from other websites.
 colour values: `html` is Light, `html[data-theme="dark"]` is Dark. The app follows the device until someone
 picks a theme with the button in the app bar, so **check every change in both**.
 
-**Look**: frosted glass on calm business software. One soft coloured backdrop (`--app-backdrop`) sits behind the whole app
+**Look**: liquid glass, in the manner of iOS. Rounded sheets and capsules of clear glass with a bright rim float over one soft coloured backdrop. The backdrop (`--app-backdrop`) sits behind the whole app
 and shows through every panel. One blue for actions, neutral single-colour icons.
 The one exception is Home, where each tool is a tile whose icon has the colour of its category (`CATEGORY_COLOR` in `lib/tools.ts`).
 
 | Kind of surface | Use |
 |---|---|
 | Cards, side panels, headers | `--mat-sys-surface-container*` (see-through, no blur: the backdrop is already smooth, and blur on many cards is slow) and `box-shadow: var(--app-glass-edge)` |
+| The top bar capsules, with content passing behind | `--app-bar-bg`, `--app-blur-thin` and the `appLiquid` directive (`lib/liquid.directive.ts`), which bends the picture at the edge. Chromium only; others show the blur. Use it for a few small things, not for cards |
+| The raised part of a control: chosen segment or tab | `background: var(--app-thumb); box-shadow: var(--app-thumb-shadow)` |
 | Anything floating over content: menus, pop-ups, dialogs | `background: var(--app-float-bg); backdrop-filter: var(--app-blur); box-shadow: var(--app-panel-shadow)` |
 | The shade behind a dialog | `background: var(--app-scrim)` |
 | Sticky headers, line numbers, field labels, form fields | `--app-solid` or `--app-solid-raised`, never see-through: content would show behind the text |
 
 Text must keep a contrast of 4.5 on the strongest part of the backdrop. "Less transparency" in the device settings makes everything solid.
 
-**Frame** (`components/layout`): app bar on top (`app-bar`, `--app-bar-*` colours), navigation tree on
-the left (`side-nav`, 1200px and wider; below that it slides over the tool), tool search on Ctrl/⌘ K. Every tool starts with
-`<app-tool-header>`.
+**Frame** (`components/layout`): three capsules on top (`app-bar`, `--app-bar-*` colours), the navigation tree as a floating sheet on
+the left (`side-nav`, 1200px and wider; below that it slides over the tool), tool search on Ctrl/⌘ K. Each tool sits on a
+glass sheet (`.pane`) and starts with `<app-tool-header>`. Home has no sheet and scrolls under the bar.
 
 **Rules**
 - Width rules in tools use `@container (max-width: …)`, not `@media`: the navigation takes some of the window, and each pane is a container.
@@ -39,8 +41,9 @@ the left (`side-nav`, 1200px and wider; below that it slides over the tool), too
 - `--app-data-*` only tell kinds of data apart, such as code, calendar categories or tool categories on Home.
 - Text: `--app-font`, sizes 10/12/14/16/20/24/32/40, weights 400 and 500, 600 for headings, 700 for key figures. `--app-mono` for code only.
   Sentence case, never all capitals. Reading text of several lines: 14/20 or 12/16.
-- Spacing: 0 1 2 4 6 8 12 16 24 32 40 48 56 64 72 80. Corners: 6 for tags and keys, 8 for controls, 12 for cards and menus, 16 for dialogs, 999 only for round things (dots, avatars, progress bars). Cards have 16px padding.
-- Popups: `--app-float-bg` with blur and an `--mat-sys-outline-variant` border.
+- Spacing: 0 1 2 4 6 8 12 16 24 32 40 48 56 64 72 80. Corners: `--app-r-xs` (8) for tags and keys, `--app-r-sm` (12) for fields and rows, `--app-r-md` (20) for cards and menus, `--app-r-lg` (28) for dialogs and sheets, 999px for buttons, segments and round things. Cards have 16px padding.
+- Cards and popups have a `1px solid var(--app-glass-line)` border. `--mat-sys-outline-variant` is for lines inside them.
+- Cards in a scrolling column need `flex-shrink: 0`, or a small window cuts them off.
 - Phones: side-by-side boxes go under each other below 760px. Centre a scrolling column with `safe center`, or its top is cut off.
 - Native inputs: `<label class="f fl"><span>Name</span><input class="in"></label>` from `shared/_tool.scss` (floating label).
 - Wording: write for anyone, not for one company or trade. Examples use a made-up shop (orders, customers, `ORD-24017`).
@@ -50,17 +53,17 @@ the left (`side-nav`, 1200px and wider; below that it slides over the tool), too
 
 | Component | Look |
 |---|---|
-| `matButton="filled"` | Primary: accent fill, white label. 32px, 8px corners, 14px/500 |
-| `matButton="outlined"` | Secondary: transparent, grey stroke |
+| `matButton="filled"` | Primary: accent fill with a gloss, white label. 32px capsule, 14px/500 |
+| `matButton="outlined"` | Secondary: clear glass with a rim |
 | `matButton` (text) | Quiet: no stroke |
 | `matButton="tonal"` | "On / open" state: soft accent fill |
-| `matIconButton` | 32px, 8px corners, grey 20px icon |
-| `mat-button-toggle-group` | Inset segmented control: one 8px track, no dividers, 12px labels, selected = soft accent fill |
-| `mat-form-field` outline | 32px, 8px corners, 10px floating label, accent stroke when focused |
-| `mat-select` / `mat-menu` panels | 12px corners, frosted, soft shadow; selected option is tinted |
-| `mat-chip*` | 8px corners, 12px; selected = soft accent fill |
-| tabs | grey labels, 2px accent indicator when active |
-| checkbox / slide toggle / slider | grey off, accent on; slim 32×18 switch (no icons), 4px slider track |
+| `matIconButton` | 32px, round, grey 20px icon |
+| `mat-button-toggle-group` | Inset segmented control: one capsule track, no dividers, 12px labels, selected = raised glass |
+| `mat-form-field` outline | 32px, 12px corners, 10px floating label, accent stroke when focused |
+| `mat-select` / `mat-menu` panels | 20px corners, frosted, rounded rows; selected option is tinted |
+| `mat-chip*` | capsules, 12px; selected = soft accent fill |
+| tabs | capsules, the active one is raised glass |
+| checkbox / slide toggle / slider | grey off, accent on; 38×22 switch and 4px slider, both with a white knob |
 
 `.dense` around a toolbar or popover → 28px buttons/inputs, 22px toggle segments, 12px labels.
 To recolour one button (danger, "copied"), set its `--mat-button-*` tokens on a class in the component.

@@ -26,8 +26,7 @@ export const CATEGORIES: Category[] = [
   { id: 'area', label: 'Area', icon: 'square_foot', def: ['sqft', 'sqm'], units: [
     u('sqm', 'Square metre', 'm²', 1, true), u('sqft', 'Square foot', 'sq ft', 0.09290304, true), u('sqyd', 'Square yard', 'sq yd', 0.83612736, true),
     u('sqin', 'Square inch', 'sq in', 0.00064516), u('acre', 'Acre', 'acre', 4046.8564224, true), u('ha', 'Hectare', 'ha', 10000, true),
-    u('sqkm', 'Square kilometre', 'km²', 1e6), u('guntha', 'Guntha', 'guntha', 4046.8564224 / 40, false, '1/40 acre'),
-    u('cent', 'Cent', 'cent', 4046.8564224 / 100, false, '1/100 acre'),
+    u('sqkm', 'Square kilometre', 'km²', 1e6),
   ] },
   { id: 'weight', label: 'Weight', icon: 'scale', def: ['lb', 'kg'], units: [
     u('mg', 'Milligram', 'mg', 1e-6), u('g', 'Gram', 'g', 0.001, true), u('kg', 'Kilogram', 'kg', 1, true), u('t', 'Tonne', 't', 1000, true),
@@ -38,7 +37,7 @@ export const CATEGORIES: Category[] = [
     u('ml', 'Millilitre', 'ml', 0.001, true), u('l', 'Litre', 'L', 1, true), u('m3', 'Cubic metre', 'm³', 1000, true),
     u('tsp', 'Teaspoon (US)', 'tsp', 0.00492892159375, true), u('tbsp', 'Tablespoon (US)', 'tbsp', 0.01478676478125, true),
     u('cup', 'Cup (US)', 'cup', 0.2365882365, true), u('mcup', 'Cup (metric)', 'cup', 0.25, false, '250 ml'),
-    u('floz', 'Fluid ounce (US)', 'fl oz', 0.0295735295625, true), u('peg', 'Peg (small)', 'peg', 0.03, false, '30 ml bar measure'),
+    u('floz', 'Fluid ounce (US)', 'fl oz', 0.0295735295625, true),
     u('pt', 'Pint (US)', 'pt', 0.473176473), u('ukpt', 'Pint (UK)', 'pt', 0.56826125),
     u('qt', 'Quart (US)', 'qt', 0.946352946), u('usgal', 'Gallon (US)', 'gal', 3.785411784, true), u('ukgal', 'Gallon (UK)', 'gal', 4.54609),
     u('cuft', 'Cubic foot', 'cu ft', 28.316846592),

@@ -3,6 +3,7 @@
  * plain English, and flag risky patterns. Pure functions, no network, no AWS SDK.
  */
 import { LEVEL_LABEL, Level, SERVICES, SERVICE_PRINCIPALS, expand, humanize, isKnown, levelOf, patternRe, serviceName } from './actions';
+import { TOO_DEEP, nestedTooDeep } from '../../../lib/platform';
 
 export type Severity = 'high' | 'medium' | 'low' | 'info';
 export const SEV_ORDER: Severity[] = ['high', 'medium', 'low', 'info'];
@@ -56,7 +57,17 @@ export interface Analysis {
 // ── Finding the document ───────────────────────────────────────────────────
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const arr = (v: unknown): Strs => (v === undefined || v === null ? [] : Array.isArray(v) ? v.map(String) : [String(v)]);
+const arr = (v: unknown): Strs => (v === undefined || v === null ? [] : Array.isArray(v) ? v.map(textOf) : [textOf(v)]);
+/** CloudFormation writes values as { Ref }, { Fn::Sub }, { Fn::GetAtt } or { Fn::Join }: shown as ${…}. */
+function textOf(v: unknown): string {
+  if (!isObj(v)) return String(v);
+  if (typeof v['Ref'] === 'string') return `\${${v['Ref']}}`;
+  const sub = v['Fn::Sub'], get = v['Fn::GetAtt'], join = v['Fn::Join'];
+  if (sub) return String(Array.isArray(sub) ? sub[0] : sub);
+  if (get) return `\${${Array.isArray(get) ? get.join('.') : get}}`;
+  if (Array.isArray(join) && Array.isArray(join[1])) return join[1].map(textOf).join(String(join[0]));
+  return JSON.stringify(v);
+}
 
 const HINTS: Record<string, PolicyType> = {
   AssumeRolePolicyDocument: 'trust', KeyPolicy: 'kms', BucketPolicy: 's3',
@@ -67,6 +78,7 @@ export function parseJson(text: string): { value?: unknown; error?: string } {
   let t = text.trim();
   const m = /^jsonencode\s*\(([\s\S]*)\)\s*$/.exec(t);
   if (m) t = m[1];
+  if (nestedTooDeep(t)) return { error: TOO_DEEP };
   try { return { value: JSON.parse(t) }; } catch (e) {
     const cleaned = t.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1');
     try { return { value: JSON.parse(cleaned) }; } catch { return { error: (e as Error).message }; }
@@ -81,7 +93,7 @@ export function findPolicies(root: unknown): PolicyDoc[] {
     if (typeof v === 'string') {
       const s = v.trim();
       if (/^%7B/i.test(s) || s.startsWith('{')) {
-        try { walk(JSON.parse(/^%7B/i.test(s) ? decodeURIComponent(s) : s), path, hint, typeName); } catch { /* not JSON */ }
+        try { const inner = /^%7B/i.test(s) ? decodeURIComponent(s) : s; if (!nestedTooDeep(inner)) walk(JSON.parse(inner), path, hint, typeName); } catch { /* not JSON */ }
       }
       return;
     }
@@ -168,7 +180,8 @@ function condText(op: string, key: string, values: string[]): string {
 
 function describeArn(raw: string): ArnInfo {
   if (raw === '*') return { raw, service: '*', region: '', account: '', resource: '*', text: 'any resource' };
-  const p = raw.split(':');
+  // The colons inside ${AWS::Region} don't separate anything.
+  const p = raw.replace(/\$\{[^}]*\}/g, x => x.replace(/:/g, '\0')).split(':').map(x => x.replace(/\0/g, ':'));
   if (p[0] !== 'arn' || p.length < 6) return { raw, service: '', region: '', account: '', resource: raw, text: raw };
   const [, , service, region, account] = p;
   const resource = p.slice(5).join(':');
@@ -332,7 +345,7 @@ function normalize(raw: unknown, index: number): Omit<Statement, 'sentence' | 'l
   return {
     index, sid: typeof r['Sid'] === 'string' ? r['Sid'] : undefined, effect: String(r['Effect'] ?? ''),
     principals: pr === undefined ? null : describePrincipal(pr), notPrincipal: 'NotPrincipal' in r,
-    actions: arr(r['Action'] ?? r['NotAction']).map(describeAction), notAction: 'NotAction' in r,
+    actions: arr(r['Action'] ?? r['NotAction']).map(a => describeAction(a === '*:*' ? '*' : a)), notAction: 'NotAction' in r,
     resources: arr(r['Resource'] ?? r['NotResource']).map(describeArn), notResource: 'NotResource' in r,
     conditions, raw,
   };
@@ -352,7 +365,7 @@ const PASSROLE_PAIRS = ['lambda:CreateFunction', 'lambda:UpdateFunctionCode', 'l
 const S3_OBJECT_ACTION = /^s3:(get|put|delete|restore|abortmultipart|replicate)object|^s3:listmultipartuploadparts/i;
 const S3_BUCKET_ACTION = /^s3:(listbucket|getbucket|putbucket|deletebucket|getlifecycle|putlifecycle|getencryption|putencryption|getreplication|putreplication)/i;
 
-const restricting = (s: Statement) => s.conditions.some(c => PUBLIC_RESTRICTING_KEYS.test(c.key) && !(c.key.toLowerCase() === 'aws:sourceip' && c.values.some(v => /\/0$/.test(v))));
+const restricting = (s: Statement) => s.conditions.some(c => PUBLIC_RESTRICTING_KEYS.test(c.key) && !/Not|^Null$/.test(c.op) && !(c.key.toLowerCase() === 'aws:sourceip' && c.values.some(v => /\/0$/.test(v))));
 
 export function analyze(docIn: PolicyDoc): Analysis {
   const findings: Finding[] = [];

@@ -11,6 +11,7 @@ import { md5 } from './md5';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { formatBytes } from '../../../lib/files';
+import { fromBase64, fromHex, toBase64, toHex } from '../../../lib/bytes';
 
 type Mode = 'hash' | 'hmac';
 type Source = 'text' | 'file';
@@ -31,21 +32,13 @@ const HMAC_ALGOS: Algo[] = HASH_ALGOS.filter(a => a.subtle);
 interface Result { algo: Algo; bytes: Uint8Array; }
 
 // ── Byte helpers ──
-const toHex = (b: Uint8Array) => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
-const toB64 = (b: Uint8Array) => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
 
 function decode(input: string, enc: InEnc): Uint8Array {
   if (enc === 'utf8') return new TextEncoder().encode(input);
   if (enc === 'hex') {
-    const h = input.replace(/\s+/g, '').replace(/^0x/i, '');
-    if (!/^([0-9a-fA-F]{2})*$/.test(h)) throw new Error('Not valid hex. Use pairs of 0-9 / a-f characters.');
-    return new Uint8Array(h.match(/../g)?.map(p => parseInt(p, 16)) ?? []);
+    return fromHex(input.replace(/\s+/g, '').replace(/^0x/i, ''));
   }
-  let b = input.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
-  if (b.length % 4) b += '='.repeat(4 - (b.length % 4));
-  let bin: string;
-  try { bin = atob(b); } catch { throw new Error('Not valid Base64.'); }
-  return Uint8Array.from(bin, ch => ch.charCodeAt(0));
+  return fromBase64(input);
 }
 
 /** Pull the signature out of common header formats: "sha256=…", Stripe "t=…,v1=…", etc. */
@@ -131,9 +124,13 @@ export class HashGeneratorComponent implements OnDestroy {
     if (f) await this.loadFile(f);
   }
   private async loadFile(f: File) {
-    this.file = f;
-    this.fileBytes = new Uint8Array(await f.arrayBuffer());
-    this.recompute(true);
+    this.file = f; this.fileBytes = null; this.results = []; this.error = '';
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      if (this.file !== f) return; // another file was chosen in the meantime
+      this.fileBytes = bytes;
+      this.recompute(true);
+    } catch { if (this.file === f) { this.file = null; this.error = `"${f.name}" could not be read.`; } }
   }
 
   /** Debounced for typing; immediate for button clicks. */
@@ -180,7 +177,7 @@ export class HashGeneratorComponent implements OnDestroy {
   }
 
   fmt(r: Result) {
-    return this.outFmt === 'base64' ? toB64(r.bytes) : this.outFmt === 'HEX' ? toHex(r.bytes).toUpperCase() : toHex(r.bytes);
+    return this.outFmt === 'base64' ? toBase64(r.bytes) : this.outFmt === 'HEX' ? toHex(r.bytes).toUpperCase() : toHex(r.bytes);
   }
 
   /** Which encoding of this result (if any) equals the expected value. */
@@ -188,7 +185,7 @@ export class HashGeneratorComponent implements OnDestroy {
     const exp = normaliseExpected(this.expected);
     if (!exp) return null;
     if (exp.toLowerCase() === toHex(r.bytes)) return 'hex';
-    const b64 = toB64(r.bytes);
+    const b64 = toBase64(r.bytes);
     if (exp === b64 || exp === b64.replace(/=+$/, '')) return 'Base64';
     if (exp === b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')) return 'Base64URL';
     return null;

@@ -3,10 +3,10 @@
 .date { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .date .n { font-size: 24px; font-weight: 500; line-height: 32px; color: var(--mat-sys-on-surface); font-variant-numeric: tabular-nums; }
 .date .w { font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); }
-.date .rel { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: 0; color: var(--mat-sys-on-primary); background: var(--mat-sys-primary); }
+.date .rel { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: var(--app-r-xs); font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: 0; color: var(--mat-sys-on-primary); background: var(--mat-sys-primary); }
 .date .rel.soft { color: var(--app-accent-ink); background: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent); }
 .items { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.it { display: grid; grid-template-columns: 150px 4px 1fr; gap: 12px; align-items: center; padding: 6px 12px; border-radius: 12px; cursor: pointer; }
+.it { display: grid; grid-template-columns: 150px 4px 1fr; gap: 12px; align-items: center; padding: 6px 12px; border-radius: var(--app-r-md); cursor: pointer; }
 .it:hover { background: var(--mat-sys-surface-container-high); }
 .tm { font-size: 14px; color: var(--mat-sys-on-surface-variant); font-variant-numeric: tabular-nums; }
 .bar { align-self: stretch; border-radius: 2px; background: var(--c); }

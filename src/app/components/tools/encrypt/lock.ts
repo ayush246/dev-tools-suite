@@ -19,6 +19,7 @@
  * Files container (the plaintext of kind 2): u32 manifest length ‖ manifest JSON ‖ file bytes, one
  * after another. Manifest: [{ name, type, size, lastModified }].
  */
+import { fromBase64, toBase64 } from '../../../lib/bytes';
 
 export const MAGIC = [0x42, 0x4c, 0x43, 0x4b]; // "BLCK"
 export const VERSION = 1;
@@ -222,17 +223,3 @@ export function safeName(n: string): string {
   return base && base !== '.' && base !== '..' ? base.slice(0, 200) : 'file';
 }
 
-// ── base64 (no btoa on big arrays: chunked) ─────────────────────────────────────────────
-
-export function toBase64(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-export function fromBase64(s: string): Uint8Array {
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}

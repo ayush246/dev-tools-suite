@@ -1,6 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { TOOL_LOADERS } from '../components/tools/tool-loaders';
 import { readJson, writeJson } from './storage';
+import { MOD } from './platform';
 
 const KEY = 'app.nav';
 /** From this width up the navigation stands next to the tool; below it, it slides over the tool. */
@@ -9,7 +10,7 @@ const WIDE = '(min-width: 1200px)';
 /** The navigation tree on the left and the tool search (Ctrl/⌘ K). */
 @Injectable({ providedIn: 'root' })
 export class NavService {
-  readonly shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+  readonly shortcut = MOD === '⌘' ? '⌘K' : 'Ctrl K';
 
   // ── Tool search ──
   readonly panelOpen = signal(false);

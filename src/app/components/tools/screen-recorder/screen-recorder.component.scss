@@ -17,7 +17,7 @@
 .dot.paused { animation: none; background: var(--mat-sys-outline); }
 @keyframes pulse { 50% { opacity: .3; } }
 
-video { width: 100%; max-width: 960px; max-height: 52vh; border-radius: 12px; background: #000; }
+video { width: 100%; max-width: 960px; max-height: 52vh; border-radius: var(--app-r-md); background: #000; }
 .review { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 12px; }
 .name { display: flex; gap: 8px; align-items: center; }
 .name mat-form-field { flex: 1; min-width: 0; }

@@ -122,10 +122,8 @@ export class JwtDecoderComponent implements OnDestroy {
   }
 
   async paste() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) this.setInput(t);
-    } catch { this.ta?.nativeElement.focus(); }
+    const t = await this.clip.paste(this.ta?.nativeElement);
+    if (t) this.setInput(t);
   }
 
   /** Everything that depends on the current time. */

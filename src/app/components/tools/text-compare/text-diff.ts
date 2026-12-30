@@ -13,15 +13,17 @@
 export interface Op { t: 0 | 1 | 2; a: number; b: number; }
 
 const MAX_D = 3000;
+/** Steps allowed for marking the changed words, so many long lines stay quick. */
+const WORD_STEPS = 3e7;
 
-export function diffSeq<T>(a: T[], b: T[], eq: (x: T, y: T) => boolean = (x, y) => x === y): { ops: Op[]; approximate: boolean } {
+export function diffSeq<T>(a: T[], b: T[], maxD = MAX_D): { ops: Op[]; approximate: boolean } {
   let pre = 0;
-  while (pre < a.length && pre < b.length && eq(a[pre], b[pre])) pre++;
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
   let suf = 0;
-  while (suf < a.length - pre && suf < b.length - pre && eq(a[a.length - 1 - suf], b[b.length - 1 - suf])) suf++;
+  while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
 
   const A = a.slice(pre, a.length - suf), B = b.slice(pre, b.length - suf);
-  const core = myers(A, B, eq);
+  const core = myers(A, B, maxD) ?? anchored(A, B, maxD);
   const ops: Op[] = [];
   for (let i = 0; i < pre; i++) ops.push({ t: 0, a: i, b: i });
   for (const o of core.ops) ops.push({ t: o.t, a: o.a + pre, b: o.b + pre });
@@ -29,12 +31,42 @@ export function diffSeq<T>(a: T[], b: T[], eq: (x: T, y: T) => boolean = (x, y) 
   return { ops, approximate: core.approximate };
 }
 
-function myers<T>(A: T[], B: T[], eq: (x: T, y: T) => boolean): { ops: Op[]; approximate: boolean } {
+const allDel = (A: unknown[]): Op[] => A.map((_, i) => ({ t: 1, a: i, b: -1 }));
+const allIns = (B: unknown[]): Op[] => B.map((_, j) => ({ t: 2, a: -1, b: j }));
+
+/**
+ * For texts with too many differences to compare exactly: line up the items that appear once on
+ * each side and in the same order, then compare what lies between them.
+ */
+function anchored<T>(A: T[], B: T[], maxD: number): { ops: Op[]; approximate: boolean } {
+  const once = (list: T[]) => { const m = new Map<T, number>(); list.forEach((x, i) => m.set(x, m.has(x) ? -1 : i)); return m; };
+  const inA = once(A), inB = once(B), pairs: [number, number][] = [];
+  for (const [x, i] of inA) { const j = inB.get(x) ?? -1; if (i >= 0 && j >= 0) pairs.push([i, j]); }
+  // The longest run of pairs that keeps its order on both sides.
+  const tails: number[] = [], prev: number[] = [];
+  pairs.forEach(([, j], k) => {
+    let lo = 0, hi = tails.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (pairs[tails[mid]][1] < j) lo = mid + 1; else hi = mid; }
+    prev[k] = lo ? tails[lo - 1] : -1; tails[lo] = k;
+  });
+  const chain: [number, number][] = [];
+  for (let k = tails.at(-1) ?? -1; k >= 0; k = prev[k]) chain.push(pairs[k]);
+  if (!chain.length) return { ops: [...allDel(A), ...allIns(B)], approximate: true };
+  const ops: Op[] = [];
+  let a = 0, b = 0;
+  for (const [i, j] of [...chain.reverse(), [A.length, B.length]]) {
+    for (const o of diffSeq(A.slice(a, i), B.slice(b, j), Math.min(maxD, 500)).ops) ops.push({ t: o.t, a: o.a < 0 ? -1 : o.a + a, b: o.b < 0 ? -1 : o.b + b });
+    if (i < A.length) ops.push({ t: 0, a: i, b: j });
+    a = i + 1; b = j + 1;
+  }
+  return { ops, approximate: true };
+}
+
+/** The shortest way from A to B, or null when it takes more than maxD changes. */
+function myers<T>(A: T[], B: T[], maxD: number): { ops: Op[]; approximate: boolean } | null {
   const N = A.length, M = B.length;
-  const allDel = () => A.map((_, i) => ({ t: 1 as const, a: i, b: -1 }));
-  const allIns = () => B.map((_, j) => ({ t: 2 as const, a: -1, b: j }));
-  if (N === 0) return { ops: allIns(), approximate: false };
-  if (M === 0) return { ops: allDel(), approximate: false };
+  if (N === 0) return { ops: allIns(B), approximate: false };
+  if (M === 0) return { ops: allDel(A), approximate: false };
 
   const max = N + M;
   const off = max + 1;
@@ -43,17 +75,17 @@ function myers<T>(A: T[], B: T[], eq: (x: T, y: T) => boolean): { ops: Op[]; app
   const trace: Int32Array[] = [];
 
   for (let d = 0; d <= max; d++) {
-    if (d > MAX_D) return { ops: [...allDel(), ...allIns()], approximate: true };
+    if (d > maxD) return null;
     trace.push(v.slice(off - d - 1, off + d + 2));
     for (let k = -d; k <= d; k += 2) {
       let x = (k === -d || (k !== d && v[off + k - 1] < v[off + k + 1])) ? v[off + k + 1] : v[off + k - 1] + 1;
       let y = x - k;
-      while (x < N && y < M && eq(A[x], B[y])) { x++; y++; }
+      while (x < N && y < M && A[x] === B[y]) { x++; y++; }
       v[off + k] = x;
       if (x >= N && y >= M) return { ops: backtrack(trace, N, M), approximate: false };
     }
   }
-  return { ops: [...allDel(), ...allIns()], approximate: true };
+  return null;
 }
 
 function backtrack(trace: Int32Array[], N: number, M: number): Op[] {
@@ -133,14 +165,15 @@ export function splitLines(text: string): string[] {
 }
 
 /** Diff two lines at word/char level. Returns segments for both sides plus a 0–1 similarity. */
-export function inlineDiff(a: string, b: string, opt: DiffOptions): { a: Seg[]; b: Seg[]; sim: number; sameChars: number } {
+export function inlineDiff(a: string, b: string, opt: DiffOptions, maxD = MAX_D): { a: Seg[]; b: Seg[]; sim: number; sameChars: number; steps: number } {
   const ta = tokenize(a, opt.granularity), tb = tokenize(b, opt.granularity);
   const norm = (s: string) => {
     let r = opt.ignoreCase ? s.toLowerCase() : s;
     if (opt.ignoreWhitespace && /^\s+$/.test(r)) r = ' ';
     return r;
   };
-  const { ops } = diffSeq(ta.map(norm), tb.map(norm));
+  const { ops, approximate } = diffSeq(ta.map(norm), tb.map(norm), maxD);
+  const d = approximate ? maxD : ops.reduce((n, o) => n + (o.t ? 1 : 0), 0);
   const A: Seg[] = [], B: Seg[] = [];
   const push = (arr: Seg[], text: string, ch: boolean) => {
     const last = arr[arr.length - 1];
@@ -153,7 +186,7 @@ export function inlineDiff(a: string, b: string, opt: DiffOptions): { a: Seg[]; 
     else push(B, tb[o.b], true);
   }
   const total = a.length + b.length;
-  return { a: A, b: B, sim: total ? (2 * same) / total : 1, sameChars: same };
+  return { a: A, b: B, sim: total ? (2 * same) / total : 1, sameChars: same, steps: d * d + ops.length };
 }
 
 export function computeDiff(textA: string, textB: string, opt: DiffOptions): DiffResult {
@@ -176,13 +209,14 @@ export function computeDiff(textA: string, textB: string, opt: DiffOptions): Dif
   const { ops, approximate } = diffSeq(LA.map(l => id(l.key)), LB.map(l => id(l.key)));
 
   const rows: Row[] = [];
-  let sameChars = 0;
+  let sameChars = 0, steps = WORD_STEPS;
 
   const flush = (dels: Line[], ins: Line[]) => {
     const n = Math.min(dels.length, ins.length);
     for (let i = 0; i < n; i++) {
       const a = dels[i], b = ins[i];
-      const d = inlineDiff(a.text, b.text, opt);
+      const d = inlineDiff(a.text, b.text, opt, Math.max(20, Math.min(MAX_D, Math.floor(Math.sqrt(Math.max(0, steps))))));
+      steps -= d.steps;
       const strip = (s: string) => s.replace(/\s+/g, '');
       const wsOnly = strip(a.text) === strip(b.text);
       const caseOnly = !wsOnly && a.text.toLowerCase() === b.text.toLowerCase();
@@ -216,7 +250,8 @@ export function computeDiff(textA: string, textB: string, opt: DiffOptions): Dif
     for (const r of rows) if (r.kind === 'added') {
       const k = keyOf(r.bText!);
       if (k.trim().length < 4) continue;
-      addedByKey.set(k, [...(addedByKey.get(k) ?? []), r]);
+      const l = addedByKey.get(k);
+      if (l) l.push(r); else addedByKey.set(k, [r]);
     }
     for (const r of rows) if (r.kind === 'removed') {
       const list = addedByKey.get(keyOf(r.aText!));

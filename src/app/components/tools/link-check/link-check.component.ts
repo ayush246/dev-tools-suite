@@ -8,6 +8,7 @@ import { LINK_EXAMPLE, LinkReport, analyseLink, extractLinks } from './link-anal
 import { LinkCardComponent } from './link-card.component';
 import { OrgSettingsComponent } from './org-settings.component';
 import { orgDomains } from './org-domains';
+import { ClipboardService } from '../../../lib/clipboard.service';
 
 const MAX_LINKS = 200;
 
@@ -19,6 +20,7 @@ const MAX_LINKS = 200;
   templateUrl: './link-check.component.html',
 })
 export class LinkCheckComponent {
+  private readonly clipboard = inject(ClipboardService);
   readonly orgDomains = orgDomains;
   readonly EXAMPLE = LINK_EXAMPLE;
   readonly MAX = MAX_LINKS;
@@ -46,6 +48,7 @@ export class LinkCheckComponent {
   constructor() { inject(HandoffService).receive('/link-check', h => this.text.set(h.text ?? '')); }
 
   async paste(): Promise<void> {
-    try { const t = await navigator.clipboard.readText(); if (t) this.text.set(t); } catch { /* permission denied — user can Ctrl+V */ }
+    const t = await this.clipboard.paste();
+    if (t) this.text.set(t);
   }
 }

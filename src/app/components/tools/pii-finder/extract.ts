@@ -4,6 +4,7 @@
  * SheetJS is passed in so this runs under Node for tests; PDF text lives in the component.
  */
 import { unzipSync, strFromU8 } from 'fflate';
+import { decodeEntities } from '../../../lib/entities';
 import { cellAddress } from './pii';
 
 export type SourceKind = 'text' | 'sheet' | 'docx' | 'pptx' | 'pdf';
@@ -37,14 +38,6 @@ export function kindOf(name: string): SourceKind | 'pdf' | null {
   return null;
 }
 
-export function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos|nbsp);/gi, (_, e: string) => {
-    const l = e.toLowerCase();
-    if (l[0] === '#') return String.fromCodePoint(l[1] === 'x' ? parseInt(l.slice(2), 16) : +l.slice(1));
-    return ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' } as Record<string, string>)[l];
-  });
-}
-
 /** Line by line, for plain text / logs / JSON / pasted text. */
 export function extractText(text: string, kind: 'text' | 'html' | 'eml' = 'text'): Extracted {
   let t = text;
@@ -62,7 +55,11 @@ export function extractText(text: string, kind: 'text' | 'html' | 'eml' = 'text'
 
 function decodeQuotedPrintable(t: string): string {
   if (!/content-transfer-encoding:\s*quoted-printable/i.test(t)) return t;
-  return t.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  // An accented letter is several codes in a row, so each run is read as a whole.
+  return t.replace(/=\r?\n/g, '').replace(/(?:=[0-9A-F]{2})+/gi, run => {
+    const b = Uint8Array.from(run.slice(1).split('='), h => parseInt(h, 16));
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('latin1').decode(b); }
+  });
 }
 
 // ── Spreadsheets (SheetJS passed in) ───────────────────────────────────────
@@ -70,7 +67,7 @@ function decodeQuotedPrintable(t: string): string {
 /** Minimal slice of the SheetJS API we use (keeps this file free of a hard import). */
 export interface XlsxLike {
   read(data: ArrayBuffer | Uint8Array, opts?: Record<string, unknown>): any;
-  utils: { decode_range(r: string): { s: { r: number; c: number }; e: { r: number; c: number } }; encode_cell(c: { r: number; c: number }): string };
+  utils: { decode_range(r: string): { s: { r: number; c: number }; e: { r: number; c: number } }; encode_cell(c: { r: number; c: number }): string; decode_cell(a: string): { r: number; c: number } };
 }
 
 export function extractSheets(XLSX: XlsxLike, data: ArrayBuffer | Uint8Array, wbIn?: any): Extracted & { wb: any } {
@@ -89,14 +86,14 @@ export function extractSheets(XLSX: XlsxLike, data: ArrayBuffer | Uint8Array, wb
       const cell = ws[XLSX.utils.encode_cell({ r: rg.s.r, c })];
       header[c] = cell ? String(cell.w ?? cell.v ?? '') : '';
     }
-    for (let r = rg.s.r; r <= rg.e.r; r++) {
-      for (let c = rg.s.c; c <= rg.e.c; c++) {
-        const cell = ws[XLSX.utils.encode_cell({ r, c })];
-        if (!cell || cell.v == null || cell.v === '') continue;
-        // Numbers: prefer the raw digits (long IDs) over the formatted "4.11E+15".
-        const text = cell.t === 'n' && Number.isInteger(cell.v) && Math.abs(cell.v) >= 1e6 ? String(cell.v) : String(cell.w ?? cell.v);
-        segments.push({ text, where: cellAddress(name, r, c), context: r === rg.s.r ? '' : header[c], sheet: name, r, c });
-      }
+    // Only the cells that exist: a sheet can claim to be a million rows long and hold ten.
+    for (const at of Object.keys(ws)) {
+      const cell = at[0] === '!' ? null : ws[at];
+      if (!cell || cell.v == null || cell.v === '') continue;
+      const { r, c } = XLSX.utils.decode_cell(at);
+      // Numbers: prefer the raw digits (long IDs) over the formatted "4.11E+15".
+      const text = cell.t === 'n' && Number.isInteger(cell.v) && Math.abs(cell.v) >= 1e6 ? String(cell.v) : String(cell.w ?? cell.v);
+      segments.push({ text, where: cellAddress(name, r, c), context: r === rg.s.r ? '' : header[c], sheet: name, r, c });
     }
   });
   if (hidden.length) notes.push(`Hidden ${hidden.length === 1 ? 'sheet' : 'sheets'}: ${hidden.join(', ')} — checked too. People often forget what's in them.`);

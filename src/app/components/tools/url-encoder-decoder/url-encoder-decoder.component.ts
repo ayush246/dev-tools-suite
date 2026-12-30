@@ -38,7 +38,7 @@ export class UrlEncoderDecoderComponent {
       this.error = '';
     } catch {
       this.output = '';
-      this.error = 'Invalid input for decoding.';
+      this.error = m === 'encode' ? 'This text has a broken character that cannot be encoded.' : 'This is not valid encoded text. Check for a % that is not followed by two hex digits.';
     }
   }
 

@@ -14,6 +14,8 @@ import { saveBlob } from '../../../lib/files';
 import { ToastService } from '../../../lib/toast.service';
 import { ClipboardService } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { pause } from '../../../lib/platform';
+import { safeCsv } from '../../../lib/csv';
 
 interface Doc {
   id: number;
@@ -27,7 +29,6 @@ interface Doc {
 type Piece = { t: string; f?: number };
 
 const SEV_LABEL: Record<Severity, string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
-const tick = () => new Promise<void>(r => setTimeout(r));
 
 @Component({
   selector: 'app-secrets-finder',
@@ -155,18 +156,18 @@ export class SecretsFinderComponent {
     for (const file of list) {
       const path = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
       this.busy.set({ name: file.name, pct: 0 });
-      await tick();
+      await pause();
       try {
         if (/\.zip$/i.test(file.name)) {
           const data = new Uint8Array(await file.arrayBuffer());
           const z = readZip(data, '');
           this.skippedDirs.update(n => n + countSkippedDirs(data));
-          skipped.push(...z.skipped);
+          for (const x of z.skipped) skipped.push(x);
           for (const k of z.keyFiles) added.push({ id: this.nextId++, path: k, text: '', findings: [], risky: riskyFile(k) });
           for (let i = 0; i < z.files.length; i++) {
             const f = z.files[i];
             added.push(this.doc(f.path, f.text));
-            if (i % 200 === 0) { this.busy.set({ name: file.name, pct: Math.round((i / z.files.length) * 100) }); await tick(); }
+            if (i % 200 === 0) { this.busy.set({ name: file.name, pct: Math.round((i / z.files.length) * 100) }); await pause(); }
           }
           continue;
         }
@@ -292,9 +293,8 @@ export class SecretsFinderComponent {
   }
 
   exportCsv() {
-    const q = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
-    const rows = this.reportRows();
-    const csv = ['File,Line,Column,Severity,Type,Value (masked),Note', ...rows.map(r => [r.file, r.line, r.column, r.severity, r.type, r.value, r.note].map(q).join(','))].join('\r\n');
+    const csv = safeCsv([['File', 'Line', 'Column', 'Severity', 'Type', 'Value (masked)', 'Note'],
+      ...this.reportRows().map(r => [r.file, r.line, r.column, r.severity, r.type, r.value, r.note].map(String))]);
     saveBlob('\ufeff' + csv, 'secrets-report.csv', 'text/csv');
     this.toast.show('Report downloaded (values are masked)');
   }

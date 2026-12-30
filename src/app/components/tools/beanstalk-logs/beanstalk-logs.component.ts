@@ -26,6 +26,8 @@ import { ClipboardService } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 import { NumPipe } from '../shared/num.pipe';
 import { LOCALE } from '../../../lib/locale';
+import { pause } from '../../../lib/platform';
+import { pad2 } from '../../../lib/values';
 
 type View = 'problems' | 'requests' | 'deployments' | 'lines';
 type Zone = 'IST' | 'UTC';
@@ -33,7 +35,6 @@ type Show = 'all' | 'error' | 'warn' | 'nodebug';
 
 const OFFSET: Record<Zone, number> = { IST: 330 * 60_000, UTC: 0 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const pause = () => new Promise<void>(r => setTimeout(r));
 const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString(LOCALE)} ${n === 1 ? one : many}`;
 
 @Component({
@@ -182,7 +183,7 @@ export class BeanstalkLogsComponent {
             rename.set(s, name);
           }
           for (const x of r.files) files.push({ ...x, source: rename.get(x.source)! });
-          skipped.push(...r.skipped);
+          for (const x of r.skipped) skipped.push(x);
           this.fileDate = Math.max(this.fileDate, f.lastModified);
         } catch {
           skipped.push({ path: f.name, reason: 'could not be read (damaged or password-protected?)' });
@@ -281,8 +282,7 @@ export class BeanstalkLogsComponent {
   time(t: number | null, seconds = true): string {
     if (t === null) return 'no time';
     const d = new Date(t + OFFSET[this.zone()]);
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}${seconds ? ':' + p(d.getUTCSeconds()) : ''}`;
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}${seconds ? ':' + pad2(d.getUTCSeconds()) : ''}`;
   }
   took(d: Deployment): string {
     if (d.start === null || d.end === null) return '';

@@ -23,6 +23,7 @@ import { saveBlob, formatBytes } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { loadImage } from '../shared/load-image';
 
 interface Snap { base: HTMLCanvasElement; adjust: Adjust; marks: Mark[] }
 type StyleKind = 'redact' | 'highlight' | 'shape' | 'text' | 'step' | null;
@@ -284,19 +285,19 @@ export class ImageEditorComponent implements OnDestroy {
 
   async openFile(f: File, confirmed = false) {
     if (!confirmed && !this.mayReplace('Drop it')) return;
-    if (!f.type.startsWith('image/') && !/\.(png|jpe?g|gif|webp|bmp|avif|svg|ico)$/i.test(f.name)) {
+    if (!f.type.startsWith('image/') && !/\.(png|jpe?g|gif|webp|bmp|avif|svg|ico|hei[cf])$/i.test(f.name)) {
       this.error = `"${f.name}" isn't an image. Try a PNG, JPEG, WebP, GIF or BMP.`;
       return;
     }
     this.loading = true; this.error = '';
     try {
-      const bmp = await createImageBitmap(f);
+      const bmp = await loadImage(f);
       const c = canvas(bmp.width, bmp.height);
       c.getContext('2d')!.drawImage(bmp, 0, 0);
       bmp.close();
       this.load(c, f.name.replace(/\.[^.]+$/, '') || 'image');
     } catch {
-      this.error = `Couldn't open "${f.name}". The browser can't read this kind of image (HEIC photos, for example): save it as JPEG or PNG first.`;
+      this.error = `Couldn't open "${f.name}". It may be damaged, or a kind of image the browser can't read. Save it as JPEG or PNG and try again.`;
     } finally {
       this.loading = false;
       this.cdr.detectChanges();

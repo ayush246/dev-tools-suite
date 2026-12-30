@@ -96,13 +96,8 @@ export class StackTraceComponent {
   }
 
   async pasteClipboard() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t.trim()) this.load(t);
-    } catch {
-      this.inputEl()?.nativeElement.focus();
-      this.toast.show('Press Ctrl+V to paste');
-    }
+    const t = await this.clipboard.paste(this.inputEl()?.nativeElement);
+    if (t.trim()) this.load(t);
   }
 
   async openFile(input: HTMLInputElement) {

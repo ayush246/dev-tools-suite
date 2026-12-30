@@ -4,12 +4,12 @@
  * Works on the XML text with careful, element-specific edits (no DOM needed, so it runs in tests too).
  */
 import { strFromU8, strToU8, unzipSync, zipSync, Zippable } from 'fflate';
+import { decodeEntities as decode } from '../../../lib/entities';
 import { CleanOptions, Kind, MetaField, MetaReport } from './meta-types';
 
 type Files = Record<string, Uint8Array>;
 
 const text = (f: Files, n: string) => f[n] ? strFromU8(f[n]) : '';
-const decode = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
 const uniq = <T>(a: T[]) => [...new Set(a)];
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 
@@ -70,6 +70,8 @@ export function reportOoxml(bytes: Uint8Array): MetaReport {
     add(`Custom property “${decode(m[1])}”`, decode(m[2].replace(/<[^>]+>/g, '')).trim() || '(empty)', 'high');
   }
 
+  if (thumbnails(f).length) add('Small picture of the first page', 'present', 'high', 'Can show the document as it was before it was edited.');
+
   // Comments and the people behind them.
   const commentParts = commentPartNames(f);
   let nComments = 0;
@@ -113,6 +115,8 @@ export function reportOoxml(bytes: Uint8Array): MetaReport {
   if (Object.keys(f).some(n => /vbaProject\.bin$/.test(n))) notes.push('This file contains macros. They are kept as they are.');
   return { kind, fields, notes, cleanable: true };
 }
+
+const thumbnails = (f: Files) => Object.keys(f).filter(n => /^docProps\/thumbnail\.\w+$/i.test(n));
 
 function commentPartNames(f: Files): string[] {
   return Object.keys(f).filter(n =>
@@ -214,7 +218,7 @@ export function cleanOoxml(bytes: Uint8Array, o: CleanOptions): Uint8Array {
       .replace(/<Template>([^<]*[\\/][^<]*)<\/Template>/, '<Template></Template>');
     set('docProps/app.xml', app);
   }
-  const gone = new Set<string>();
+  const gone = new Set<string>(thumbnails(f));
   if (f['docProps/custom.xml']) gone.add('docProps/custom.xml');
 
   if (o.comments) {

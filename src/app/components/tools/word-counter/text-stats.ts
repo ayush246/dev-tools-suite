@@ -38,7 +38,7 @@ export function stats(text: string): Stats {
   const charsNoSpaces = charCount(text.replace(/\s+/g, ''));
   const trimmed = text.trim();
   // A sentence ends with . ! ? । (Hindi danda) or … followed by space/end; a non-empty tail counts too.
-  const sentences = trimmed ? (trimmed.match(/[^.!?।…]+(?:[.!?।…]+|$)/g) ?? []).filter(s => /[\p{L}\p{N}]/u.test(s)).length : 0;
+  const sentences = trimmed ? trimmed.split(/(?<=[.!?।…]["'”’)\]]*)\s+|(?<=[。！？])/).filter(s => /[\p{L}\p{N}]/u.test(s)).length : 0;
   const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter(p => p.trim()).length : 0;
   const lines = text ? text.split('\n').length : 0;
   return { words: w, chars, charsNoSpaces, sentences, paragraphs, lines, readMin: w / 238, speakMin: w / 150 };

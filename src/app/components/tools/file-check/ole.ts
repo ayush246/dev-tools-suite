@@ -2,6 +2,7 @@
  * Old Office / OLE2 "Compound File" reader: just enough to list the stream and storage
  * names (WordDocument, Workbook, _VBA_PROJECT, …) and the root CLSID (identifies MSI).
  */
+import { hex2 } from '../../../lib/bytes';
 
 export interface OleInfo {
   names: string[];
@@ -20,7 +21,7 @@ const ENDOFCHAIN = 0xfffffffe;
 const FREESECT = 0xffffffff;
 
 function clsid(b: Uint8Array, o: number): string {
-  const h = (i: number) => b[o + i].toString(16).padStart(2, '0');
+  const h = (i: number) => hex2(b[o + i]);
   const p1 = [3, 2, 1, 0].map(h).join(''), p2 = [5, 4].map(h).join(''), p3 = [7, 6].map(h).join('');
   const p4 = [8, 9].map(h).join(''), p5 = [10, 11, 12, 13, 14, 15].map(h).join('');
   return `${p1}-${p2}-${p3}-${p4}-${p5}`.toUpperCase();

@@ -30,7 +30,7 @@ export class MonthViewComponent {
       const el = this.grid()?.nativeElement;
       if (!el) return;
       const ro = new ResizeObserver(() => {
-        const cellH = el.clientHeight / 6;
+        const cellH = el.scrollHeight / 6;
         // cell padding 10 + date row 28 + "+N more" 20; each event row is 24px.
         this.max.set(Math.max(1, Math.min(8, Math.floor((cellH - 58) / 24))));
       });

@@ -3,7 +3,7 @@
 .side .card { gap: 12px; } .side .hint.file { max-width: 100%; font-weight: 400; }
 .stage { align-items: center; padding: 40px 24px; }
 // Barcodes are always black on white, also in the dark theme.
-.paper { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; padding: 16px; border-radius: 8px; color: #000; background: #fff; border: 1px solid var(--mat-sys-outline-variant); }
+.paper { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; padding: 16px; border-radius: var(--app-r-sm); color: #000; background: #fff; border: 1px solid var(--mat-sys-outline-variant); }
 .stage .paper { width: min(100%, 560px); min-height: 220px; padding: 24px; } .stage img { max-width: 100%; width: 440px; max-height: 320px; }
 .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }

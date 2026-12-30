@@ -11,6 +11,7 @@ import { saveBlob, formatBytes } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
 import { ClipboardService } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { pause } from '../../../lib/platform';
 
 interface Row extends MetaField { removed: boolean }
 interface Item {
@@ -119,7 +120,7 @@ export class MetadataCleanerComponent {
     for (const f of files) {
       const id = nextId++;
       this.items.update(v => [...v, { id, name: f.name || 'pasted file', size: f.size, bytes: new Uint8Array(0), status: 'reading', example }]);
-      await new Promise(r => setTimeout(r));
+      await pause();
       try {
         if (f.size > MAX_BYTES) throw new Error('Too big to handle here (over 300 MB).');
         const bytes = new Uint8Array(await f.arrayBuffer());

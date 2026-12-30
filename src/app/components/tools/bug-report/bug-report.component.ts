@@ -17,6 +17,7 @@ import { saveBlob } from '../../../lib/files';
 import { readJson, readText, removeKey, writeJson, writeText } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { pause } from '../../../lib/platform';
 
 interface Attachment {
   id: string;
@@ -205,7 +206,7 @@ export class BugReportComponent implements OnDestroy {
       video.srcObject = stream;
       video.muted = true;
       await video.play();
-      await new Promise(r => setTimeout(r, 300)); // let the first real frame arrive
+      await pause(300); // let the first real frame arrive
       const c = document.createElement('canvas');
       c.width = video.videoWidth; c.height = video.videoHeight;
       c.getContext('2d')!.drawImage(video, 0, 0);

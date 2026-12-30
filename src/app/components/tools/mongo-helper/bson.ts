@@ -3,6 +3,7 @@
  * plus writers for plain JSON, Extended JSON (relaxed / canonical) and mongosh syntax.
  * Never evaluates input: it is tokenised and parsed by hand.
  */
+import { fromHex, toBase64, hex2 } from '../../../lib/bytes';
 
 export type BVal =
   | { k: 'null' }
@@ -91,6 +92,7 @@ function tokenize(src: string): Tok[] {
           const map: Record<string, string> = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', '0': '\0' };
           if (n === 'u') {
             const hex = src[i + 2] === '{' ? src.slice(i + 3, src.indexOf('}', i)) : src.slice(i + 2, i + 6);
+            if (!/^[0-9a-f]{1,6}$/i.test(hex) || parseInt(hex, 16) > 0x10ffff) err('This \\u code is not finished');
             s += String.fromCodePoint(parseInt(hex, 16));
             i += src[i + 2] === '{' ? hex.length + 4 : 6;
             continue;
@@ -130,7 +132,7 @@ function tokenize(src: string): Tok[] {
         let raw = m[0];
         i += raw.length;
         if (src[i] === 'n') i++; // BigInt literal 123n
-        if (/^[-+]?0[xX]/.test(raw)) raw = String(parseInt(raw, 16));
+        if (/^[-+]?0[xX]/.test(raw)) raw = (raw[0] === '-' ? '-' : '') + BigInt(raw.replace(/^[-+]/, ''));
         out.push({ t: 'num', v: raw.replace(/^\+/, ''), pos: i - m[0].length });
         continue;
       }
@@ -183,7 +185,15 @@ class Parser {
     return false;
   }
 
+  private depth = 0;
   value(): BVal {
+    if (this.depth > 500) this.err('This is nested more than 500 levels deep');
+    this.depth++;
+    const v = this.read();
+    this.depth--;
+    return v;
+  }
+  private read(): BVal {
     const t = this.tok;
     switch (t.t) {
       case 'str': this.p++; return { k: 'str', v: t.v };
@@ -264,6 +274,9 @@ class Parser {
       return this.err(`${name}(…) expects a string or number`, t.pos);
     };
     const n = (i = 0) => Number(s(i));
+    const hexB64 = (hex: string) => {
+      try { return toBase64(fromHex(hex)); } catch { return this.err(`${name} needs pairs of 0-9 / a-f characters (got “${hex}”)`, t.pos); }
+    };
     switch (name) {
       case 'ObjectId': case 'ObjectID': case 'BSON.ObjectId': {
         const hex = s().toLowerCase();
@@ -302,9 +315,9 @@ class Parser {
         return { k: 'ts', t: n(0), i: n(1) };
       }
       case 'BinData': this.stats.other++; return { k: 'bin', sub: n(0), b64: s(1) };
-      case 'HexData': this.stats.other++; return { k: 'bin', sub: n(0), b64: hexToB64(s(1)) };
+      case 'HexData': this.stats.other++; return { k: 'bin', sub: n(0), b64: hexB64(s(1)) };
       case 'Binary.createFromBase64': this.stats.other++; return { k: 'bin', sub: args[1] ? n(1) : 0, b64: s(0) };
-      case 'Binary.createFromHexString': this.stats.other++; return { k: 'bin', sub: args[1] ? n(1) : 0, b64: hexToB64(s(0)) };
+      case 'Binary.createFromHexString': this.stats.other++; return { k: 'bin', sub: args[1] ? n(1) : 0, b64: hexB64(s(0)) };
       case 'UUID': case 'BSON.UUID': this.stats.other++; return { k: 'uuid', v: s().toLowerCase() };
       case 'MinKey': return { k: 'minkey' };
       case 'MaxKey': return { k: 'maxkey' };
@@ -361,11 +374,6 @@ function parseDate(s: string): number {
   return Date.parse(t);
 }
 
-function hexToB64(hex: string): string {
-  const bytes = hex.match(/../g)?.map(h => parseInt(h, 16)) ?? [];
-  return btoa(String.fromCharCode(...bytes));
-}
-
 export interface ParseResult { values: BVal[]; stats: ParseStats }
 
 /** Parse one or more values (documents back to back, optionally comma separated). */
@@ -386,8 +394,8 @@ export function parseShell(text: string, opts: ParseOptions = {}): ParseResult {
 /** Parse a `db.coll.method(args).chain(args)` call, returning each call's name and arguments. */
 export interface Call { name: string; args: BVal[] }
 export function parseCalls(text: string, opts: ParseOptions = {}): { target: string; calls: Call[] } | null {
-  const src = stripShellNoise(text).trim().replace(/;\s*$/, '');
-  if (!/^db\s*\./.test(src)) return null;
+  const src = stripShellNoise(text).trim().replace(/;\s*$/, '').replace(/^db\s*\.\s*/, 'db.');
+  if (!src.startsWith('db.')) return null;
   const toks = tokenize(src);
   const p = new Parser(src, toks, opts);
   // db.getCollection('x') or db.x
@@ -418,7 +426,10 @@ export function parseCalls(text: string, opts: ParseOptions = {}): { target: str
 
 const IDENT_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const q = (s: string) => JSON.stringify(s);
-const sq = (s: string) => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n') + "'";
+const sq = (s: string) => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  .replace(/[\0-\x1f\u2028\u2029]/g, c => (c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\t' ? '\\t' : '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))) + "'";
+/** /…/ with any bare slash escaped. Nothing between the slashes would start a comment. */
+const regexLit = (p: string, flags: string) => `/${p.replace(/\\[\s\S]|\//g, m => (m === '/' ? '\\/' : m)).replace(/\n/g, '\\n') || '(?:)'}/${flags}`;
 
 function isoOf(ms: number) {
   const d = new Date(ms);
@@ -474,12 +485,12 @@ function scalar(v: BVal, f: Format): string | null {
     }
     case 'ts': return f === 'shell' ? `Timestamp({ t: ${v.t}, i: ${v.i} })` : f === 'plain' ? `{ "t": ${v.t}, "i": ${v.i} }` : `{ "$timestamp": { "t": ${v.t}, "i": ${v.i} } }`;
     case 'bin': {
-      const sub = v.sub.toString(16).padStart(2, '0');
+      const sub = hex2(v.sub);
       return f === 'shell' ? `Binary.createFromBase64(${sq(v.b64)}, ${v.sub})` : f === 'plain' ? q(v.b64) : `{ "$binary": { "base64": "${v.b64}", "subType": "${sub}" } }`;
     }
     case 'uuid': return f === 'shell' ? `UUID(${sq(v.v)})` : f === 'plain' ? q(v.v) : `{ "$uuid": "${v.v}" }`;
     case 'regex':
-      if (f === 'shell') return `/${v.pattern}/${v.flags}`;
+      if (f === 'shell') return regexLit(v.pattern, v.flags);
       if (f === 'plain') return q(`/${v.pattern}/${v.flags}`);
       return `{ "$regularExpression": { "pattern": ${q(v.pattern)}, "options": "${v.flags}" } }`;
     case 'minkey': return f === 'shell' ? 'MinKey()' : f === 'plain' ? '"MinKey"' : '{ "$minKey": 1 }';

@@ -118,7 +118,7 @@ export function parse(src: string, flags = ''): Parsed {
       else if (rest === '?<=') { kind = 'lookbehind'; pos += 3; }
       else if (rest === '?<!') { kind = 'neglookbehind'; pos += 3; }
       else if (rest.startsWith('?<')) {
-        const m = /^\?<([A-Za-z_$][\w$]*)>/.exec(src.slice(pos));
+        const m = /^\?<([\p{ID_Start}_$][\p{ID_Continue}$]*)>/u.exec(src.slice(pos));
         if (!m) fail('Invalid group name — names start with a letter, _ or $ and use letters, digits, _ or $', pos + 2);
         name = m![1]; kind = 'named'; pos += m![0].length;
         if (groups.some(g => g.name === name)) fail(`Group name "${name}" is used twice`, pos - m![0].length);
@@ -206,7 +206,7 @@ export function parse(src: string, flags = ''): Parsed {
       case 'x': { const h = /^[0-9a-fA-F]{2}/.exec(src.slice(pos)); if (h) { pos += 2; return mk('char', String.fromCharCode(parseInt(h[0], 16))); } return mk('char', 'x'); }
       case 'u': {
         const br = /^\{([0-9a-fA-F]+)\}/.exec(src.slice(pos));
-        if (br && unicode) { pos += br[0].length; return mk('char', String.fromCodePoint(parseInt(br[1], 16))); }
+        if (br && unicode) { if (parseInt(br[1], 16) > 0x10ffff) fail('There is no character with that number; the highest is \\u{10FFFF}', start); pos += br[0].length; return mk('char', String.fromCodePoint(parseInt(br[1], 16))); }
         const h = /^[0-9a-fA-F]{4}/.exec(src.slice(pos));
         if (h) { pos += 4; return mk('char', String.fromCharCode(parseInt(h[0], 16))); }
         return mk('char', 'u');
@@ -217,7 +217,7 @@ export function parse(src: string, flags = ''): Parsed {
         return mk('char', c);
       }
       case 'k': {
-        const m = /^<([A-Za-z_$][\w$]*)>/.exec(src.slice(pos));
+        const m = /^<([\p{ID_Start}_$][\p{ID_Continue}$]*)>/u.exec(src.slice(pos));
         if (m) { pos += m[0].length; return mk('namedref', m[1]); }
         return mk('char', 'k');
       }

@@ -18,16 +18,16 @@ mat-form-field { width: 100%; }
 .step .n { width: 22px; flex-shrink: 0; text-align: right; font-size: 14px; font-weight: 500; color: var(--mat-sys-on-surface-variant); font-variant-numeric: tabular-nums; }
 
 .atts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
-.att { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); }
+.att { position: relative; border-radius: var(--app-r-md); overflow: hidden; border: 1px solid var(--app-glass-line); background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); }
 .att .th { height: 110px; display: flex; align-items: center; justify-content: center; background: #000; cursor: pointer; }
 .att img, .att video { max-width: 100%; max-height: 110px; object-fit: contain; }
 .att .meta { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px 2px 6px; }
 .att .acts { display: flex; justify-content: flex-end; }
-.badge { position: absolute; top: 6px; left: 6px; font-size: 12px; padding: 1px 6px; border-radius: 6px; color: #111; background: var(--mat-sys-primary); }
+.badge { position: absolute; top: 6px; left: 6px; font-size: 12px; padding: 1px 6px; border-radius: var(--app-r-xs); color: #111; background: var(--mat-sys-primary); }
 .drop button { white-space: nowrap; }
-.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 110px; border-radius: 12px; border: 2px dashed var(--mat-sys-outline-variant); font-size: 12px; text-align: center; padding: 8px; color: var(--mat-sys-on-surface-variant); }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 110px; border-radius: var(--app-r-md); border: 2px dashed var(--mat-sys-outline-variant); font-size: 12px; text-align: center; padding: 8px; color: var(--mat-sys-on-surface-variant); }
 
-.env { border: 1px solid var(--mat-sys-outline-variant); border-radius: 12px; overflow: hidden; }
+.env { border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--app-r-md); overflow: hidden; }
 .env table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .env td { padding: 4px 12px; border-top: 1px solid var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface); word-break: break-all; }
 .env td:first-child { width: 110px; color: var(--mat-sys-on-surface-variant); word-break: normal; }
@@ -35,7 +35,7 @@ mat-form-field { width: 100%; }
 
 .out-h { display: flex; align-items: center; gap: 6px; padding: 12px 12px; border-bottom: 1px solid var(--mat-sys-outline-variant); flex-wrap: wrap; }
 .todo { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 12px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
-.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 6px; color: var(--app-warn-ink); background: var(--app-warn-container); }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: var(--app-r-xs); color: var(--app-warn-ink); background: var(--app-warn-container); }
 .pill.ok { color: var(--app-green-ink); background: var(--app-green-container); }
 pre { flex: 1; margin: 0; overflow: auto; padding: 16px 16px; font: 14px/20px var(--app-mono, monospace); color: var(--mat-sys-on-surface); white-space: pre-wrap; word-break: break-word; }
 .foot { padding: 8px 12px; font-size: 12px; color: var(--mat-sys-on-surface-variant); border-top: 1px solid var(--mat-sys-outline-variant); }

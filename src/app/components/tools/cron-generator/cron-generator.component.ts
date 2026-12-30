@@ -26,8 +26,8 @@ const FIELDS = [
   { key: 'min',   label: 'Minute',       hint: '0–59', placeholder: '0-59, */5, 30' },
   { key: 'hour',  label: 'Hour',         hint: '0–23', placeholder: '0-23, */6, 9' },
   { key: 'dom',   label: 'Day of Month', hint: '1–31', placeholder: '1-31, */2, 15' },
-  { key: 'month', label: 'Month',        hint: '1–12', placeholder: '1-12, */3, 6' },
-  { key: 'dow',   label: 'Day of Week',  hint: '0–7',  placeholder: '0-7, 1-5, 1,3,5' },
+  { key: 'month', label: 'Month',        hint: '1–12', placeholder: '1-12, */3, JAN' },
+  { key: 'dow',   label: 'Day of Week',  hint: '0–7',  placeholder: '0-7, 1-5, MON,FRI' },
 ];
 
 interface RunEntry { full: string; relative: string; }

@@ -16,6 +16,7 @@ import { saveBlob } from '../../../lib/files';
 import { readText, writeText } from '../../../lib/storage';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { pause } from '../../../lib/platform';
 
 const ROW_H = 30;
 const OVERSCAN = 12;
@@ -88,7 +89,7 @@ export class ExcelViewerComponent {
     this.book = null;
     try {
       const buf = await file.arrayBuffer();
-      await new Promise(r => setTimeout(r)); // let "Reading…" paint before the parse blocks
+      await pause(); // let "Reading…" paint before the parse blocks
       this.setBook(readBook(buf));
     } catch (err) {
       this.loadError = `Couldn't read ${file.name}: ${(err as Error).message || 'unsupported or password-protected file'}`;

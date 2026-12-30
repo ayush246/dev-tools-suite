@@ -8,26 +8,40 @@ export interface Snippet { code: string; notes: string[] }
 interface Group { index: number; name?: string }
 
 const javaStr = (s: string) => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
-const jsLiteral = (p: string, f: string) => `/${p.replace(/(\\.)|\//g, (m, esc) => esc ?? '\\/') || '(?:)'}/${f}`;
-const anchored = (p: string) => (/^\^/.test(p) && /(^|[^\\])\$$/.test(p) ? p : `^(?:${p})$`);
+const jsLiteral = (p: string, f: string) => `/${p.replace(/(\\.)|\//g, (m, esc) => esc ?? '\\/').replace(/\n/g, '\\n').replace(/\r/g, '\\r') || '(?:)'}/${f}`;
+/** ^a|b$ is "starts with a, or ends with b", so a choice always gets its own brackets. */
+const anchored = (p: string) => (!p.includes('|') && /^\^/.test(p) && /(^|[^\\])\$$/.test(p) ? p : `^(?:${p})$`);
 
 /** JS replacement → Java replacement. */
-function javaReplacement(r: string, notes: string[]): string {
-  return r.replace(/\$(\$|&|`|'|<([^>]*)>|\d{1,2})/g, (m, k: string, name?: string) => {
-    if (k === '$') return '\\$';
+function javaReplacement(r: string, groups: Group[], notes: string[]): string {
+  return r.replace(REPL, (m, k: string | undefined, name?: string) => {
+    if (m === '\\') return '\\\\';
     if (k === '&') return '$0';
-    if (k === '`' || k === "'") { notes.push('$` and $\' (text before / after the match) have no Java equivalent.'); return m; }
-    if (name !== undefined) return '${' + name + '}';
-    return '$' + k;
+    if (k === '`' || k === "'") { notes.push('$` and $\' (text before / after the match) have no Java equivalent.'); return '\\' + m; }
+    if (name !== undefined && groups.some(g => g.name)) return '${' + name + '}';
+    const n = groupNo(k, groups);
+    return n ? '$' + n[0] + (/^\d/.test(n[1]) ? '\\' : '') + n[1] : k === '$' ? '\\$' : '\\' + m;
   });
 }
 
-function pyReplacement(r: string): string {
-  return r.replace(/\\/g, '\\\\').replace(/\$(\$|&|<([^>]*)>|\d{1,2})/g, (_m, k: string, name?: string) => {
+/** The special parts of a JavaScript replacement text, plus a lone $ or \ that other languages would trip over. */
+const REPL = /\$(\$|&|`|'|<([^>]*)>|\d{1,2})|\$|\\/g;
+/** "$12" with two groups means group 1 and then a 2. Returns the group and what follows, or null when it is plain text. */
+function groupNo(k: string | undefined, groups: Group[]): [number, string] | null {
+  if (!k || !/^\d/.test(k)) return null;
+  if (+k >= 1 && +k <= groups.length) return [+k, ''];
+  return k.length === 2 && +k[0] >= 1 && +k[0] <= groups.length ? [+k[0], k[1]] : null;
+}
+
+function pyReplacement(r: string, groups: Group[], notes: string[]): string {
+  return r.replace(REPL, (m, k: string | undefined, name?: string) => {
+    if (m === '\\') return '\\\\';
     if (k === '$') return '$';
     if (k === '&') return '\\g<0>';
-    if (name !== undefined) return `\\g<${name}>`;
-    return `\\g<${k}>`;
+    if (k === '`' || k === "'") notes.push('$` and $\' (text before / after the match) have no Python equivalent.');
+    if (name !== undefined && groups.some(g => g.name)) return `\\g<${name}>`;
+    const n = groupNo(k, groups);
+    return n ? `\\g<${n[0]}>${n[1]}` : m;
   });
 }
 
@@ -73,7 +87,7 @@ export function snippet(lang: Lang, pattern: string, flags: string, groups: Grou
       'boolean ok = PATTERN.matcher(value).matches();', '',
       '// Bean Validation on a DTO field',
       `@jakarta.validation.constraints.Pattern(regexp = ${javaStr(pattern)}${f.includes('Pattern.CASE_INSENSITIVE') ? ', flags = jakarta.validation.constraints.Pattern.Flag.CASE_INSENSITIVE' : ''})`];
-    if (replace !== null) lines.push('', '// Replace', `String result = PATTERN.matcher(text).${g ? 'replaceAll' : 'replaceFirst'}(${javaStr(javaReplacement(replace, notes))});`);
+    if (replace !== null) lines.push('', '// Replace', `String result = PATTERN.matcher(text).${g ? 'replaceAll' : 'replaceFirst'}(${javaStr(javaReplacement(replace, groups, notes))});`);
     if (flags.includes('y')) notes.push('Sticky (y) has no Java flag — start the pattern with \\G.');
     notes.push('find() looks anywhere in the text (like JavaScript); matches() must match all of it — like wrapping the pattern in ^…$.');
     return { code: lines.join('\n'), notes };
@@ -104,12 +118,12 @@ export function snippet(lang: Lang, pattern: string, flags: string, groups: Grou
   if (flags.includes('m')) f.push('re.MULTILINE');
   if (flags.includes('s')) f.push('re.DOTALL');
   const py = pattern.replace(/\(\?<([A-Za-z_][\w]*)>/g, '(?P<$1>').replace(/\\k<([A-Za-z_][\w]*)>/g, '(?P=$1)');
-  const raw = /\\$/.test(py.replace(/\\\\/g, '')) ? JSON.stringify(py) : `r"${py.replace(/"/g, '\\"')}"`;
+  const raw = /\\$/.test(py.replace(/\\\\/g, '')) || /[\n\r]/.test(py) ? JSON.stringify(py) : `r"${py.replace(/(\\.)|"/g, (_m, esc) => esc ?? '\\"')}"`;
   const lines = ['import re', '', `pattern = re.compile(${raw}${f.length ? ', ' + f.join(' | ') : ''})`, ''];
   if (g) lines.push('for m in pattern.finditer(text):', `    print(m.group(0), m.start()${first ? ', ' + groupRef('python', first) : ''})`);
   else lines.push('m = pattern.search(text)', `if m:\n    print(m.group(0), m.start()${first ? ', ' + groupRef('python', first) : ''})`);
   lines.push('', '# Whole value', 'ok = pattern.fullmatch(value) is not None');
-  if (replace !== null) lines.push('', `result = pattern.sub(${JSON.stringify(pyReplacement(replace))}, text${g ? '' : ', count=1'})`);
+  if (replace !== null) lines.push('', `result = pattern.sub(${JSON.stringify(pyReplacement(replace, groups, notes))}, text${g ? '' : ', count=1'})`);
   if (py !== pattern) notes.push('Named groups were converted to Python\'s (?P<name>…) form.');
   return { code: lines.join('\n'), notes };
 }

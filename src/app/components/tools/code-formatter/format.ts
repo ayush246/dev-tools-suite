@@ -1,6 +1,7 @@
 /** Tidying and converting code. The formatters are big, so each is loaded the first time it's needed. */
 import { Lang, detect } from './language';
 import { CodeError, fromXml, tidyXml, toXml } from './xml';
+import { parseJson, layoutJson, toJson } from '../../../lib/json';
 
 export { CodeError };
 
@@ -20,14 +21,14 @@ export type Dialect = (typeof DIALECTS)[number]['id'];
 export interface Options { indent: 2 | 4 | 'tab'; dialect: Dialect; upper: boolean }
 
 function readJson(text: string): unknown {
-  try { return JSON.parse(text); } catch (e) {
+  try { return parseJson(text); } catch (e) {
     const m = (e as Error).message, at = /position (\d+)/.exec(m), ln = /line (\d+)/.exec(m);
     const line = ln ? +ln[1] : at ? text.slice(0, +at[1]).split('\n').length : undefined;
     throw new CodeError(/end of|unterminated/i.test(m) ? 'The JSON stops too early. A closing bracket or quote is missing.' : 'This isn\'t valid JSON. Look for a missing comma or quote, or a comma too many.', line);
   }
 }
 async function readYaml(text: string): Promise<unknown> {
-  const { parseAllDocuments } = await import('yaml'), docs = parseAllDocuments(text);
+  const { parseAllDocuments } = await import('yaml'), docs = parseAllDocuments(text, { intAsBigInt: /\d{16}/.test(text) }); // long ids keep all their digits
   const list = Array.isArray(docs) ? docs : [];
   const bad = list.flatMap(d => d.errors)[0];
   if (bad) throw new CodeError(bad.message.split(/ at line/)[0].split('\n')[0] + '.', bad.linePos?.[0].line);
@@ -71,7 +72,7 @@ async function tidySql(text: string, o: Options): Promise<string> {
 export async function run(text: string, from: Lang, to: Lang, o: Options): Promise<string> {
   if (from === to) {
     switch (from) {
-      case 'json': return JSON.stringify(readJson(text), null, space(o));
+      case 'json': readJson(text); return layoutJson(text, space(o));
       case 'xml': return tidyXml(text, space(o));
       case 'sql': return tidySql(text, o);
       // Tabs aren't allowed in YAML.
@@ -83,7 +84,7 @@ export async function run(text: string, from: Lang, to: Lang, o: Options): Promi
   }
   const data = from === 'json' ? readJson(text) : from === 'yaml' ? await readYaml(text) : fromXml(text);
   switch (to) {
-    case 'json': return JSON.stringify(data, null, space(o));
+    case 'json': return toJson(data, space(o));
     case 'yaml': return (await import('yaml')).stringify(data, { indent: o.indent === 4 ? 4 : 2, lineWidth: 0 }).trimEnd();
     case 'xml': return toXml(data, space(o));
     default: throw new CodeError('That can\'t be converted.');
@@ -92,5 +93,7 @@ export async function run(text: string, from: Lang, to: Lang, o: Options): Promi
 
 /** The smallest version, for the languages where that is safe to do by hand. */
 export function compact(text: string, lang: Lang): string {
-  return lang === 'json' ? JSON.stringify(readJson(text)) : tidyXml(text, null);
+  if (lang !== 'json') return tidyXml(text, null);
+  readJson(text);
+  return layoutJson(text, '');
 }

@@ -20,6 +20,7 @@ import { LOCALE } from '../../../lib/locale';
 import { ToastService } from '../../../lib/toast.service';
 import { ClipboardService } from '../../../lib/clipboard.service';
 import { NumPipe } from '../shared/num.pipe';
+import { pause } from '../../../lib/platform';
 
 type Format = 'table' | 'csv' | 'json' | 'sql';
 const KEY = 'app.fakeData';
@@ -172,7 +173,7 @@ export class FakeDataComponent {
 
   private async all(): Promise<Value[][]> {
     this.busy.set(true);
-    await new Promise(r => setTimeout(r));
+    await pause();
     try { return this.make(this.rows()); } finally { this.busy.set(false); }
   }
 

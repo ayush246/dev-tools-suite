@@ -125,30 +125,35 @@ export class EncryptComponent {
   }
   removeFile(i: number) { this.files.update(f => f.filter((_, k) => k !== i)); this.clearLockResult(); }
 
+  /** Goes up whenever something changes, so work started before the change never shows its result. */
+  private run = 0;
+
   async lock() {
     if (!this.canLock()) return;
     this.error.set(''); this.clearLockResult();
+    const run = this.run;
     try {
       if (this.what() === 'message') {
         this.busy.set({ label: 'Locking…', pct: null });
-        this.lockedText.set(await lockMessage(this.msg(), this.pw()));
+        const text = await lockMessage(this.msg(), this.pw());
+        if (run === this.run) this.lockedText.set(text);
       } else {
         const files = this.files();
         this.busy.set({ label: 'Making the key from your password…', pct: null });
         const blob = await lockFiles(files, this.pw(), { onProgress: (d, t) => this.busy.set({ label: 'Locking…', pct: t ? d / t * 100 : 100 }) });
         const name = files.length === 1 ? files[0].name + '.locked' : `${files.length} files ${new Date().toLocaleDateString('en-CA')}.locked`;
-        this.lockedBlob.set({ blob, name });
+        if (run === this.run) this.lockedBlob.set({ blob, name });
       }
     } catch (e) {
-      this.error.set('Could not lock: ' + (e as Error).message);
+      if (run === this.run) this.error.set('Could not lock: ' + (e as Error).message);
     } finally { this.busy.set(null); }
   }
 
-  private clearLockResult() { this.lockedText.set(''); this.lockedBlob.set(null); }
+  private clearLockResult() { this.run++; this.lockedText.set(''); this.lockedBlob.set(null); }
 
   // ── Unlock ──────────────────────────────────────────────────────────────────────────
   setInput(v: string) { this.input.set(v); this.inFile.set(null); this.clearUnlockResult(); this.error.set(''); }
-  setUpw(v: string) { this.upw.set(v); this.error.set(''); }
+  setUpw(v: string) { this.run++; this.upw.set(v); this.error.set(''); }
 
   async openLocked(list: FileList | File[] | null) {
     const file = list?.[0];
@@ -167,22 +172,24 @@ export class EncryptComponent {
   async unlock() {
     if (!this.canUnlock()) return;
     this.error.set(''); this.clearUnlockResult();
+    const run = this.run;
     try {
       const f = this.inFile();
       if (f) {
         this.busy.set({ label: 'Checking the password…', pct: null });
         const out = await unlockFiles(f.file, this.upw(), (d, t) => this.busy.set({ label: 'Unlocking…', pct: d / t * 100 }));
-        this.outFiles.set(out);
+        if (run === this.run) this.outFiles.set(out);
       } else {
         this.busy.set({ label: 'Unlocking…', pct: null });
-        this.plain.set(await unlockMessage(this.input(), this.upw()));
+        const text = await unlockMessage(this.input(), this.upw());
+        if (run === this.run) this.plain.set(text);
       }
     } catch (e) {
-      this.error.set(e instanceof LockError ? e.message : 'Could not unlock: ' + (e as Error).message);
+      if (run === this.run) this.error.set(e instanceof LockError ? e.message : 'Could not unlock: ' + (e as Error).message);
     } finally { this.busy.set(null); }
   }
 
-  private clearUnlockResult() { this.plain.set(null); this.outFiles.set([]); }
+  private clearUnlockResult() { this.run++; this.plain.set(null); this.outFiles.set([]); }
 
   // ── Shared ──────────────────────────────────────────────────────────────────────────
 

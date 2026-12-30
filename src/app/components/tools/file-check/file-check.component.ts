@@ -9,6 +9,8 @@ import { Level, Report, inspect } from './inspect';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 import { formatBytes } from '../../../lib/files';
+import { pause } from '../../../lib/platform';
+import { toHex } from '../../../lib/bytes';
 
 interface Item {
   id: number;
@@ -82,7 +84,7 @@ export class FileCheckComponent {
     this.items.update(v => [...added, ...v]);
     this.select(added[0].id);
     for (let k = 0; k < files.length; k++) {
-      await new Promise(r => setTimeout(r)); // let the list paint between files
+      await pause(); // let the list paint between files
       await this.check(added[k].id, files[k]);
     }
   }
@@ -92,7 +94,7 @@ export class FileCheckComponent {
       if (file.size > MAX_BYTES) throw new Error('Too big to check here (over 512 MB).');
       const bytes = new Uint8Array(await file.arrayBuffer());
       const report = inspect(file.name, bytes);
-      const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('');
+      const sha = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
       this.patch(id, { status: 'done', report, sha });
     } catch (e) {
       this.patch(id, { status: 'error', error: e instanceof Error ? e.message : 'Could not read this file.' });

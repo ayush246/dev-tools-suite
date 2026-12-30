@@ -3,6 +3,10 @@
  * plain, percent-encoded (once or twice) or base64/base64url-encoded.
  */
 
+import { base64Text } from '../../../lib/bytes';
+import { nestedTooDeep } from '../../../lib/platform';
+import { parseJson } from '../../../lib/json';
+
 export type PartKind = 'whole' | 'origin' | 'path' | 'param' | 'hash';
 
 export interface Part {
@@ -34,18 +38,13 @@ const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch 
 function tryJson(s: string): unknown | undefined {
   const t = s.trim();
   if (t[0] !== '{' && t[0] !== '[') return undefined;
-  try { return JSON.parse(t); } catch { return undefined; }
+  if (nestedTooDeep(t)) return undefined;
+  try { return parseJson(t); } catch { return undefined; }
 }
 
 function tryBase64Json(s: string): unknown | undefined {
-  if (!B64.test(s)) return undefined;
-  try {
-    let b = s.replace(/-/g, '+').replace(/_/g, '/');
-    while (b.length % 4) b += '=';
-    const bin = atob(b);
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
-    return tryJson(text);
-  } catch { return undefined; }
+  const text = B64.test(s) ? base64Text(s) : null;
+  return text === null ? undefined : tryJson(text);
 }
 
 /** JSON in a value: as is, decoded once more, or base64. */

@@ -36,7 +36,7 @@
               <mat-button-toggle value="s">Unix seconds</mat-button-toggle>
               <mat-button-toggle value="ms">Unix milliseconds</mat-button-toggle>
             </mat-button-toggle-group>
-            <span class="dim">{{ unitAuto ? '(auto-detected from length)' : '' }}</span>
+            <span class="dim">{{ unitAuto ? tzNote || '(auto-detected from length)' : '' }}</span>
           } @else {
             <span class="chip">Date / time</span>
             <span class="dim">{{ tzNote }}</span>

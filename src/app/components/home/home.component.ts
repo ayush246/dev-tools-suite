@@ -15,6 +15,8 @@ import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { ToastService } from '../../lib/toast.service';
+import { ClipboardService } from '../../lib/clipboard.service';
+import { MOD } from '../../lib/platform';
 
 /** Tools that only need opening — they don't take handed-off text. */
 const NAV_ONLY = new Set(["/uuid-generator"]);
@@ -41,13 +43,14 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   private router = inject(Router);
   private handoff = inject(HandoffService);
   private readonly toast = inject(ToastService);
+  private readonly clipboard = inject(ClipboardService);
   readonly prefs = inject(ToolPrefsService);
   readonly nav = inject(NavService);
   @ViewChild("box") box?: ElementRef<HTMLTextAreaElement>;
 
   readonly groups = CATEGORIES.map(category => ({ category, icon: CATEGORY_ICON[category], tools: TOOLS.filter(t => t.category === category) }));
   readonly color = CATEGORY_COLOR;
-  readonly mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  readonly mod = MOD;
 
   // ── Tabs ──
   readonly tabs: { id: HomeTab; label: string; icon: string }[] = [
@@ -167,10 +170,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   }
 
   async pasteClipboard() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) { this.setBoxText(t); }
-    } catch { this.focusBox(); }
+    const t = await this.clipboard.paste(this.box?.nativeElement);
+    if (t) this.setBoxText(t);
   }
 
   private setBoxText(t: string) {

@@ -1,5 +1,6 @@
 /** Text on a new PDF, in any language: real text where the PDF's own fonts have the letters, and a sharp picture of the text elsewhere. */
 import type { PDFDocument, PDFFont, PDFImage, PDFPage } from 'pdf-lib';
+import { ellipsis, wrapWords } from '../../../lib/wrap-text';
 
 export interface TextStyle { size: number; bold?: boolean; color?: string; align?: 'left' | 'right' | 'center' }
 const ZOOM = 5;
@@ -51,28 +52,10 @@ export class PdfText {
 
   /** Broken into lines that fit; a word too long for a line is cut. */
   wrap(text: string, max: number, o: TextStyle): string[] {
-    const out: string[] = [];
-    for (const row of text.split(/\r?\n/)) {
-      let line = '';
-      for (let word of row.split(/\s+/)) {
-        if (line && this.width(line + ' ' + word, o) <= max) { line += ' ' + word; continue; }
-        if (line) out.push(line);
-        while (this.width(word, o) > max && word.length > 1) {
-          let n = word.length - 1;
-          while (n > 1 && this.width(word.slice(0, n), o) > max) n--;
-          out.push(word.slice(0, n)); word = word.slice(n);
-        }
-        line = word;
-      }
-      out.push(line);
-    }
-    return out;
+    return text.split(/\r?\n/).flatMap(row => wrapWords(row.split(/\s+/), s => this.width(s, o) <= max));
   }
   /** One line, ending in … when it had to be cut. */
   fit(text: string, max: number, o: TextStyle): string {
-    if (this.width(text, o) <= max) return text;
-    let n = text.length;
-    while (n > 0 && this.width(text.slice(0, n) + '…', o) > max) n--;
-    return text.slice(0, n).trimEnd() + '…';
+    return ellipsis(text, s => this.width(s, o) <= max);
   }
 }

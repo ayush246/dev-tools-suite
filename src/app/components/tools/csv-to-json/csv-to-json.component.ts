@@ -15,6 +15,7 @@ import { saveBlob, formatBytes } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { MOD } from '../../../lib/platform';
 
 type Mode = 'csv' | 'json';
 type View = 'text' | 'table';
@@ -138,13 +139,8 @@ export class CsvToJsonComponent implements OnDestroy {
   }
 
   async paste() {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text) { this.fileName = ''; this.setInput(text); }
-    } catch {
-      this.say('Clipboard access was blocked — press ' + this.mod + '+V in the input instead');
-      this.ta?.nativeElement.focus();
-    }
+    const text = await this.clip.paste(this.ta?.nativeElement);
+    if (text) { this.fileName = ''; this.setInput(text); }
   }
 
   loadSample() {
@@ -239,7 +235,7 @@ export class CsvToJsonComponent implements OnDestroy {
   /** How many options in the current direction differ from the defaults (shown on the Options button). */
   get changedOptions() {
     const [cur, def] = this.mode === 'csv' ? [this.csvOpts, CSV_DEFAULTS] : [this.jsonOpts, JSON_DEFAULTS];
-    return Object.keys(def).filter(k => (cur as any)[k] !== (def as any)[k]).length;
+    return (Object.keys(def) as (keyof typeof def)[]).filter(k => (cur as typeof def)[k] !== def[k]).length;
   }
 
   resetOptions() {
@@ -372,7 +368,7 @@ export class CsvToJsonComponent implements OnDestroy {
     }
   }
 
-  readonly mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+  readonly mod = MOD;
   bytes = (s: string) => formatBytes(new Blob([s]).size);
   label = (d: Delim) => DELIMS.find(x => x.value === d)?.label ?? d;
   delimLabel = (d: Delim) => delimName(d);

@@ -12,6 +12,7 @@ import { HandoffService } from '../../../lib/handoff.service';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { readJson, writeJson } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { parseJson, toJson } from '../../../lib/json';
 
 const STORE_KEY = 'app.diffChecker.options';
 
@@ -116,7 +117,7 @@ export class DiffCheckerComponent {
     immediate ? this.recompute() : this.scheduleRecompute();
   }
 
-  async paste(s: Side) { this.setText(s, await navigator.clipboard.readText(), true); }
+  async paste(s: Side) { const t = await this.clip.paste(); if (t) this.setText(s, t, true); }
 
   onFile(e: Event, s: Side) {
     const input = e.target as HTMLInputElement;
@@ -163,7 +164,7 @@ export class DiffCheckerComponent {
   private parse(text: string): { value?: Json; error: string } {
     if (!text.trim()) return { error: '' };
     try {
-      return { value: JSON.parse(text), error: '' };
+      return { value: parseJson(text) as Json, error: '' };
     } catch (e) {
       let msg = (e as Error).message;
       // Add line/column when the engine only reports a character position.
@@ -269,10 +270,10 @@ export class DiffCheckerComponent {
   get matchTitle() { return this.keyed.map(m => `${m.pattern} → ${m.key}`).join('\n'); }
 
   preview(v: Json | undefined) {
-    const s = JSON.stringify(v);
+    const s = toJson(v);
     return s.length > 90 ? s.slice(0, 89) + '…' : s;
   }
-  full(v: Json | undefined) { return JSON.stringify(v, null, 2).slice(0, 2000); }
+  full(v: Json | undefined) { return toJson(v, 2).slice(0, 2000); }
 
   typeChange(c: Diff) {
     if (c.kind !== 'changed') return '';
@@ -347,6 +348,6 @@ export class DiffCheckerComponent {
   }
 
   copyPatch() {
-    this.copy(JSON.stringify(toJsonPatch(this.normA, this.normB), null, 2), 'patch');
+    this.copy(toJson(toJsonPatch(this.normA, this.normB), 2), 'patch');
   }
 }

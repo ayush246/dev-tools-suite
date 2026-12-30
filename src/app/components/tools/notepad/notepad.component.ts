@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HandoffService } from '../../../lib/handoff.service';
-import { relative } from '../../../lib/detect';
+import { relative } from '../../../lib/values';
 import { MlClient } from './ml/ml-client';
 import { Note, NotesStore, blankNote, newId } from './notes-store';
 import { SearchHit, SemanticIndex } from './semantic';
@@ -156,7 +156,7 @@ export class NotepadComponent implements OnDestroy {
 
   langs(n: Note) { return docLanguages(n.doc).slice(0, 2).map(langLabel); }
 
-  when(t: number) { return relative(new Date(t)); }
+  when(t: number) { return Date.now() - t < 60_000 ? 'just now' : relative(t); }
 
   onSearchKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { this.query.set(''); }

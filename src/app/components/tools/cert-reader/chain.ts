@@ -4,6 +4,7 @@
  */
 import { hex, intBytes, kids, parseDer } from './asn1';
 import { Cert, PrivKey, PubKey, SigAlg } from './x509';
+import { fromBase64, toHex } from '../../../lib/bytes';
 
 const subtle = () => globalThis.crypto.subtle;
 
@@ -72,10 +73,7 @@ export async function resolveKey(k: PrivKey): Promise<string | null> {
   return null;
 }
 
-function b64urlHex(s: string): string {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4));
-  return Array.from(bin, c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
-}
+const b64urlHex = (s: string) => toHex(fromBase64(s));
 
 // ── Findings ─────────────────────────────────────────────────────────────────────────────
 
@@ -84,6 +82,10 @@ export interface Finding { level: Level; title: string; detail?: string }
 
 const DAY = 86_400_000;
 export const daysLeft = (c: Cert, now = Date.now()) => Math.floor((c.notAfter.getTime() - now) / DAY);
+
+/** The longest a public website certificate may last depends on the day it was made (CA/Browser Forum rules). */
+const LONGEST: [number, number][] = [[Date.UTC(2029, 2, 15), 47], [Date.UTC(2027, 2, 15), 100], [Date.UTC(2026, 2, 15), 200], [Date.UTC(2020, 8, 1), 398]];
+const longest = (made: number) => LONGEST.find(([from]) => made >= from)?.[1] ?? Infinity;
 
 export function certFindings(c: Cert, isLeaf: boolean, now = Date.now()): Finding[] {
   const f: Finding[] = [];
@@ -96,8 +98,9 @@ export function certFindings(c: Cert, isLeaf: boolean, now = Date.now()): Findin
   if (isLeaf && !c.ca) {
     if (!c.san.length) f.push({ level: 'bad', title: 'No subject alternative names', detail: 'Browsers ignore the Common Name and only trust names in this list, so this certificate won\'t work for websites.' });
     const life = Math.round((c.notAfter.getTime() - c.notBefore.getTime()) / DAY);
-    if (life > 398 && c.notBefore.getTime() > Date.UTC(2020, 8, 1) && !c.selfIssued)
-      f.push({ level: 'warn', title: `Valid for ${life} days`, detail: 'Browsers reject public website certificates valid for more than 398 days.' });
+    const most = longest(c.notBefore.getTime());
+    if (life > most && !c.selfIssued)
+      f.push({ level: 'warn', title: `Valid for ${life} days`, detail: `Browsers reject public website certificates valid for more than ${most} days.` });
     if (c.eku.length && !c.eku.includes('Website (TLS server)') && !c.eku.includes('Any purpose'))
       f.push({ level: 'info', title: 'Not for websites', detail: `It is meant for: ${c.eku.join(', ')}.` });
   }
@@ -177,17 +180,22 @@ export async function analyseChain(certs: Cert[]): Promise<ChainReport> {
 
 // ── Domain coverage ──────────────────────────────────────────────────────────────────────
 
+/** One way of writing an address: 2001:DB8:0:0:0:0:0:1 is 2001:db8::1. */
+const ip = (s: string) => { try { return new URL(`http://${s.includes(':') ? `[${s}]` : s}`).hostname; } catch { return s.toLowerCase(); } };
+
 export interface Coverage { ok: boolean; by?: string; note: string }
 
 export function covers(c: Cert, input: string): Coverage {
   let host = input.trim().toLowerCase();
   try { if (/^[a-z]+:\/\//.test(host)) host = new URL(host).hostname; } catch { /* use as typed */ }
-  host = host.replace(/^\[|\]$/g, '').replace(/\.$/, '').replace(/:\d+$/, '');
+  host = host.replace(/^\[([^\]]*)\](?::\d+)?$/, '$1').replace(/\.$/, '');
+  // An IPv6 address is full of colons; only a single one starts a port.
+  if (/^[^:]*:\d+$/.test(host)) host = host.replace(/:\d+$/, '');
   if (!host) return { ok: false, note: '' };
   const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
   const dns = c.san.filter(s => s.type === 'DNS').map(s => s.value.toLowerCase());
   if (isIp) {
-    const hit = c.san.find(s => s.type === 'IP' && s.value.toLowerCase() === host);
+    const hit = c.san.find(s => s.type === 'IP' && ip(s.value) === ip(host));
     return hit ? { ok: true, by: hit.value, note: `Covered by the IP address ${hit.value}.` } : { ok: false, note: `${host} is not listed. IP addresses must be listed exactly.` };
   }
   for (const d of dns) {

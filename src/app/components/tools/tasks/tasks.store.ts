@@ -4,6 +4,7 @@ import {
 } from './tasks';
 import { readJson, writeJson, writeText } from '../../../lib/storage';
 import { ToastService } from '../../../lib/toast.service';
+import { localDay } from '../../../lib/values';
 
 /** Smart lists in the sidebar; tags are 'tag:<name>'. */
 export type ListId = 'today' | 'upcoming' | 'all' | 'waiting' | 'nodate' | 'done' | `tag:${string}`;
@@ -82,8 +83,7 @@ export class TasksStore {
     if (l === 'done') {
       const byDay = new Map<string, Task[]>();
       for (const t of tasks.sort((a, b) => (b.doneAt ?? b.updated) - (a.doneAt ?? a.updated))) {
-        const d = new Date(t.doneAt ?? t.updated);
-        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const d = new Date(t.doneAt ?? t.updated), iso = localDay(d);
         const label = iso === today ? 'Today' : iso === shift(today, -1) ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
         (byDay.get(label) ?? byDay.set(label, []).get(label)!).push(t);
       }

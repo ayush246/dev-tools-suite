@@ -4,6 +4,7 @@
  */
 
 import { MONTH_FIRST } from '../../../lib/locale';
+import { pad2, localDay } from '../../../lib/values';
 
 export type ISO = string;
 export interface Holiday { date: ISO; name: string }
@@ -17,15 +18,13 @@ export const WD_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const toMs = (d: ISO) => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd); };
-export const fromMs = (ms: number): ISO => new Date(ms).toISOString().slice(0, 10);
+const LAST = Date.UTC(9999, 11, 31), FIRST = Date.UTC(1000, 0, 1);
+export const fromMs = (ms: number): ISO => new Date(Math.min(LAST, Math.max(FIRST, ms))).toISOString().slice(0, 10);
 export const isISO = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(toMs(s));
 export const addDays = (d: ISO, n: number) => fromMs(toMs(d) + n * DAY);
 export const weekday = (d: ISO) => new Date(toMs(d)).getUTCDay();
 
-export function today(): ISO {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-}
+export const today = (): ISO => localDay();
 
 /** "Fri, 25 Dec 2026" */
 export function pretty(d: ISO): string {
@@ -86,18 +85,18 @@ export function between(a: ISO, b: ISO, includeEnd: boolean, wk: WorkWeek, holid
   };
 }
 
+/** The same day `n` months on, or the last day of a shorter month: 31 Jan + 1 month is 28 or 29 Feb, not 3 March. */
+export function addMonths(d: ISO, n: number): ISO {
+  const [y, m, dd] = d.split('-').map(Number);
+  return fromMs(Date.UTC(y, m - 1 + n, Math.min(dd, new Date(Date.UTC(y, m + n, 0)).getUTCDate())));
+}
+
 /** Whole years, months and days from a to b (a <= b), like an age. */
 export function ymd(a: ISO, b: ISO) {
-  const A = new Date(toMs(a)), B = new Date(toMs(b));
-  let y = B.getUTCFullYear() - A.getUTCFullYear();
-  let m = B.getUTCMonth() - A.getUTCMonth();
-  let d = B.getUTCDate() - A.getUTCDate();
-  if (d < 0) {
-    m--;
-    d += new Date(Date.UTC(B.getUTCFullYear(), B.getUTCMonth(), 0)).getUTCDate();
-  }
-  if (m < 0) { y--; m += 12; }
-  return { y, m, d };
+  const [ya, ma] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number);
+  let months = (yb - ya) * 12 + mb - ma;
+  if (addMonths(a, months) > b) months--;
+  return { y: Math.floor(months / 12), m: months % 12, d: Math.round((toMs(b) - toMs(addMonths(a, months))) / DAY) };
 }
 
 export type Unit = 'working' | 'days' | 'weeks' | 'months' | 'years';
@@ -127,15 +126,7 @@ export function add(start: ISO, n: number, unit: Unit, wk: WorkWeek, holidays: M
   let date: ISO;
   if (unit === 'days') date = addDays(start, n);
   else if (unit === 'weeks') date = addDays(start, n * 7);
-  else {
-    const t = new Date(toMs(start));
-    const months = unit === 'months' ? n : n * 12;
-    const target = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + months, 1));
-    // Clamp 31 Jan + 1 month to 28/29 Feb instead of spilling into March.
-    const dim = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-    target.setUTCDate(Math.min(t.getUTCDate(), dim));
-    date = fromMs(target.getTime());
-  }
+  else date = addMonths(start, unit === 'months' ? n : n * 12);
   if (roll) {
     const why = offReason(date, wk, holidays);
     if (why) {
@@ -169,7 +160,7 @@ export function parseHolidays(text: string, monthFirst = MONTH_FIRST): { ok: Hol
 }
 
 function iso(y: number, m: number, d: number): ISO {
-  const s = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const s = `${y}-${pad2(m)}-${pad2(d)}`;
   // Reject 31/02 etc.
   return isISO(s) && fromMs(toMs(s)) === s ? s : '';
 }

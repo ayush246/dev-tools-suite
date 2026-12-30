@@ -2,6 +2,8 @@
  * Secret detection rules for the Secrets Finder (a gitleaks-style subset). Pure functions —
  * no Angular, no DOM, no network — so they run under Node for tests. Keys are never checked online.
  */
+import { Claimed } from '../../../lib/spans';
+import { base64Text } from '../../../lib/bytes';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -71,11 +73,7 @@ function looksLikeCode(v: string): boolean {
 }
 
 function b64json(s: string): any {
-  try {
-    const t = s.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
-    return JSON.parse(decodeURIComponent(escape(bin)));
-  } catch { return null; }
+  try { return JSON.parse(base64Text(s) ?? ''); } catch { return null; }
 }
 
 function b64text(s: string): string {
@@ -89,8 +87,8 @@ export function jwtNote(token: string, now = Date.now()): string | false {
   if (!head || !body || typeof head !== 'object') return false;
   const parts: string[] = [];
   if (head.alg) parts.push(head.alg === 'none' ? 'not signed (alg "none")' : `signed with ${head.alg}`);
-  if (typeof body.exp === 'number') {
-    const d = new Date(body.exp * 1000);
+  const d = typeof body.exp === 'number' ? new Date(body.exp * 1000) : null;
+  if (d && !Number.isNaN(d.getTime())) {
     const when = d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
     parts.push(body.exp * 1000 < now ? `expired ${when}` : `valid until ${when}`);
   } else parts.push('never expires');
@@ -323,9 +321,10 @@ export function maskSecret(v: string, prefix?: number): string {
 }
 
 export function scanSecrets(text: string, file = ''): Finding[] {
-  const out: Finding[] = [];
+  const out = new Claimed<Finding>();
   const idx = lineIndex(text);
   for (const { r, re } of COMPILED) {
+    out.next();
     for (const m of text.matchAll(re)) {
       let span = m.indices![r.group ?? 0];
       if (r.id === 'npm-token') span = m.indices![1] ?? m.indices![2];
@@ -333,7 +332,7 @@ export function scanSecrets(text: string, file = ''): Finding[] {
       if (!span) continue;
       const [start, end] = span;
       const value = text.slice(start, end);
-      if (out.some(f => start < f.end && end > f.start)) continue;
+      if (!out.free(start, end)) continue;
       if (!r.keepPlaceholders && isPlaceholder(value)) continue;
       if (r.keepPlaceholders && (KNOWN_EXAMPLES.has(value) || /(example|xxxxxxxx|0000000000|1234567890abcdef)/i.test(value) && r.id !== 'private-key')) continue;
       const c = r.check ? r.check(value, m, text) : true;
@@ -341,10 +340,10 @@ export function scanSecrets(text: string, file = ''): Finding[] {
       const line = lineOf(idx, start);
       let rule = r;
       if (r.id === 'db-url-password' && c === 'url') rule = URL_PASSWORD;
-      out.push({ rule, file, start, end, line: line + 1, col: start - idx[line] + 1, value, masked: maskSecret(value, r.prefix), ...(typeof c === 'string' && c !== 'url' ? { note: c } : {}) });
+      out.add({ rule, file, start, end, line: line + 1, col: start - idx[line] + 1, value, masked: maskSecret(value, r.prefix), ...(typeof c === 'string' && c !== 'url' ? { note: c } : {}) });
     }
   }
-  return out.sort((a, b) => a.start - b.start);
+  return out.all();
 }
 
 const URL_PASSWORD: Rule = {

@@ -8,6 +8,7 @@ import {
   ASCENT, Align, Box, DESCENT, FontFace, InkMark, LINE, Mark, PageItem, PageText, RectMark, TextMark, Tool, cloneMark, displaySize, faceOf, fontCss,
   TextStyle, lineAt, lineOffsets, lineSpan, lineW, markBox, moveMark, pageText, scaleInk, total, uid, wordAt,
 } from './pdf-model';
+import { hex2 } from '../../../lib/bytes';
 
 /** Defaults for new marks. fill: 'auto' = match the page under an erase box, else a hex colour. */
 export interface Pen { color: string; size: number; width: number; fill: string; font: FontFace; bold: boolean; italic: boolean; underline: boolean; align: Align }
@@ -478,7 +479,7 @@ export class PdfPageComponent implements OnInit, OnChanges, OnDestroy {
     const ink = far.length
       ? [0, 1, 2].map(i => pick.reduce((s, q) => s + q.c[i], 0) / pick.length)
       : light ? [26, 26, 26] : [255, 255, 255];
-    const hex = (c: number[]) => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const hex = (c: number[]) => '#' + c.map(v => hex2(Math.round(v))).join('');
     return { bg: hex(bg), ink: hex(ink) };
   }
 

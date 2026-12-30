@@ -43,7 +43,7 @@ export interface Trace {
 
 // ── Parsing ────────────────────────────────────────────────────────────────
 
-const FRAME = /^\s*at\s+([\w$./<>-]+?)\(([^()]*)\)\s*(?:~?\[([^\]]*)\])?\s*$/;
+const FRAME = /^\s*at\s+([\w$./<>@-]+?)\(([^()]*)\)\s*(?:~?\[([^\]]*)\])?\s*$/;
 const MORE = /^\s*\.\.\.\s*(\d+)\s+(?:more|common frames omitted)\s*$/;
 // Exception class: a dotted name whose last part starts with a capital letter.
 const EX_CLASS = '((?:[a-zA-Z_$][\\w$]*\\.)+[A-Z][\\w$]*)';

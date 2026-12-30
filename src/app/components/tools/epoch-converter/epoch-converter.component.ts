@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { pad2 } from '../../../lib/values';
 
 @Component({
     selector: 'app-epoch-converter',
@@ -20,7 +21,6 @@ export class EpochConverterComponent implements OnInit, OnDestroy {
   constructor() {
     inject(HandoffService).receive('/epoch-converter', h => this.setInput(h.text ?? ''));
   }
-
 
   now = new Date();
   input = '';
@@ -46,14 +46,13 @@ export class EpochConverterComponent implements OnInit, OnDestroy {
   }
   ngOnDestroy() { if (this.timerId) clearInterval(this.timerId); }
 
-  private pad(n: number) { return String(n).padStart(2, '0'); }
 
   get utcDate() { return this.now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }); }
-  get utcTime() { return `${this.pad(this.now.getUTCHours())}:${this.pad(this.now.getUTCMinutes())}:${this.pad(this.now.getUTCSeconds())} UTC`; }
+  get utcTime() { return `${pad2(this.now.getUTCHours())}:${pad2(this.now.getUTCMinutes())}:${pad2(this.now.getUTCSeconds())} UTC`; }
   get unixMs() { return this.now.getTime().toString(); }
   get unixSec() { return Math.floor(this.now.getTime() / 1000).toString(); }
   get localDate() { return this.now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); }
-  get localTime() { return `${this.pad(this.now.getHours())}:${this.pad(this.now.getMinutes())}:${this.pad(this.now.getSeconds())}`; }
+  get localTime() { return `${pad2(this.now.getHours())}:${pad2(this.now.getMinutes())}:${pad2(this.now.getSeconds())}`; }
   get tz() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 
   get resultRows() {
@@ -91,8 +90,11 @@ export class EpochConverterComponent implements OnInit, OnDestroy {
       this.kind = 'number';
       // Up to 11 integer digits is seconds (covers until year 5138); longer is milliseconds.
       if (this.unitAuto) this.unit = Math.abs(n) < 1e11 ? 's' : 'ms';
-      const d = new Date(this.unit === 's' ? n * 1000 : n);
-      if (isNaN(d.getTime())) { this.error = 'That number is out of range for a date.'; this.kind = ''; return; }
+      // Longer still: microseconds (16 digits) or nanoseconds (19), as databases and logs write them.
+      const small = this.unitAuto && Math.abs(n) >= 1e14 ? (Math.abs(n) < 1e17 ? 1e3 : 1e6) : 1;
+      if (small > 1) this.tzNote = `Read as ${small === 1e3 ? 'microseconds' : 'nanoseconds'}.`;
+      const d = new Date(this.unit === 's' ? n * 1000 : n / small);
+      if (isNaN(d.getTime())) { this.error = 'That number is out of range for a date.'; this.kind = this.tzNote = ''; return; }
       this.result = d;
       return;
     }
@@ -106,7 +108,8 @@ export class EpochConverterComponent implements OnInit, OnDestroy {
     }
     this.kind = 'date';
     this.result = d;
-    const hasZone = /(z|utc|gmt|[+-]\d{2}:?\d{2})\s*$/i.test(v) || /\b(utc|gmt)\b/i.test(v);
+    // An offset only counts after a time: the end of 15-01-2024 is a year.
+    const hasZone = /\d(z|:\d{2}(\.\d+)?\s*[+-]\d{2}:?\d{2})\s*(\(.*\))?$/i.test(v) || /\b(utc|gmt)\b/i.test(v);
     this.tzNote = hasZone ? 'Timezone taken from the input.' : `No timezone given — read as your local time (${this.tz}).`;
   }
 
@@ -123,7 +126,7 @@ export class EpochConverterComponent implements OnInit, OnDestroy {
 
   clear() { this.setInput(''); }
 
-  async paste() { this.setInput((await navigator.clipboard.readText()).trim()); }
+  async paste() { const t = (await this.clip.paste()).trim(); if (t) this.setInput(t); }
 
   handlePaste(e: ClipboardEvent) {
     e.preventDefault();

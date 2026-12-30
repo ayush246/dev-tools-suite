@@ -1,7 +1,7 @@
 @use '../shared/shell';
 .ttl { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
 h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 20px; color: var(--mat-sys-on-surface); }
-.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--app-r-xs); font-size: 12px; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); white-space: nowrap; }
 .chip.err { color: var(--mat-sys-error); }
 
 .body { flex: 1; min-height: 0; display: flex; }
@@ -12,7 +12,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 20px; color: var
 .hint { padding: 0 16px 8px; font-size: 12px; color: var(--mat-sys-outline); }
 .list { flex: 1; overflow: auto; padding: 0 8px 8px; }
 .row {
-  position: relative; display: block; width: 100%; padding: 12px 12px; margin-bottom: 2px; text-align: left; border: none; border-radius: 12px;
+  position: relative; display: block; width: 100%; padding: 12px 12px; margin-bottom: 2px; text-align: left; border: none; border-radius: var(--app-r-md);
   background: transparent; color: var(--mat-sys-on-surface); cursor: pointer;
 }
 .row:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent); }
@@ -21,14 +21,14 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 20px; color: var
 .row b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--mat-sys-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--mat-sys-outline); }
-.badge { padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 16px; background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface-variant); }
+.badge { padding: 0 6px; border-radius: var(--app-r-xs); font-size: 12px; line-height: 16px; background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface-variant); }
 .badge.mean { background: var(--app-data-teal-container); color: var(--app-data-teal); }
 .hover { position: absolute; top: 2px; right: 2px; display: none; gap: 0; }
 .row:hover .hover, .row:focus-within .hover { display: flex; }
 .empty { padding: 24px 16px; font-size: 14px; line-height: 20px; color: var(--mat-sys-on-surface-variant); }
 .foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--mat-sys-outline-variant); font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 .foot span { flex: 1; }
-.undo { display: flex; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 8px 8px 8px 12px; border-radius: 12px; font-size: 14px; color: var(--mat-sys-inverse-on-surface); background: var(--mat-sys-inverse-surface); }
+.undo { display: flex; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 8px 8px 8px 12px; border-radius: var(--app-r-md); font-size: 14px; color: var(--mat-sys-inverse-on-surface); background: var(--mat-sys-inverse-surface); }
 .undo span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .undo button { color: var(--mat-sys-inverse-primary); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }

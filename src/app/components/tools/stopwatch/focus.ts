@@ -3,6 +3,8 @@
  * Everything is stored in localStorage only; nothing leaves the browser.
  */
 import { readJson, readText, writeJson } from '../../../lib/storage';
+import { pad2, localDay } from '../../../lib/values';
+import { safeCsv } from '../../../lib/csv';
 
 export type Phase = 'focus' | 'short' | 'long';
 export type RunStatus = 'idle' | 'running' | 'paused';
@@ -43,7 +45,6 @@ export const PHASE_COLOR: Record<Phase, string> = {
 
 // ── Formatting ────────────────────────────────────────────────
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /** 05:00 / 1:05:00 — whole seconds, rounded up so a countdown never shows 00:00 while time remains. */
 export function fmtClock(ms: number, roundUp = false): string {
@@ -103,10 +104,7 @@ export function parseDuration(input: string): number | null {
 
 // ── Days ──────────────────────────────────────────────────────
 
-export function dayKey(ts: number): string {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
+export const dayKey = (ts: number) => localDay(new Date(ts));
 
 export function dayStart(ts: number): number {
   const d = new Date(ts);
@@ -180,8 +178,6 @@ export function summaryText(day: number, entries: Entry[]): string {
   return lines.join('\n');
 }
 
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
 export function entriesCsv(entries: Entry[]): string {
   const rows = [['Date', 'Start', 'End', 'Task', 'Type', 'Minutes', 'Hours']];
   for (const e of entries) {
@@ -191,7 +187,7 @@ export function entriesCsv(entries: Entry[]): string {
       String(Math.round(e.ms / 60000)), fmtHours(e.ms),
     ]);
   }
-  return rows.map(r => r.map(csvCell).join(',')).join('\n');
+  return safeCsv(rows);
 }
 
 // ── Storage ───────────────────────────────────────────────────

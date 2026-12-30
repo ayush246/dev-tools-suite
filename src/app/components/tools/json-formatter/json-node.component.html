@@ -51,7 +51,7 @@
     </div>
     @if (!collapsed) {
       <div class="kids">
-        @for (entry of entries; track entry.key) {
+        @for (entry of entries.length > limit ? entries.slice(0, limit) : entries; track entry.key) {
           <app-json-node
             [value]="entry.value"
             [propertyKey]="isArr ? entry.index : entry.key"
@@ -63,6 +63,9 @@
             [expand]="expand"
             [search]="search"
           ></app-json-node>
+        }
+        @if (entries.length > limit) {
+          <button class="more" (click)="more()">Show more ({{ entries.length - limit }} left)</button>
         }
       </div>
       <div class="row close" [attr.data-line]="line + size - 1">

@@ -4,6 +4,8 @@
  */
 import fixWebmDuration from 'fix-webm-duration';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
+import { pause } from '../../../lib/platform';
+import { pad2 } from '../../../lib/values';
 
 export type AudioMode = 'none' | 'system' | 'mic' | 'both';
 
@@ -122,7 +124,8 @@ export async function trim(rec: Recording, start: number, end: number, onProgres
     const tick = () => {
       if (signal.aborted || v.currentTime >= end || v.ended) { resolve(); return; }
       onProgress((v.currentTime - start) / (end - start));
-      requestAnimationFrame(tick);
+      // Not requestAnimationFrame: that stops when the tab is in the background, and the clip would run on past its end.
+      setTimeout(tick, 16);
     };
     tick();
   });
@@ -155,7 +158,7 @@ export async function toGif(rec: Recording, start: number, end: number, width: n
     const palette = quantize(data, 256, { format: 'rgb444' });
     gif.writeFrame(applyPalette(data, palette, 'rgb444'), w, h, { palette, delay });
     onProgress((i + 1) / frames);
-    if (i % 4 === 3) await new Promise(r => setTimeout(r)); // keep the page responsive
+    if (i % 4 === 3) await pause(); // keep the page responsive
   }
   gif.finish();
   return new Blob([gif.bytes()], { type: 'image/gif' });
@@ -174,6 +177,6 @@ export async function snapshot(rec: Recording, t: number): Promise<Blob> {
 export const fmtTime = (s: number) => {
   const t = Math.max(0, Math.floor(s));
   const m = Math.floor(t / 60), sec = t % 60, h = Math.floor(m / 60);
-  return h ? `${h}:${String(m % 60).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+  return h ? `${h}:${pad2(m % 60)}:${pad2(sec)}` : `${m}:${pad2(sec)}`;
 };
 export const fmtPrecise = (s: number) => `${fmtTime(s)}.${Math.floor((s % 1) * 10)}`;

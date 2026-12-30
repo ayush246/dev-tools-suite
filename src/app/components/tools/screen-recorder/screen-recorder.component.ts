@@ -17,6 +17,7 @@ import {
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { readJson, writeJson } from '../../../lib/storage';
 import { saveBlob, formatBytes } from '../../../lib/files';
+import { pad2 } from '../../../lib/values';
 
 type Phase = 'idle' | 'countdown' | 'recording' | 'paused' | 'review';
 const PREFS = 'app.recorder.prefs';
@@ -158,7 +159,7 @@ export class ScreenRecorderComponent implements OnDestroy {
     if (!raw.size) { this.error = 'Nothing was recorded.'; return; }
     const blob = await finalise(raw, durationMs, this.format.mime);
     const d = new Date();
-    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+    const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
     const rec: Recording = {
       id: stamp + Math.random().toString(36).slice(2, 6), name: `recording-${stamp}`, blob, url: URL.createObjectURL(blob),
       mime: this.format.mime, ext: this.format.ext, duration: durationMs / 1000, width, height, createdAt: Date.now(), saved: false,

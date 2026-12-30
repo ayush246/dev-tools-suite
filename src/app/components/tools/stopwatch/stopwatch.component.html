@@ -175,8 +175,8 @@
           <div class="laps">
             <div class="laps-head">
               <span class="label">{{ sw.laps.length }} laps</span>
-              <button matButton [class.done]="copied === 'laps'" (click)="copyLaps()">
-                <mat-icon>{{ copied === 'laps' ? 'check' : 'content_copy' }}</mat-icon> {{ copied === 'laps' ? 'Copied' : 'Copy' }}
+              <button matButton [class.done]="copied() === 'laps'" (click)="copyLaps()">
+                <mat-icon>{{ copied() === 'laps' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'laps' ? 'Copied' : 'Copy' }}
               </button>
             </div>
             <div class="laps-list">
@@ -275,8 +275,8 @@
         <div class="divider"></div>
         <div class="lh" style="padding: 8px 12px 4px 24px;">
           <span class="label" style="flex: 1;">Log</span>
-          <button matIconButton [class.done]="copied === 'summary'" (click)="copySummary()" [disabled]="!dayEntries.length" disabledInteractive matTooltip="Copy summary (for stand-up or timesheet)" aria-label="Copy summary">
-            <mat-icon>{{ copied === 'summary' ? 'check' : 'content_copy' }}</mat-icon>
+          <button matIconButton [class.done]="copied() === 'summary'" (click)="copySummary()" [disabled]="!dayEntries.length" disabledInteractive matTooltip="Copy summary (for stand-up or timesheet)" aria-label="Copy summary">
+            <mat-icon>{{ copied() === 'summary' ? 'check' : 'content_copy' }}</mat-icon>
           </button>
           <button matIconButton (click)="downloadCsv()" [disabled]="!dayEntries.length" disabledInteractive matTooltip="Download this day as CSV" aria-label="Download this day as CSV">
             <mat-icon>download</mat-icon>

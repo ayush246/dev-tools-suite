@@ -94,7 +94,8 @@ export class TextCompareComponent implements OnDestroy {
   get optCount() { return OPTIONS.filter(o => this.opt[o.key]).length + (this.opt.granularity === 'char' ? 1 : 0) + (this.showWs ? 1 : 0) + (this.collapse ? 0 : 1); }
 
   async paste(side: Side) {
-    try { this.setText(side, await navigator.clipboard.readText()); } catch { /* clipboard permission denied: Ctrl+V still works */ }
+    const t = await this.clipboard.paste();
+    if (t) this.setText(side, t);
   }
 
   onFile(e: Event, side: Side) {

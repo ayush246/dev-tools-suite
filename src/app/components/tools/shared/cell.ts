@@ -6,7 +6,9 @@ export type Cell = string | number | null;
 /** The number in a cell; null when blank, NaN when it isn't a number. Accepts currency signs, "(120)" and "120 CR". */
 export function num(v: Cell | undefined): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  let s = String(v ?? '').replace(/[$€£¥₹]|\b(?:usd|eur|gbp|inr)\b|\brs\b\.?/gi, '').replace(/[,\s]/g, '');
+  let s = String(v ?? '').replace(/[$€£¥₹]|\b(?:usd|eur|gbp|inr)\b|\brs\b\.?/gi, '').replace(/\s/g, '');
+  // 1.234,56 and 12,5: a comma before the last one or two digits is a decimal.
+  s = /^[(-]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}[)-]?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   if (!s || s === '-') return null;
   const neg = /^\(.*\)$/.test(s) || /-$/.test(s) || /^-/.test(s);
   s = s.replace(/[()]|^-|-$/g, '').replace(/(cr|dr)\.?$/i, '');

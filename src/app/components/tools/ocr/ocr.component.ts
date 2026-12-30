@@ -10,11 +10,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HandoffService } from '../../../lib/handoff.service';
-import { LANGS, Lang, Layout, OcrResult, Rect, buildText, getWorker, loadImage, ownLang, pdfPages, prepare, recognize, rotated, stopWorker } from './ocr-engine';
+import { LANGS, Lang, Layout, OcrResult, Rect, buildText, getWorker, ownLang, pdfPages, prepare, recognize, rotated, stopWorker } from './ocr-engine';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { saveBlob } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { LockedError } from '../shared/open-pdf';
+import { loadImage, toJpeg } from '../shared/load-image';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 
 interface Page {
@@ -63,6 +65,8 @@ export class OcrComponent {
   /** The OCR engine itself failed to start (missing files, blocked download): not the picture's fault. */
   readonly engineError = signal(false);
   readonly status = signal('');
+  /** Files that couldn't be opened, and why. */
+  readonly problems = signal<string[]>([]);
   readonly progress = signal(0);
   private readonly clip = injectCopy();
   readonly copied = this.clip.what;
@@ -103,7 +107,8 @@ export class OcrComponent {
   async addFiles(list: FileList | File[] | null) {
     const files = [...(list ?? [])];
     if (!files.length) return;
-    const first = this.pages().length;
+    const first = this.pages().length, bad: string[] = [];
+    this.problems.set([]);
     for (const f of files) {
       try {
         if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
@@ -113,25 +118,22 @@ export class OcrComponent {
           for (const s of srcs) await this.addPage(s.name, s.blob);
         } else if (f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp|gif|bmp|tiff?)$/i.test(f.name)) {
           await this.addPage(f.name || 'Pasted image', f);
-        }
-      } catch {
-        this.status.set(`Could not open ${f.name}`);
+        } else bad.push(`${f.name} is not a picture or a PDF.`);
+      } catch (e) {
+        bad.push(e instanceof LockedError ? `${f.name} has a password. Remove it first, then add the file again.` : `${f.name} could not be opened. It may be damaged.`);
       }
     }
+    this.problems.set(bad);
     if (this.pages().length > first) this.index.set(first);
     void this.run();
   }
 
   private async addPage(name: string, blob: Blob) {
     let b = blob;
-    let bmp: ImageBitmap;
-    try { bmp = await loadImage(blob); } catch { return; }
+    const bmp = await loadImage(blob);
     if (!/image\/(png|jpeg|webp|gif)/.test(blob.type)) {
       // HEIC and friends: convert once so the browser can show it.
-      const c = document.createElement('canvas');
-      c.width = bmp.width; c.height = bmp.height;
-      c.getContext('2d')!.drawImage(bmp, 0, 0);
-      b = await new Promise<Blob>(res => c.toBlob(x => res(x ?? blob), 'image/jpeg', 0.95));
+      b = await toJpeg(bmp);
     }
     const page: Page = { id: this.nextId++, name, blob: b, url: URL.createObjectURL(b), w: bmp.width, h: bmp.height, status: 'waiting' };
     bmp.close();

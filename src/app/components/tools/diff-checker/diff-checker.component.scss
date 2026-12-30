@@ -11,7 +11,7 @@
 .inputs { display: flex; gap: 16px; padding: 16px 16px 0; flex-shrink: 0; }
 .pane {
   flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative;
-  border-radius: 12px; overflow: hidden; border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--app-r-md); overflow: hidden; border: 1px solid var(--app-glass-line);
   background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge);
 }
 .pane.invalid { border-color: color-mix(in srgb, var(--mat-sys-error) 60%, transparent); }
@@ -23,7 +23,7 @@
 .label { font-size: 14px; font-weight: 500; color: var(--mat-sys-on-surface-variant); }
 .side-tag {
   display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 8px;
-  border-radius: 8px; font-size: 12px; font-weight: 700;
+  border-radius: var(--app-r-sm); font-size: 12px; font-weight: 700;
 }
 .side-tag.a { background: color-mix(in srgb, var(--mat-sys-error) 30%, transparent); color: var(--mat-sys-error); }
 .side-tag.b { background: color-mix(in srgb, var(--app-green) 25%, transparent); color: var(--app-green-ink); }
@@ -40,7 +40,7 @@
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
   font-size: 14px; font-weight: 500; color: var(--app-accent-ink);
   background: color-mix(in srgb, var(--app-page-bg) 85%, transparent);
-  border: 2px dashed var(--mat-sys-primary); border-radius: 12px;
+  border: 2px dashed var(--mat-sys-primary); border-radius: var(--app-r-md);
 }
 
 /* Options */
@@ -55,7 +55,7 @@
 /* Results */
 .results {
   flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 16px 16px;
-  border-radius: 12px; overflow: hidden; border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--app-r-md); overflow: hidden; border: 1px solid var(--app-glass-line);
   background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge);
 }
 .res-head {
@@ -63,14 +63,14 @@
   background: var(--mat-sys-surface-container-high); border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 .tg-ic { display: inline-flex; align-items: center; gap: 6px; }
-.count { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, currentColor 18%, transparent); }
-.pill { font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
+.count { font-size: 12px; padding: 1px 8px; border-radius: var(--app-r-xs); background: color-mix(in srgb, currentColor 18%, transparent); }
+.pill { font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: var(--app-r-sm); white-space: nowrap; }
 .pill.added { color: var(--app-green-ink); background: var(--app-green-container); }
 .pill.removed { color: var(--mat-sys-error); background: color-mix(in srgb, var(--mat-sys-error) 20%, transparent); }
 .pill.changed { color: var(--app-warn-ink); background: var(--app-warn-container); }
 .nav { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mat-sys-on-surface-variant); }
 .kbd {
-  font: 12px var(--app-mono); padding: 1px 4px; border-radius: 6px;
+  font: 12px var(--app-mono); padding: 1px 4px; border-radius: var(--app-r-xs);
   border: 1px solid var(--mat-sys-outline-variant); color: var(--mat-sys-outline);
 }
 .body { flex: 1; min-height: 0; overflow: auto; }
@@ -92,7 +92,7 @@
 .change:hover { background: var(--mat-sys-surface-container-high); }
 .path { font: 14px var(--app-mono); color: var(--mat-sys-on-surface); word-break: break-all; }
 .vals { display: flex; align-items: center; gap: 8px; min-width: 0; font: 14px var(--app-mono); }
-.val { padding: 2px 6px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.val { padding: 2px 6px; border-radius: var(--app-r-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .val.before { color: var(--mat-sys-error); background: color-mix(in srgb, var(--mat-sys-error) 12%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mat-sys-error) 60%, transparent); }
 .val.after { color: var(--app-green-ink); background: color-mix(in srgb, var(--app-green) 12%, transparent); }
 .arrow { color: var(--mat-sys-outline); flex-shrink: 0; }

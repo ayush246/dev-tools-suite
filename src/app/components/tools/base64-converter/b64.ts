@@ -2,6 +2,7 @@
  * Base64 engine for the converter (pure, browser-only): tolerant decoding with precise
  * errors, encoding variants, text charsets and "what are these bytes?" sniffing.
  */
+import { hex2 } from '../../../lib/bytes';
 
 export type Charset = 'utf-8' | 'latin1' | 'utf-16le';
 export type Wrap = 0 | 64 | 76;
@@ -119,7 +120,7 @@ export function decode(raw: string): Decoded {
     const v = code < 128 ? LOOKUP[code] : -1;
     if (v < 0) {
       const at = offset + i;
-      const shown = code < 32 ? `\\x${code.toString(16).padStart(2, '0')}` : ch;
+      const shown = code < 32 ? `\\x${hex2(code)}` : ch;
       throw new B64Error(`"${shown}" at position ${at + 1} isn't a Base64 character`, at);
     }
     if (padAt >= 0) throw new B64Error(`Padding "=" in the middle (position ${offset + padAt + 1}) — is this two values joined together?`, offset + padAt);
@@ -225,7 +226,7 @@ export function hexDump(b: Uint8Array, max = 4096): string {
     const row = b.subarray(off, Math.min(off + 16, n));
     let hex = '', asc = '';
     for (let i = 0; i < 16; i++) {
-      hex += i < row.length ? row[i].toString(16).padStart(2, '0') + ' ' : '   ';
+      hex += i < row.length ? hex2(row[i]) + ' ' : '   ';
       if (i === 7) hex += ' ';
       if (i < row.length) asc += row[i] >= 0x20 && row[i] < 0x7f ? String.fromCharCode(row[i]) : '.';
     }

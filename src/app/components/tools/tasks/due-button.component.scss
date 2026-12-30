@@ -1,5 +1,5 @@
 :host { display: inline-flex; position: relative; }
-.chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font: 500 12px inherit; white-space: nowrap;
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px 0 8px; border-radius: var(--app-r-xs); cursor: pointer; font: 500 12px inherit; white-space: nowrap;
   color: var(--mat-sys-on-surface-variant); background: transparent; border: 1px solid var(--mat-sys-outline-variant); }
 .chip:hover { background: var(--mat-sys-surface-container-highest); }
 .chip.set { color: var(--mat-sys-on-surface); border-color: transparent; background: var(--mat-sys-surface-container-highest); }

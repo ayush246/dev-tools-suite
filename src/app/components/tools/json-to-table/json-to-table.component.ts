@@ -18,6 +18,7 @@ import { saveBlob } from '../../../lib/files';
 import { ToastService } from '../../../lib/toast.service';
 import { ClipboardService } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { toJson } from '../../../lib/json';
 
 type Mode = 'table' | 'json';
 
@@ -146,13 +147,8 @@ export class JsonToTableComponent {
   }
 
   async pasteClipboard() {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text.trim()) this.loadText(text);
-    } catch {
-      this.inputEl()?.nativeElement.focus();
-      this.toast.show('Press Ctrl+V to paste');
-    }
+    const text = await this.clipboard.paste(this.inputEl()?.nativeElement);
+    if (text.trim()) this.loadText(text);
   }
 
   tryExample() { this.loadText(JSON.stringify(SAMPLE)); }
@@ -218,7 +214,7 @@ export class JsonToTableComponent {
   setMode(m: Mode) {
     if (m === this.mode()) return;
     if (m === 'json') {
-      this.source.set(JSON.stringify(this.store.root, null, 2));
+      this.source.set(toJson(this.store.root, 2));
       this.sourceError.set(null);
       this.sourceDirty.set(false);
     } else if (this.sourceDirty()) {
@@ -252,7 +248,7 @@ export class JsonToTableComponent {
   }
 
   async copyDoc() {
-    if (await this.clipboard.copy(JSON.stringify(this.store.root, null, 2))) this.toast.show('Copied whole document as JSON');
+    if (await this.clipboard.copy(toJson(this.store.root, 2))) this.toast.show('Copied whole document as JSON');
   }
 
   private baseName() {
@@ -271,7 +267,7 @@ export class JsonToTableComponent {
       return;
     }
     const [text, type, name] = kind === 'doc'
-      ? [JSON.stringify(this.store.root, null, 2), 'application/json', 'data.json']
+      ? [toJson(this.store.root, 2), 'application/json', 'data.json']
       : [this.text('csv'), 'text/csv', `${this.baseName()}.csv`];
     saveBlob(text, name, type);
   }

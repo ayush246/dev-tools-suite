@@ -1,4 +1,5 @@
 /** ObjectId anatomy and date ↔ ObjectId helpers. */
+import { toHex } from '../../../lib/bytes';
 
 export interface OidInfo {
   hex: string;
@@ -56,7 +57,7 @@ export function objectIdForDate(ms: number, fill: '0' | 'f' = '0'): string {
 /** A fresh random ObjectId (for test data). */
 export function newObjectId(ms = Date.now()): string {
   const rnd = crypto.getRandomValues(new Uint8Array(8));
-  return objectIdForDate(ms).slice(0, 8) + [...rnd].map(b => b.toString(16).padStart(2, '0')).join('');
+  return objectIdForDate(ms).slice(0, 8) + toHex(rnd);
 }
 
 /** Format an instant in a time zone as "2026-12-21 15:30:00". */
@@ -68,17 +69,6 @@ export function fmtIn(ms: number, timeZone: string): string {
   }).formatToParts(d);
   const g = (t: string) => p.find(x => x.type === t)?.value ?? '';
   return `${g('year')}-${g('month')}-${g('day')} ${g('hour') === '24' ? '00' : g('hour')}:${g('minute')}:${g('second')}`;
-}
-
-export function relative(ms: number, now = Date.now()): string {
-  const d = (now - ms) / 1000;
-  const a = Math.abs(d);
-  const unit: [number, string][] = [[60, 'second'], [3600, 'minute'], [86400, 'hour'], [2592000, 'day'], [31536000, 'month'], [Infinity, 'year']];
-  const div = [1, 60, 3600, 86400, 2592000, 31536000];
-  const i = unit.findIndex(([lim]) => a < lim);
-  const n = Math.max(1, Math.floor(a / div[i]));
-  const w = `${n} ${unit[i][1]}${n === 1 ? '' : 's'}`;
-  return d >= 0 ? `${w} ago` : `in ${w}`;
 }
 
 /**

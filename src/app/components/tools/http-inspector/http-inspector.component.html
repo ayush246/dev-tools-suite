@@ -6,8 +6,8 @@
       <div class="pane-h dense">
         <span class="label">Headers</span><span class="spacer"></span>
         @if (!input) { <button matButton (click)="setInput(SAMPLE)"><mat-icon>star_shine</mat-icon> Sample</button> }
-        <button matButton [class.done]="copied === 'redacted'" (click)="copyRedacted()" [disabled]="!views.length" disabledInteractive matTooltip="Copy the headers with tokens, cookies and keys masked, safe for tickets and chat">
-          <mat-icon>{{ copied === 'redacted' ? 'check' : 'content_copy' }}</mat-icon> {{ copied === 'redacted' ? 'Copied' : 'Copy redacted' }}
+        <button matButton [class.done]="copied() === 'redacted'" (click)="copyRedacted()" [disabled]="!views.length" disabledInteractive matTooltip="Copy the headers with tokens, cookies and keys masked, safe for tickets and chat">
+          <mat-icon>{{ copied() === 'redacted' ? 'check' : 'content_copy' }}</mat-icon> {{ copied() === 'redacted' ? 'Copied' : 'Copy redacted' }}
         </button>
         <button matIconButton (click)="setInput('')" [disabled]="!input" disabledInteractive matTooltip="Clear" aria-label="Clear"><mat-icon>delete</mat-icon></button>
       </div>

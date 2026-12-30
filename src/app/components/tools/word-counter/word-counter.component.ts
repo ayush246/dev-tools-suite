@@ -140,13 +140,8 @@ export class WordCounterComponent {
   }
 
   async paste() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) { this.text.set(t); this.sel.set(''); }
-    } catch {
-      this.ta().nativeElement.focus();
-      this.say('Press Ctrl+V to paste');
-    }
+    const t = await this.clip.paste(this.ta().nativeElement);
+    if (t) { this.text.set(t); this.sel.set(''); }
   }
 
   clear() { this.text.set(''); this.sel.set(''); this.ta().nativeElement.focus(); }

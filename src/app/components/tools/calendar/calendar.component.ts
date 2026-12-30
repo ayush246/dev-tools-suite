@@ -16,6 +16,7 @@ import { WD_SHORT, addDays, pretty, weekday } from './dates';
 import { CATS, CatId, View, catOf, occurrenceOn, parseEventText, parseIcs, repeatLabel, sanitize, timeLabel, toIcs, toMin } from './cal';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { saveBlob } from '../../../lib/files';
+import { pad2 } from '../../../lib/values';
 
 @Component({
   selector: 'app-calendar',
@@ -86,7 +87,7 @@ export class CalendarComponent {
   }
 
   catColor(id: CatId) { return catOf(id).color; }
-  miniShift(n: number) { const [y, m] = this.mini().split('-').map(Number); const d = new Date(y, m - 1 + n, 1); this.mini.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
+  miniShift(n: number) { const [y, m] = this.mini().split('-').map(Number); const d = new Date(y, m - 1 + n, 1); this.mini.set(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`); }
 
   addQuick() {
     const p = this.preview();

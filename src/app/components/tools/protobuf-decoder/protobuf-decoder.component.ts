@@ -21,6 +21,7 @@ import { saveBlob } from '../../../lib/files';
 import { readText, removeKey, writeJson, writeText } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { toHex } from '../../../lib/bytes';
 
 const HINTS_KEY = 'app.protobuf.hints';
 const SCHEMA_KEY = 'app.protobuf.schema';
@@ -115,10 +116,8 @@ export class ProtobufDecoderComponent implements OnDestroy {
   }
 
   async paste() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) this.setInput(t);
-    } catch { this.ta?.nativeElement.focus(); }
+    const t = await this.clip.paste(this.ta?.nativeElement);
+    if (t) this.setInput(t);
   }
 
   openFile(e: Event) {
@@ -140,7 +139,7 @@ export class ProtobufDecoderComponent implements OnDestroy {
     const asText = b.length < 5_000_000 && !b.some(x => x < 9 || (x > 13 && x < 32)) ? new TextDecoder().decode(b) : null;
     if (asText !== null && /^[\s0-9a-fA-F,:x[\]{}()+/=_\\'"-]+$/.test(asText.trim())) { this.setInput(asText.trim()); return; }
     this.formatChoice = 'auto';
-    if (b.length <= MAX_FILE_AS_TEXT) { this.setInput(Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ')); return; }
+    if (b.length <= MAX_FILE_AS_TEXT) { this.setInput(toHex(b, ' ')); return; }
     this.input = '';
     this.fileName = `${f.name} · ${b.length.toLocaleString()} bytes`;
     this.fileBytes = b;

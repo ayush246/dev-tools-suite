@@ -6,6 +6,7 @@
  *  - differences the rules hid are kept separately so they can be shown on demand
  */
 import { Json, PathSeg, alignArrays, stableStringify, pathToString } from './json-diff';
+import { toJson } from '../../../lib/json';
 
 export interface CompareOptions {
   ignoreKeyOrder: boolean;
@@ -107,7 +108,7 @@ export function isIgnored(rules: Rule[], path: PathSeg[]): boolean {
 
 /** Identity of a value usable as an ID: strings, numbers, or Mongo {"$oid": …}. */
 function idOf(v: Json | undefined): string | undefined {
-  if (typeof v === 'string' || typeof v === 'number') return typeof v + ':' + v;
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint') return typeof v + ':' + v;
   if (isObj(v) && Object.keys(v).length === 1 && typeof v['$oid'] === 'string') return 'oid:' + v['$oid'];
   return undefined;
 }
@@ -278,6 +279,7 @@ class Run {
     const coerce = (x: Json): Json => {
       if (typeof x !== 'string' || !x.trim()) return x;
       if (x === 'true' || x === 'false') return x === 'true';
+      if (/^-?\d{16,}$/.test(x.trim()) && !Number.isSafeInteger(+x)) return BigInt(x.trim()) as unknown as Json;
       return Number.isFinite(+x) ? +x : x;
     };
     const p = coerce(a), q = coerce(b);
@@ -372,7 +374,7 @@ export function summaryText(changes: Diff[]): string {
 export function markdownReport(r: CompareResult, nameA: string, nameB: string, rules: string[], limit = 200): string {
   const cell = (v: Json | undefined) => {
     if (v === undefined) return '';
-    const s = JSON.stringify(v);
+    const s = toJson(v);
     return '`' + (s.length > 80 ? s.slice(0, 79) + '…' : s).replace(/\|/g, '\\|').replace(/`/g, "'") + '`';
   };
   const lines = [`### API compare: ${nameA} vs ${nameB}`, ''];

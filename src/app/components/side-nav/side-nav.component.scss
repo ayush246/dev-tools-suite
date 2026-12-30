@@ -1,19 +1,21 @@
-:host { display: block; box-sizing: border-box; width: 248px; flex-shrink: 0; overflow-y: auto; background: var(--mat-sys-surface-container); border-right: 1px solid var(--mat-sys-outline-variant); }
-nav { padding: 8px 0 16px; }
+:host { display: block; box-sizing: border-box; width: 248px; flex-shrink: 0; margin: 64px 0 12px 12px; padding: 12px 0; overflow: hidden; border-radius: var(--app-r-lg); background: var(--mat-sys-surface-container); border: 1px solid var(--app-glass-line); box-shadow: var(--app-glass-edge); }
+// Scrolls inside the rounded sheet, so neither the rows nor the scroll bar are cut by its corners.
+nav { height: 100%; padding: 0 8px; overflow-y: auto; }
 ul { margin: 0 0 8px; padding: 0; list-style: none; }
 a, button {
-  position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-height: 32px; border: none; background: none;
+  position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-height: 32px; border: none; border-radius: 999px; background: none;
   font: 400 14px/20px var(--app-font); text-align: left; text-decoration: none; color: var(--mat-sys-on-surface-variant);
 }
 a:hover, button:hover { color: var(--mat-sys-on-surface); background: var(--mat-sys-surface-container-high); }
 a:focus-visible, button:focus-visible { outline-offset: -2px; }
-.top { gap: 12px; min-height: 36px; padding: 4px 12px 4px 16px; font-weight: 500; color: var(--mat-sys-on-surface); }
+.top { gap: 12px; min-height: 36px; padding: 4px 10px 4px 12px; font-weight: 500; color: var(--mat-sys-on-surface); }
 .top mat-icon { color: var(--app-icons); }
 .top span { flex: 1; min-width: 0; }
 .top i { font-size: 12px; font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); }
 .arrow { margin-left: -4px; transition: transform 120ms ease; }
 [aria-expanded=true] .arrow { transform: rotate(90deg); }
-li a { padding: 4px 12px 4px 46px; scroll-margin: 48px; }
-.on, .on:hover { font-weight: 500; color: var(--app-pill-selected-text); background: var(--app-pill-selected-bg); }
+li a { padding: 4px 12px 4px 42px; scroll-margin: 48px; }
+.on, .on:hover { font-weight: 500; color: var(--app-pill-selected-text); background: var(--app-pill-selected-bg); box-shadow: inset 0 1px 1px rgb(255 255 255 / .25); }
 .on mat-icon { color: inherit; }
-.on::before, .in::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--app-accent); }
+// The open tool is inside this closed group.
+.in::before { content: ''; position: absolute; left: 3px; width: 4px; height: 16px; border-radius: 999px; background: var(--app-accent); }

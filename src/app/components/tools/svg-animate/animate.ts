@@ -1,5 +1,6 @@
 /** SVG Animator: cleans an SVG, splits it into parts and writes the CSS that moves them. */
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
+import { pause } from '../../../lib/platform';
 
 export type Effect = 'none' | 'fade' | 'up' | 'down' | 'left' | 'right' | 'pop' | 'turn' | 'draw' | 'spin' | 'pulse' | 'float' | 'wiggle' | 'blink';
 export const EFFECTS: { id: Effect; label: string; icon: string; loop: boolean }[] = [
@@ -24,7 +25,7 @@ export function clean(text: string): Clean {
   if (src.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error('This isn\'t a valid SVG file.');
   const root = document.importNode(src, true) as unknown as SVGSVGElement;
   let removed = false;
-  for (const el of [...root.querySelectorAll('script,foreignObject,iframe,object,embed,audio,video,a[href],handler,listener')]) {
+  for (const el of [...root.querySelectorAll('script,foreignObject,iframe,object,embed,audio,video,a,handler,listener')]) {
     removed = true;
     if (el.nodeName === 'a') { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.append(...el.childNodes); el.replaceWith(g); } else el.remove();
   }
@@ -126,7 +127,7 @@ export async function gif(root: SVGSVGElement, style: string, w: number, h: numb
     const { data } = g.getImageData(0, 0, W, H), palette = quantize(data, 256, { format: 'rgb565' });
     out.writeFrame(applyPalette(data, palette, 'rgb565'), W, H, { palette, delay: Math.round((seconds * 1000) / frames), ...(i ? {} : { repeat: repeat ? 0 : -1 }) });
     progress((i + 1) / frames);
-    if (i % 4 === 3) await new Promise(r => setTimeout(r));
+    if (i % 4 === 3) await pause();
   }
   out.finish();
   return new Blob([out.bytes() as BlobPart], { type: 'image/gif' });

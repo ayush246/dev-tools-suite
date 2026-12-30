@@ -4,21 +4,10 @@ import type { PDFRawStream as RawStream } from 'pdf-lib';
 import type { Lang } from '../ocr/ocr-engine';
 import type { Item } from './layout';
 import { LOCALE } from '../../../lib/locale';
+import { pad2 } from '../../../lib/values';
 
+export { LockedError, openPdf } from '../shared/open-pdf';
 export type Progress = (done: number, total: number, what?: string) => void;
-
-export class LockedError extends Error {}
-
-export async function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
-  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist');
-  if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-  try {
-    return await getDocument({ data: bytes.slice(), standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, isEvalSupported: false }).promise;
-  } catch (e) {
-    if ((e as Error)?.name === 'PasswordException') throw new LockedError('This PDF has a password.');
-    throw new Error('This PDF couldn\'t be read. It may be damaged.');
-  }
-}
 
 export async function pageItems(page: PDFPageProxy): Promise<Item[]> {
   const vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent();
@@ -208,6 +197,6 @@ export async function samplePdf(): Promise<File> {
   const money = (n: number) => n.toLocaleString(LOCALE, { minimumFractionDigits: 2 });
   let bal = 250000;
   const rows: [string, number][] = [['Office supplies', -18400], ['Card settlement', 64250], ['Electricity bill', -32780.5], ['Card settlement', 58900], ['Grocery store', -9640], ['Online store payout', 112300], ['Staff advance', -15000], ['Card settlement', 71480], ['Equipment repair', -12500], ['Bank charges', -236], ['Online store payout', 98750], ['Cleaning service', -21360]];
-  rows.forEach(([t, n], i) => { const y = 700 - i * 22; bal += n; p.drawLine({ start: { x: 50, y: y + 15 }, end: { x: 545, y: y + 15 }, thickness: 0.5, color: rgb(0.85, 0.85, 0.85) }); put(`${String(i * 2 + 2).padStart(2, '0')}/11/2026`, 0, y); put(t, 1, y); put(money(Math.abs(n)), n < 0 ? 2 : 3, y); put(money(bal), 4, y); });
+  rows.forEach(([t, n], i) => { const y = 700 - i * 22; bal += n; p.drawLine({ start: { x: 50, y: y + 15 }, end: { x: 545, y: y + 15 }, thickness: 0.5, color: rgb(0.85, 0.85, 0.85) }); put(`${pad2(i * 2 + 2)}/11/2026`, 0, y); put(t, 1, y); put(money(Math.abs(n)), n < 0 ? 2 : 3, y); put(money(bal), 4, y); });
   return new File([(await doc.save()) as BlobPart], 'Sample statement.pdf', { type: 'application/pdf' });
 }

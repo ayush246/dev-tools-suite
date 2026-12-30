@@ -93,6 +93,7 @@
       @if (busy()) {
         <div class="busy">{{ status() }}<mat-progress-bar [mode]="progress() > 0 ? 'determinate' : 'indeterminate'" [value]="progress() * 100"></mat-progress-bar></div>
       }
+      @for (x of problems(); track $index) { <div class="note" role="alert">{{ x }}</div> }
       @if (cur(); as p) {
         @if (engineError()) {
           <div class="note"><b>The text reader could not start.</b> This is not a problem with your picture. Reload the page and try again. If it keeps happening, tell the tools team.

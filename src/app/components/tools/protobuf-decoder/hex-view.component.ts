@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { hex2 } from '../../../lib/bytes';
 
 export interface ByteRange { start: number; tagEnd: number; valueStart: number; end: number }
 
@@ -59,7 +60,7 @@ export class HexViewComponent implements OnChanges {
         let cls = '';
         if (s && i >= s.start && i < s.end) cls = i < s.tagEnd ? 't' : i < s.valueStart ? 'l' : 'v';
         else if (stop != null && i >= stop) cls = 'err';
-        cells.push({ i, hex: v.toString(16).padStart(2, '0'), ch: v >= 0x20 && v < 0x7f ? String.fromCharCode(v) : '.', cls });
+        cells.push({ i, hex: hex2(v), ch: v >= 0x20 && v < 0x7f ? String.fromCharCode(v) : '.', cls });
       }
       rows.push({ off, label: off.toString(16).padStart(6, '0'), cells });
     }

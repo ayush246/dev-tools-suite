@@ -1,5 +1,5 @@
 :host { display: block; }
-.row { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 12px; border-radius: 12px; cursor: pointer; transition: background .12s, opacity .4s; }
+.row { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 12px; border-radius: var(--app-r-md); cursor: pointer; transition: background .12s, opacity .4s; }
 .row:hover { background: var(--mat-sys-surface-container-high); }
 .row.sel { background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent); }
 .row.card { padding: 12px; background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); }
@@ -20,8 +20,8 @@
 .m mat-icon { font-size: 16px; width: 15px; height: 15px; }
 .m.late { color: var(--mat-sys-error); font-weight: 500; }
 .m.soon { color: var(--app-warn-ink); font-weight: 500; }
-.m.prog { padding: 0 8px; height: 20px; border-radius: 6px; color: var(--app-blue-ink); background: var(--app-blue-container); }
-.m.wait { padding: 0 8px; height: 20px; border-radius: 6px; color: var(--app-data-purple); background: var(--app-data-purple-container); }
+.m.prog { padding: 0 8px; height: 20px; border-radius: var(--app-r-xs); color: var(--app-blue-ink); background: var(--app-blue-container); }
+.m.wait { padding: 0 8px; height: 20px; border-radius: var(--app-r-xs); color: var(--app-data-purple); background: var(--app-data-purple-container); }
 .tag { color: var(--app-accent-ink); }
 .acts { display: flex; align-items: center; margin: -6px 0; opacity: 0; transition: opacity .12s; }
 .row:hover .acts, .row:focus-within .acts, .row.sel .acts { opacity: 1; }

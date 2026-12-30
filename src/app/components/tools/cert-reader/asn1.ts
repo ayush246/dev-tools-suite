@@ -3,6 +3,9 @@
  * garbage (lengths must fit), lenient about the rest. Pure, no dependencies.
  */
 
+import { toHex as hex } from '../../../lib/bytes';
+export { hex };
+
 export interface Node {
   cls: number;        // 0 universal, 1 application, 2 context, 3 private
   cons: boolean;      // constructed
@@ -86,10 +89,6 @@ export function oid(n: Node): string {
     }
   }
   return parts.join('.');
-}
-
-export function hex(b: Uint8Array, sep = ''): string {
-  return Array.from(b, x => x.toString(16).padStart(2, '0')).join(sep);
 }
 
 /** INTEGER as unsigned bytes without the sign-padding zero. */

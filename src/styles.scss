@@ -20,6 +20,12 @@ html {
   --app-font: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --app-mono: 'JetBrains Mono Variable', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 
+  /* Corners: tags, controls and rows, cards and menus, dialogs and sheets. Buttons are capsules (999px). */
+  --app-r-xs: 8px;
+  --app-r-sm: 12px;
+  --app-r-md: 20px;
+  --app-r-lg: 28px;
+
   /* Accent: buttons, selection, focus. -ink is the accent as text, -tint a wash of it. */
   --app-accent:       #1B5FC1;
   --app-accent-hover: #154C9C;
@@ -38,7 +44,7 @@ html {
   --app-hover-bright:  .96;
   --app-read-text:     #35424F;
   --app-placeholder:   #3F4C5A;
-  --app-icons:         #43515F;
+  --app-icons:         #3D4A58;
   --app-disabled:      #8A97A6;
   --app-disabled-bg:   rgb(38 74 128 / .08);
   --app-toast-bg:      #1B2733;
@@ -68,26 +74,37 @@ html {
   --app-data-indigo: #3A3CA6;
   --app-data-cyan:   #0A4A5C;  --app-data-cyan-container:   #DAF1F6;
 
+  /* Light caught by the rim: brightest at the top left, a weaker echo at the bottom right. */
+  --app-rim: inset 1px 1px 1px -.5px #FFFFFF, inset -1px -1px 1px -.5px rgb(255 255 255 / .85), inset 0 0 10px rgb(255 255 255 / .4);
   --app-panel-shadow: inset 0 0 0 1px rgb(255 255 255 / .55), 0 18px 44px -8px rgb(24 48 110 / .4);
   --app-card-shadow:  none;
 
   /* Glass. Panels let the backdrop through (container-bg). Things that float over content use float-bg
      with blur; whatever scrolls over content or covers a line (sticky headers, field labels) is solid. */
   --app-backdrop:
-    radial-gradient(60vw 55vw at 0% 0%, #AECDFF, transparent 72%),
-    radial-gradient(55vw 50vw at 100% 8%, #D3C6FF, transparent 72%),
-    radial-gradient(65vw 50vw at 72% 108%, #97E3DF, transparent 72%);
+    radial-gradient(42vw 38vw at 6% -4%, #AECDFF, transparent 72%),
+    radial-gradient(40vw 40vw at 100% 6%, #D3C6FF, transparent 72%),
+    radial-gradient(34vw 30vw at 46% 34%, #FFD9EC, transparent 72%),
+    radial-gradient(40vw 42vw at -2% 96%, #BFD3FF, transparent 72%),
+    radial-gradient(52vw 44vw at 82% 106%, #93E3E0, transparent 72%);
   --app-solid:        #F3F7FE;
   --app-solid-raised: #DFE9F8;
   --app-float-bg:     rgb(244 248 255 / .8);
   --app-scrim:        rgb(24 44 92 / .3); /* behind a dialog */
-  --app-blur:         blur(20px) saturate(1.6);
+  --app-blur:         blur(28px) saturate(1.8);
+  --app-blur-thin:    blur(3px) saturate(1.7); /* the bar and its lens: what passes behind stays visible */
+  --app-glass-line:   rgb(255 255 255 / .6);
   --app-glass-edge:   inset 0 0 0 1px rgb(255 255 255 / .5), inset 0 1px 0 rgb(255 255 255 / .9), 0 10px 28px -14px rgb(24 48 110 / .4);
+  --app-sheet-bg:     rgb(255 255 255 / .3); /* the sheet a tool sits on */
+  /* The raised part of a control: a segment, the knob of a switch */
+  --app-thumb:        rgb(255 255 255 / .92);
+  --app-thumb-shadow: var(--app-rim), 0 1px 2px rgb(24 48 110 / .22), 0 3px 8px -2px rgb(24 48 110 / .25);
+  --app-knob:         #FFFFFF;
+  --app-track:        rgb(24 44 92 / .3);
+  --app-gloss:        linear-gradient(rgb(255 255 255 / .2), rgb(255 255 255 / 0) 60%);
 
-  /* The bar across the top of the app. */
+  /* The capsules across the top of the app. */
   --app-bar-bg:    rgb(255 255 255 / .42);
-  --app-bar-line:  var(--app-line);
-  --app-bar-field: rgb(255 255 255 / .6);
   --app-bar-edge:  rgb(28 58 104 / .24);
   --app-bar-text:  var(--app-content-title);
   --app-bar-muted: var(--app-read-text);
@@ -153,9 +170,9 @@ html[data-theme="dark"] {
   --app-line-strong:   rgb(255 255 255 / .3);
   --app-content-title: #E9EEF3;
   --app-hover-bright:  1.18;
-  --app-read-text:     #B3BECC;
-  --app-placeholder:   #ADB9C8;
-  --app-icons:         #A6B3C2;
+  --app-read-text:     #BAC5D2;
+  --app-placeholder:   #B4C0CE;
+  --app-icons:         #B4C0CE;
   --app-disabled:      #64748A;
   --app-disabled-bg:   rgb(255 255 255 / .06);
   --app-toast-bg:      #334251;
@@ -181,20 +198,26 @@ html[data-theme="dark"] {
   --app-data-indigo: #B3B9FF;
   --app-data-cyan:   #80D1E4;  --app-data-cyan-container:   #0E3440;
 
-  --app-panel-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 16px 40px -8px rgb(0 0 0 / .7);
+  --app-rim: inset 1px 1px 1px -.5px rgb(255 255 255 / .42), inset -1px -1px 1px -.5px rgb(255 255 255 / .22), inset 0 0 14px rgb(255 255 255 / .035);
+  --app-panel-shadow: var(--app-rim), 0 24px 56px -10px rgb(0 0 0 / .75);
   --app-backdrop:
-    radial-gradient(60vw 50vw at 0% 0%, rgb(44 104 214 / .3), transparent 70%),
-    radial-gradient(55vw 45vw at 100% 12%, rgb(112 80 200 / .26), transparent 70%),
-    radial-gradient(60vw 45vw at 75% 105%, rgb(16 134 140 / .22), transparent 70%);
+    radial-gradient(44vw 40vw at 4% -4%, rgb(44 104 214 / .32), transparent 72%),
+    radial-gradient(40vw 40vw at 100% 6%, rgb(112 80 200 / .26), transparent 72%),
+    radial-gradient(32vw 28vw at 48% 36%, rgb(120 70 170 / .1), transparent 72%),
+    radial-gradient(40vw 42vw at -2% 98%, rgb(40 72 170 / .24), transparent 72%),
+    radial-gradient(52vw 42vw at 82% 106%, rgb(16 134 140 / .22), transparent 72%);
   --app-solid:        #162033;
   --app-solid-raised: #1D2940;
-  --app-float-bg:     rgb(24 34 56 / .84);
+  --app-float-bg:     rgb(24 34 56 / .74);
   --app-scrim:        rgb(0 0 0 / .5);
-  --app-glass-edge:   inset 0 1px 0 rgb(255 255 255 / .09);
+  --app-glass-line:   rgb(255 255 255 / .1);
+  --app-glass-edge:   var(--app-rim), 0 10px 26px -14px rgb(0 0 0 / .7);
+  --app-sheet-bg:     rgb(255 255 255 / .02);
+  --app-thumb:        rgb(255 255 255 / .2);
+  --app-thumb-shadow: var(--app-rim), 0 2px 8px -2px rgb(0 0 0 / .5);
+  --app-track:        rgb(255 255 255 / .2);
 
-  --app-bar-bg:    rgb(255 255 255 / .05);
-  --app-bar-line:  var(--app-line);
-  --app-bar-field: rgb(255 255 255 / .07);
+  --app-bar-bg:    rgb(28 40 66 / .36);
   --app-bar-edge:  rgb(255 255 255 / .2);
 
   --mat-sys-surface-container-lowest: rgb(0 0 0 / .22);
@@ -214,7 +237,9 @@ html[data-theme="dark"] {
     --app-container-bg: var(--app-solid);
     --app-bar-bg:       var(--app-solid);
     --app-float-bg:     var(--app-solid);
+    --app-sheet-bg:     var(--app-solid);
     --app-blur:         none;
+    --app-blur-thin:    none;
   }
 }
 
@@ -301,11 +326,11 @@ button[disabled]:not(.mat-mdc-button-base) {
  * Component skin for Angular Material. Only token references here, no colour values.
  * ───────────────────────────────────────────────────────────── */
 html {
-  /* Buttons — 32px, 8px corners, 14px/500 labels */
+  /* Buttons — 32px capsules, 14px/500 labels */
   @include mat.button-overrides((
-    filled-container-shape: 8px, outlined-container-shape: 8px, text-container-shape: 8px, tonal-container-shape: 8px, protected-container-shape: 8px,
+    filled-container-shape: 999px, outlined-container-shape: 999px, text-container-shape: 999px, tonal-container-shape: 999px, protected-container-shape: 999px,
     filled-container-height: 32px, outlined-container-height: 32px, text-container-height: 32px, tonal-container-height: 32px,
-    filled-horizontal-padding: 16px, outlined-horizontal-padding: 16px, tonal-horizontal-padding: 16px, text-horizontal-padding: 8px, text-with-icon-horizontal-padding: 8px,
+    filled-horizontal-padding: 16px, outlined-horizontal-padding: 16px, tonal-horizontal-padding: 16px, text-horizontal-padding: 12px, text-with-icon-horizontal-padding: 12px,
     filled-icon-spacing: 6px, outlined-icon-spacing: 6px, tonal-icon-spacing: 6px, text-icon-spacing: 6px,
     filled-icon-offset: -2px, outlined-icon-offset: -2px, tonal-icon-offset: -2px, text-icon-offset: 0,
     filled-label-text-size: 14px, outlined-label-text-size: 14px, text-label-text-size: 14px, tonal-label-text-size: 14px,
@@ -335,7 +360,7 @@ html {
     tonal-disabled-label-text-color: var(--app-disabled),
   ));
   @include mat.icon-button-overrides((
-    container-shape: 8px,
+    container-shape: 999px,
     state-layer-size: 32px,
     icon-size: 20px,
     icon-color: var(--app-icons),
@@ -345,13 +370,13 @@ html {
 
   /* Segmented toggle — compact inset control (see .mat-button-toggle-group rules below) */
   @include mat.button-toggle-overrides((
-    shape: 8px,
+    shape: 999px,
     height: 26px,
     text-color: var(--app-read-text),
     background-color: transparent,
     state-layer-color: var(--app-content-title),
-    selected-state-background-color: var(--app-pill-selected-bg),
-    selected-state-text-color: var(--app-pill-selected-text),
+    selected-state-background-color: var(--app-thumb),
+    selected-state-text-color: var(--app-content-title),
     divider-color: transparent,
     label-text-size: 12px,
     label-text-weight: 500,
@@ -362,14 +387,14 @@ html {
     disabled-selected-state-background-color: var(--app-disabled-bg),
   ));
 
-  /* Inputs — 32px, 8px corners, 10px floating label */
+  /* Inputs — 32px, 12px corners, 10px floating label */
   @include mat.form-field-overrides((
     container-height: 32px,
     container-vertical-padding: 8px,
     container-text-size: 14px,
     container-text-line-height: 16px,
     container-text-tracking: 0,
-    outlined-container-shape: 8px,
+    outlined-container-shape: var(--app-r-sm),
     outlined-outline-color: var(--app-line-strong),
     outlined-hover-outline-color: var(--app-icons),
     outlined-focus-outline-color: var(--app-accent-ink),
@@ -419,7 +444,7 @@ html {
   ));
   @include mat.menu-overrides((
     container-color: var(--app-float-bg),
-    container-shape: 12px,
+    container-shape: var(--app-r-md),
     container-elevation-shadow: var(--app-panel-shadow),
     item-label-text-size: 14px,
     item-label-text-tracking: 0,
@@ -435,14 +460,14 @@ html {
   ));
   @include mat.tooltip-overrides((
     container-color: var(--app-toast-bg),
-    container-shape: 8px,
+    container-shape: var(--app-r-sm),
     supporting-text-color: #FFFFFF,
     supporting-text-size: 12px,
     supporting-text-line-height: 14px,
     supporting-text-tracking: 0,
   ));
 
-  /* Tabs — grey labels, 2px accent indicator when selected */
+  /* Tabs — a row of capsules, the chosen one raised (see .mat-mdc-tab-link below) */
   @include mat.tabs-overrides((
     container-height: 40px,
     label-text-size: 14px,
@@ -457,15 +482,15 @@ html {
     active-indicator-color: var(--app-accent-ink),
     active-hover-indicator-color: var(--app-accent-ink),
     active-focus-indicator-color: var(--app-accent-ink),
-    active-indicator-height: 2px,
+    active-indicator-height: 0,
     divider-color: var(--app-line),
-    divider-height: 1px,
+    divider-height: 0,
   ));
 
   /* Chips */
   @include mat.chips-overrides((
     container-height: 26px,
-    container-shape-radius: 8px,
+    container-shape-radius: 999px,
     outline-color: var(--app-line-strong),
     outline-width: 1px,
     label-text-color: var(--app-read-text),
@@ -484,20 +509,20 @@ html {
     hover-state-layer-color: var(--app-content-title),
   ));
 
-  /* Slider — slim 4px track, 16px handle */
+  /* Slider — slim 4px track, a wide white knob */
   @include mat.slider-overrides((
     active-track-height: 4px,
     inactive-track-height: 4px,
     active-track-shape: 999px,
     inactive-track-shape: 999px,
     handle-height: 16px,
-    handle-width: 16px,
+    handle-width: 26px,
     handle-shape: 999px,
-    handle-color: var(--app-accent),
-    hover-handle-color: var(--app-accent-hover),
-    focus-handle-color: var(--app-accent),
+    handle-color: var(--app-knob),
+    hover-handle-color: var(--app-knob),
+    focus-handle-color: var(--app-knob),
     active-track-color: var(--app-accent),
-    inactive-track-color: var(--app-line),
+    inactive-track-color: var(--app-track),
     ripple-color: var(--app-accent),
     hover-state-layer-color: var(--app-accent-25),
     focus-state-layer-color: var(--app-accent-25),
@@ -521,35 +546,35 @@ html {
     state-layer-size: 32px,
   ));
 
-  /* Switch — slim 32×18 track, no icons */
+  /* Switch — 38×22 track, white knob, no icons */
   @include mat.slide-toggle-overrides((
-    track-width: 32px,
-    track-height: 18px,
+    track-width: 38px,
+    track-height: 22px,
     track-outline-width: 1px,
-    track-outline-color: var(--app-line-strong),
+    track-outline-color: transparent,
     selected-track-outline-width: 1px,
-    selected-track-outline-color: var(--app-accent),
+    selected-track-outline-color: transparent,
     handle-width: 18px,
     handle-height: 18px,
-    unselected-handle-size: 10px,
-    selected-handle-size: 12px,
-    with-icon-handle-size: 12px,
-    pressed-handle-size: 14px,
-    unselected-handle-horizontal-margin: 0 4px,
-    unselected-with-icon-handle-horizontal-margin: 0 4px,
+    unselected-handle-size: 18px,
+    selected-handle-size: 18px,
+    with-icon-handle-size: 18px,
+    pressed-handle-size: 18px,
+    unselected-handle-horizontal-margin: 0 2px,
+    unselected-with-icon-handle-horizontal-margin: 0 2px,
     unselected-pressed-handle-horizontal-margin: 0 2px,
-    selected-handle-horizontal-margin: 0 3px,
-    selected-with-icon-handle-horizontal-margin: 0 3px,
-    selected-pressed-handle-horizontal-margin: 0 2px,
+    selected-handle-horizontal-margin: 0 -2px,
+    selected-with-icon-handle-horizontal-margin: 0 -2px,
+    selected-pressed-handle-horizontal-margin: 0 -2px,
     state-layer-size: 28px,
-    unselected-track-color: var(--app-raised),
-    unselected-hover-track-color: var(--app-container-bg),
-    unselected-focus-track-color: var(--app-container-bg),
-    unselected-pressed-track-color: var(--app-container-bg),
-    unselected-handle-color: var(--app-icons),
-    unselected-hover-handle-color: var(--app-content-title),
-    unselected-focus-handle-color: var(--app-content-title),
-    unselected-pressed-handle-color: var(--app-content-title),
+    unselected-track-color: var(--app-track),
+    unselected-hover-track-color: var(--app-track),
+    unselected-focus-track-color: var(--app-track),
+    unselected-pressed-track-color: var(--app-track),
+    unselected-handle-color: var(--app-knob),
+    unselected-hover-handle-color: var(--app-knob),
+    unselected-focus-handle-color: var(--app-knob),
+    unselected-pressed-handle-color: var(--app-knob),
     selected-track-color: var(--app-accent),
     selected-hover-track-color: var(--app-accent-hover),
     selected-focus-track-color: var(--app-accent),
@@ -564,24 +589,34 @@ html {
   ));
 }
 
+/* Glass buttons: a gloss on the filled ones, a rim on the outlined ones, and all give a little when pressed. */
+html .mat-mdc-unelevated-button:not(:disabled) { background-image: var(--app-gloss); box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), 0 4px 12px -6px var(--app-accent); }
+html .mat-tonal-button:not(:disabled) { box-shadow: inset 0 1px 1px rgb(255 255 255 / .2); }
+html .mat-mdc-outlined-button:not(:disabled) { background-color: var(--app-btn-bg); box-shadow: var(--app-rim); }
+html .mat-mdc-button-base { transition: transform 260ms cubic-bezier(.3, 1.6, .5, 1), background-color 150ms ease, border-color 150ms ease; }
+html .mat-mdc-button-base:not(:disabled):active { transform: scale(.95); }
+@media (prefers-reduced-motion: reduce) { html .mat-mdc-button-base:not(:disabled):active { transform: none; } }
+
 /* Primary hover is its own colour, not a state-layer tint */
 html .mat-mdc-unelevated-button:not(:disabled):hover { background-color: var(--app-accent-hover); }
 html .mat-mdc-unelevated-button .mat-mdc-button-persistent-ripple::before { opacity: 0 !important; }
 /* Secondary hover: the stroke brightens */
 html .mat-mdc-outlined-button:not(:disabled):hover { border-color: var(--app-line-strong); --mat-button-outlined-label-text-color: var(--app-content-title); }
 html .mat-mdc-icon-button { display: inline-flex !important; align-items: center; justify-content: center; }
-html .mat-mdc-icon-button .mat-mdc-button-persistent-ripple { border-radius: 8px; }
+html .mat-mdc-icon-button .mat-mdc-button-persistent-ripple { border-radius: 999px; }
 
-/* Segmented toggle: one inset track, no inner dividers, soft accent fill on the selected segment */
+/* Segmented toggle: one inset track, no inner dividers, the selected segment is a raised piece of glass */
 html .mat-button-toggle-group-appearance-standard {
   padding: 2px;
   gap: 2px;
   align-items: center;
-  border-color: var(--app-line);
+  border-color: transparent;
   background: var(--mat-sys-surface-container-lowest);
+  box-shadow: inset 0 1px 2px rgb(16 32 72 / .14);
 }
 html .mat-button-toggle-group-appearance-standard .mat-button-toggle-appearance-standard + .mat-button-toggle-appearance-standard { border-left: none; }
-html .mat-button-toggle-group-appearance-standard .mat-button-toggle { border-radius: 6px; overflow: hidden; }
+html .mat-button-toggle-group-appearance-standard .mat-button-toggle { border-radius: 999px; overflow: hidden; }
+html .mat-button-toggle-group-appearance-standard .mat-button-toggle-checked:not(.mat-button-toggle-disabled) { box-shadow: var(--app-thumb-shadow); }
 html .mat-button-toggle-appearance-standard .mat-button-toggle-label-content { padding: 0 12px; }
 html .mat-button-toggle-appearance-standard:not(.mat-button-toggle-checked):not(.mat-button-toggle-disabled):hover { color: var(--app-content-title); }
 html .mat-button-toggle .mat-icon { font-size: 16px; width: 16px; height: 16px; vertical-align: -3px; }
@@ -596,20 +631,22 @@ html .mat-mdc-form-field .mat-mdc-form-field-icon-suffix > .mat-mdc-icon-button 
 /* Dropdowns are 32px like inputs (Material's arrow box would stretch them to 40px) */
 html .mat-mdc-form-field .mat-mdc-select-arrow-wrapper { height: 16px; }
 
-/* Dropdown and menu panels: 12px, frosted, separator-coloured stroke, themed shadow */
+/* Dropdown and menu panels: rounded, frosted, with a rim of light. The rows inside are rounded too. */
 html .mat-mdc-select-panel, html .mat-mdc-menu-panel.mat-mdc-menu-panel {
-  border: 1px solid var(--app-line);
-  border-radius: 12px !important;
+  padding: 6px !important;
+  border: 1px solid var(--app-glass-line);
+  border-radius: var(--app-r-md) !important;
   backdrop-filter: var(--app-blur);
 }
+html .mat-mdc-menu-panel .mat-mdc-menu-content { padding: 0; }
+html .mat-mdc-menu-item, html .mat-mdc-option { border-radius: 14px; }
 html .mat-mdc-menu-panel.mat-mdc-menu-panel { max-width: 360px; }
 html .mat-mdc-menu-item { min-height: 36px !important; }
 html .mat-mdc-menu-item .mat-icon:not([class*=" ic-"]) { font-size: 18px; line-height: 18px; height: 18px; }
 html .mat-mdc-option { min-height: 36px !important; }
-/* Hairlines between options, inset 16px, drawn with ::before so hover fills never cover them */
-html .mat-mdc-select-panel .mat-mdc-option { position: relative; }
-html .mat-mdc-select-panel .mat-mdc-option + .mat-mdc-option::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--app-line); pointer-events: none; }
-html .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) { font-weight: 500; box-shadow: inset 2px 0 0 var(--app-accent-ink); }
+/* The field around a dropdown already shows the focus. */
+html .mat-mdc-select:focus-visible { outline: none; }
+html .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) { font-weight: 500; background: var(--app-pill-selected-bg); }
 
 /* Selected filter chips get the accent stroke */
 html .mat-mdc-chip.mat-mdc-chip-selected .mdc-evolution-chip__action--primary::before,
@@ -617,9 +654,13 @@ html .mat-mdc-chip.mat-mdc-chip-highlighted .mdc-evolution-chip__action--primary
 
 /* Slider: solid inactive track (Material dims it to 24%) */
 html .mat-mdc-slider .mdc-slider__track--inactive { opacity: 1; }
+html .mat-mdc-slider .mdc-slider__thumb-knob { box-shadow: 0 0 0 .5px rgb(16 32 72 / .25), 0 2px 6px rgb(16 32 72 / .35); }
+html .mdc-switch .mdc-switch__handle::before { box-shadow: 0 1px 3px rgb(16 32 72 / .35); }
 
-/* Tabs: tighter, left-aligned label padding */
-html .mat-mdc-tab-link, html .mat-mdc-tab { padding: 0 12px !important; min-width: 0 !important; }
+/* Tabs: capsules, the chosen one raised */
+html .mat-mdc-tab-link, html .mat-mdc-tab { height: 32px !important; margin: 4px 0; padding: 0 14px !important; min-width: 0 !important; border-radius: 999px; }
+html .mat-mdc-tab-link .mdc-tab__ripple::before, html .mat-mdc-tab .mdc-tab__ripple::before { border-radius: 999px; }
+html .mat-mdc-tab-link.mdc-tab--active, html .mat-mdc-tab.mdc-tab--active { background: var(--app-thumb); box-shadow: var(--app-thumb-shadow); }
 
 /* Extra-compact controls (toolbars, popovers): <div class="dense"> around them. 28px, 12px labels. */
 .dense {
@@ -645,8 +686,8 @@ html .mat-mdc-tab-link, html .mat-mdc-tab { padding: 0 12px !important; min-widt
 
 /* Tooltips that hold a sentence or two (matTooltipClass="tip-large"), such as tool descriptions on Home. */
 html .mat-mdc-tooltip.tip-large .mat-mdc-tooltip-surface {
-  max-width: 340px; padding: 12px 16px; border-radius: 12px; text-align: left;
+  max-width: 340px; padding: 12px 16px; border-radius: var(--app-r-md); text-align: left;
   font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0;
   color: var(--mat-sys-on-surface); background: var(--app-float-bg); backdrop-filter: var(--app-blur);
-  border: 1px solid var(--mat-sys-outline); box-shadow: var(--mat-sys-level3);
+  border: 1px solid var(--app-glass-line); box-shadow: var(--app-panel-shadow);
 }

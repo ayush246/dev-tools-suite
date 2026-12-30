@@ -9,6 +9,8 @@
  * Every cell therefore has an absolute path, so edits always go back into the original JSON.
  */
 import { getOwn, setOwn } from '../../../lib/safe-keys';
+import { parseJson, toJson } from '../../../lib/json';
+import { csvRows, tsvRows } from '../../../lib/csv';
 
 export type Seg = string | number;
 export type Path = Seg[];
@@ -55,6 +57,7 @@ export function kindOf(v: unknown): Kind {
   if (v === null) return 'null';
   if (Array.isArray(v)) return 'array';
   if (typeof v === 'object') return 'object';
+  if (typeof v === 'bigint') return 'number';
   return typeof v as Kind;
 }
 
@@ -102,12 +105,12 @@ export function parseInput(text: string): ParseResult {
   const t = text.trim();
   if (!t) return { error: 'Nothing to parse' };
   try {
-    return { value: JSON.parse(t) };
+    return { value: parseJson(t) };
   } catch (e) {
     // NDJSON / JSON Lines: one value per line.
     const lines = t.split(/\r?\n/).filter(l => l.trim());
     if (lines.length > 1 && lines.every(l => /^\s*[[{]/.test(l))) {
-      try { return { value: lines.map(l => JSON.parse(l)), ndjson: true }; } catch { /* fall through */ }
+      try { return { value: lines.map(parseJson), ndjson: true }; } catch { /* fall through */ }
     }
     const msg = e instanceof Error ? e.message : String(e);
     const m = /position (\d+)/.exec(msg);
@@ -190,7 +193,10 @@ export function buildView(root: unknown, path: Path, flatten: boolean): View {
         const p = [...rel, k];
         if (flatten && isObj(v) && depth < FLATTEN_DEPTH && Object.keys(v).length) visit(v, p, depth + 1);
         else {
-          const id = p.join('.');
+          let id = p.join('.');
+          // A key that itself holds a dot ("a.b") is not the same column as b inside a.
+          const same = ids.get(id);
+          if (same && (same.length !== p.length || same.some((x, i) => x !== p[i]))) id = pathString(p).slice(1);
           if (!ids.has(id) && ids.size < MAX_COLS) ids.set(id, p);
         }
       }
@@ -259,8 +265,8 @@ export function parseEdit(text: string, prev: unknown, colType?: ColType): unkno
   if (t === 'true' || t === 'false') {
     if (k === 'boolean' || k === 'null' || k === 'missing' || k === 'number') return t === 'true';
   }
-  if (NUMBER.test(t) && (k === 'number' || k === 'null' || k === 'missing' || k === 'boolean')) return Number(t);
-  if (/^[[{]/.test(t)) { try { return JSON.parse(t); } catch { /* keep as text */ } }
+  if (NUMBER.test(t) && (k === 'number' || k === 'null' || k === 'missing' || k === 'boolean')) return parseJson(t);
+  if (/^[[{]/.test(t)) { try { return parseJson(t); } catch { /* keep as text */ } }
   if (k === 'number' && t === '') return null;
   return text;
 }
@@ -270,7 +276,7 @@ export function editText(v: unknown): string {
   const k = kindOf(v);
   if (k === 'missing' || k === 'null') return '';
   if (k === 'string') return v as string;
-  if (k === 'array' || k === 'object') return JSON.stringify(v);
+  if (k === 'array' || k === 'object') return toJson(v);
   return String(v);
 }
 
@@ -286,13 +292,16 @@ export function blankLike(sample: unknown): unknown {
 
 export interface Filter { colId: string; label: string; test: (text: string, v: unknown) => boolean }
 
+/** Made once: setting it up again for every comparison makes a long sort crawl. */
+const ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export function compareValues(a: unknown, b: unknown): number {
   const ka = kindOf(a), kb = kindOf(b);
   const emptyA = ka === 'missing' || ka === 'null', emptyB = kb === 'missing' || kb === 'null';
   if (emptyA || emptyB) return emptyA === emptyB ? 0 : emptyA ? 1 : -1; // empties last
-  if (ka === 'number' && kb === 'number') return (a as number) - (b as number);
+  if (ka === 'number' && kb === 'number') return (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
   if (ka === 'array' && kb === 'array') return (a as unknown[]).length - (b as unknown[]).length;
-  return cellText(a).localeCompare(cellText(b), undefined, { numeric: true, sensitivity: 'base' });
+  return ORDER.compare(cellText(a), cellText(b));
 }
 
 export interface ColStats {
@@ -317,7 +326,7 @@ export function colStats(root: unknown, rows: Row[], col: Col): ColStats {
     if (k === 'missing' || k === 'null' || v === '') { empty++; continue; }
     const t = cellText(v);
     counts.set(t, (counts.get(t) ?? 0) + 1);
-    if (k === 'number') { n++; sum += v as number; min = Math.min(min, v as number); max = Math.max(max, v as number); }
+    if (k === 'number') { const x = Number(v); n++; sum += x; min = Math.min(min, x); max = Math.max(max, x); }
     if (k === 'string' && ISO_DATE.test(v as string)) {
       if (!minDate || (v as string) < minDate) minDate = v as string;
       if (!maxDate || (v as string) > maxDate) maxDate = v as string;
@@ -338,16 +347,14 @@ export type ExportFormat = 'json' | 'csv' | 'tsv' | 'md';
 function plain(v: unknown): string {
   const k = kindOf(v);
   if (k === 'missing' || k === 'null') return '';
-  if (k === 'array' || k === 'object') return JSON.stringify(v);
+  if (k === 'array' || k === 'object') return toJson(v);
   return String(v);
 }
 
-const csvField = (s: string, d: string) => /["\r\n]/.test(s) || s.includes(d) ? `"${s.replace(/"/g, '""')}"` : s;
-
 export function exportRows(root: unknown, view: View, rows: Row[], cols: Col[], fmt: ExportFormat): string {
   if (fmt === 'json') {
-    if (view.kind === 'record') return JSON.stringify(Object.fromEntries(rows.map(r => [r.id, getAt(root, r.base)])), null, 2);
-    return JSON.stringify(rows.map(r => getAt(root, r.base)), null, 2);
+    if (view.kind === 'record') return toJson(Object.fromEntries(rows.map(r => [r.id, getAt(root, r.base)])), 2);
+    return toJson(rows.map(r => getAt(root, r.base)), 2);
   }
   const head = cols.map(c => c.label);
   const body = rows.map(r => cols.map(c => plain(cellValue(root, r, c))));
@@ -359,9 +366,7 @@ export function exportRows(root: unknown, view: View, rows: Row[], cols: Col[], 
       ...body.map(r => `| ${r.map(esc).join(' | ')} |`),
     ].join('\n');
   }
-  const d = fmt === 'tsv' ? '\t' : ',';
-  const field = fmt === 'tsv' ? (s: string) => s.replace(/[\t\r\n]+/g, ' ') : (s: string) => csvField(s, d);
-  return [head, ...body].map(r => r.map(field).join(d)).join('\r\n');
+  return fmt === 'tsv' ? tsvRows([head, ...body]) : csvRows([head, ...body]);
 }
 
 /** Rows for a spreadsheet: header + typed cells (numbers stay numbers). */
@@ -369,7 +374,8 @@ export function sheetRows(root: unknown, rows: Row[], cols: Col[]): unknown[][] 
   return [cols.map(c => c.label), ...rows.map(r => cols.map(c => {
     const v = cellValue(root, r, c);
     const k = kindOf(v);
-    return k === 'number' || k === 'boolean' ? v : plain(v);
+    // A spreadsheet number holds 15 digits, so longer ones go in as text.
+    return (k === 'number' && typeof v !== 'bigint') || k === 'boolean' ? v : plain(v);
   }))];
 }
 

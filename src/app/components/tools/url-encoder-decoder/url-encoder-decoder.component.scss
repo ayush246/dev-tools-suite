@@ -2,7 +2,7 @@
 .page { flex: 1 0 auto; background: var(--mat-sys-surface); display: flex; flex-direction: column; }
 .problem { background: color-mix(in srgb, var(--mat-sys-error-container) 45%, transparent); color: var(--mat-sys-error); border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-error) 27%, transparent); padding: 8px 24px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .content { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-.card { border-radius: 12px; overflow: hidden; border: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); }
+.card { border-radius: var(--app-r-md); overflow: hidden; border: 1px solid var(--app-glass-line); background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface-container-high); }
 .title { font-size: 14px; font-weight: 600; }
 .clear { color: var(--mat-sys-error); }

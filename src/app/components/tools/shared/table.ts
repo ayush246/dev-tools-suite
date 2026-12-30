@@ -1,6 +1,7 @@
 /** Opening spreadsheets as plain tables, shared by the tools that take an Excel or CSV list. */
 import { detectDelimiter, parseCsv } from '../csv-to-json/csv-json';
 import { Cell, date, num } from './cell';
+import { maxOf } from '../../../lib/values';
 
 export { date, num };
 export type { Cell };
@@ -39,7 +40,7 @@ export function toTable(s: Sheet): Table {
   const width = Math.max(0, ...g.slice(0, 200).map(filled));
   let h = g.slice(0, 20).findIndex(r => filled(r) >= Math.max(1, width * 0.6) && r.filter(c => !isBlank(c) && !(typeof c === 'number') && num(c) !== num(c)).length >= filled(r) * 0.7);
   if (h < 0) h = Math.max(0, g.findIndex(r => filled(r) > 0));
-  const cols = Math.max(0, ...g.map(r => r.length));
+  const cols = maxOf(g, r => r.length);
   const seen = new Map<string, number>();
   const heads = Array.from({ length: cols }, (_, c) => {
     const base = text(g[h]?.[c]).replace(/\s+/g, ' ') || `Column ${c + 1}`, n = (seen.get(base) ?? 0) + 1;

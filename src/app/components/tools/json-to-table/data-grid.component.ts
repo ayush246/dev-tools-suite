@@ -10,6 +10,7 @@ import {
   Col, ColType, Path, Row, cellPath, cellText, cellValue, editText, exportRows, kindOf, pathString,
 } from './table';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { toJson } from '../../../lib/json';
 
 const ROW_H = 32;
 const BADGE_W = (t: ColType) => TYPE_BADGE[t].length * 6.5 + 8;
@@ -113,7 +114,7 @@ export class DataGridComponent {
 
   tooltip(v: unknown) {
     const k = kindOf(v);
-    if (k === 'array' || k === 'object') return 'Click to open · ' + JSON.stringify(v).slice(0, 300);
+    if (k === 'array' || k === 'object') return 'Click to open · ' + toJson(v).slice(0, 300);
     return k === 'string' && (v as string).length > 40 ? (v as string).slice(0, 1000) : '';
   }
 
@@ -157,7 +158,7 @@ export class DataGridComponent {
     return {
       path: pathString(col.isKey ? row.base : cellPath(row, col)),
       kind: col.isKey ? 'key' : k === 'missing' ? 'not set' : k,
-      text: col.isKey ? String(row.id) : k === 'missing' ? '' : k === 'string' ? (v as string) : JSON.stringify(v),
+      text: col.isKey ? String(row.id) : k === 'missing' ? '' : k === 'string' ? (v as string) : toJson(v),
     };
   }
 

@@ -8,6 +8,7 @@
  */
 import { EnumDef, FieldDef, MessageDef, Schema, WRAPPERS } from './schema';
 import { setOwn } from '../../../lib/safe-keys';
+import { toBase64, toHex as hex } from '../../../lib/bytes';
 
 export type As =
   | 'uint' | 'int' | 'sint' | 'bool' | 'date' | 'hex' | 'float' | 'double' | 'enum'
@@ -97,17 +98,8 @@ const EMPTY_HINTS: Hints = { as: {}, labels: {} };
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
-export function toHex(b: Uint8Array, sep = ' '): string {
-  let s = '';
-  for (let i = 0; i < b.length; i++) s += (i ? sep : '') + b[i].toString(16).padStart(2, '0');
-  return s;
-}
-
-export function toBase64(b: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
+export { toBase64 };
+export const toHex = (b: Uint8Array, sep = ' ') => hex(b, sep);
 
 function readVarint(b: Uint8Array, pos: number, end: number): [bigint, number] | null {
   let result = 0n, shift = 0n;
@@ -154,7 +146,14 @@ function sigDigits(x: number, precision: number): number {
 /** Does this look like a real decimal rather than integer bits seen as a float? */
 const niceFloat = (f: number) => Number.isFinite(f) && f !== 0 && Math.abs(f) >= 1e-4 && Math.abs(f) < 1e8 && sigDigits(f, 7) <= 6;
 const niceDouble = (d: number) => Number.isFinite(d) && d !== 0 && Math.abs(d) >= 1e-6 && Math.abs(d) < 1e15 && sigDigits(d, 15) <= 10;
-const fmtFloat = (x: number, p: number) => (Number.isFinite(x) ? String(+x.toPrecision(p)) : String(x));
+/** The shortest number that is still exactly this 32-bit float: 0.1, not 0.10000000149011612. */
+function float32(f: number): number {
+  if (!Number.isFinite(f)) return f;
+  for (let p = 6; p < 9; p++) { const s = +f.toPrecision(p); if (Math.fround(s) === f) return s; }
+  return +f.toPrecision(9);
+}
+/** JSON has no NaN or Infinity; protobuf writes them as text. */
+const jsonFloat = (x: number) => (Number.isFinite(x) ? x : String(x));
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 const LATIN1 = new TextDecoder('latin1');
@@ -339,14 +338,14 @@ function fixedNode(ctx: Ctx, base: Base, size: 4 | 8, fdef: FieldDef | null, has
   const hex = '0x' + toHex(b.subarray(base.tagEnd, end).slice().reverse(), '');
 
   if (size === 4) {
-    const u = view.getUint32(0, true), i = view.getInt32(0, true), f = view.getFloat32(0, true);
+    const u = view.getUint32(0, true), i = view.getInt32(0, true), f = float32(view.getFloat32(0, true));
     const options: As[] = ['uint', 'int', 'float', 'hex'];
     const auto: As = niceFloat(f) ? 'float' : i < 0 && i > -1e7 ? 'int' : 'uint';
     const schemaAs = fit ? FIXED32_TYPES[fit.type] : undefined;
     const as = pick(ctx.hints.as[base.path], options) ?? schemaAs ?? auto;
-    const vals: Record<string, [string, unknown]> = { uint: [String(u), u], int: [String(i), i], float: [fmtFloat(f, 7), f], hex: [hex, hex] };
+    const vals: Record<string, [string, unknown]> = { uint: [String(u), u], int: [String(i), i], float: [String(f), jsonFloat(f)], hex: [hex, hex] };
     const [value, json] = vals[as];
-    const alts = altList(value, [['Unsigned', String(u)], ['Signed', String(i)], ['Float', fmtFloat(f, 7)], ['Hex', hex]]);
+    const alts = altList(value, [['Unsigned', String(u)], ['Signed', String(i)], ['Float', String(f)], ['Hex', hex]]);
     return { ...base, end, as, auto: schemaAs ?? auto, options, value, json, alts, note };
   }
 
@@ -357,11 +356,11 @@ function fixedNode(ctx: Ctx, base: Base, size: 4 | 8, fdef: FieldDef | null, has
   const as = pick(ctx.hints.as[base.path], options) ?? schemaAs ?? auto;
   const date = epochToIso(u);
   const vals: Record<string, [string, unknown]> = {
-    uint: [u.toString(), jsonNum(u)], int: [i.toString(), jsonNum(i)], double: [fmtFloat(d, 15), d], hex: [hex, hex],
+    uint: [u.toString(), jsonNum(u)], int: [i.toString(), jsonNum(i)], double: [String(d), jsonFloat(d)], hex: [hex, hex],
     date: date ? [date, date] : [`${u} (not a date in 2000–2100)`, jsonNum(u)],
   };
   const [value, json] = vals[as];
-  const alts = altList(value, [['Unsigned', u.toString()], ['Signed', i.toString()], ['Double', fmtFloat(d, 15)], ...(date ? [['Date', date] as [string, string]] : []), ['Hex', hex]]);
+  const alts = altList(value, [['Unsigned', u.toString()], ['Signed', i.toString()], ['Double', String(d)], ...(date ? [['Date', date] as [string, string]] : []), ['Hex', hex]]);
   return { ...base, end, as, auto: schemaAs ?? auto, options, value, json, alts, note, hint: as !== 'date' && date && !fit ? `looks like ${date}` : undefined };
 }
 
@@ -454,7 +453,7 @@ function lenNode(ctx: Ctx, base: Base, end: number, fdef: FieldDef | null, hasDe
     node.full = toHex(data);
     node.json = toBase64(data);
   } else {
-    const items = unpack(data, as, enumDef);
+    const items = unpack(data, as, enumDef, fit?.type);
     if (!items) {
       node.value = hexPreview(data);
       node.full = toHex(data);
@@ -489,7 +488,7 @@ function packedVarints(d: Uint8Array): boolean {
   return true;
 }
 
-function unpack(d: Uint8Array, as: As, enumDef: EnumDef | null): { value: string; json: unknown }[] | null {
+function unpack(d: Uint8Array, as: As, enumDef: EnumDef | null, type = ''): { value: string; json: unknown }[] | null {
   const out: { value: string; json: unknown }[] = [];
   const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
   if (as === 'packed:uint' || as === 'packed:int' || as === 'packed:sint') {
@@ -499,7 +498,7 @@ function unpack(d: Uint8Array, as: As, enumDef: EnumDef | null): { value: string
       if (!r) return null;
       const v = as === 'packed:sint' ? zigzag(r[0]) : as === 'packed:int' ? signed64(r[0]) : r[0];
       const nm = enumDef?.values.get(Number(v));
-      out.push(nm ? { value: nm, json: nm } : { value: v.toString(), json: jsonNum(v) });
+      out.push(type === 'bool' && v <= 1n ? { value: v ? 'true' : 'false', json: v === 1n } : nm ? { value: nm, json: nm } : { value: v.toString(), json: jsonNum(v) });
       p = r[1];
     }
     return out;
@@ -507,10 +506,10 @@ function unpack(d: Uint8Array, as: As, enumDef: EnumDef | null): { value: string
   const size = as === 'packed:fixed32' || as === 'packed:float' ? 4 : 8;
   if (d.length % size) return null;
   for (let p = 0; p < d.length; p += size) {
-    if (as === 'packed:fixed32') { const u = view.getUint32(p, true); out.push({ value: String(u), json: u }); }
-    else if (as === 'packed:float') { const f = view.getFloat32(p, true); out.push({ value: fmtFloat(f, 7), json: f }); }
-    else if (as === 'packed:fixed64') { const u = view.getBigUint64(p, true); out.push({ value: u.toString(), json: jsonNum(u) }); }
-    else { const f = view.getFloat64(p, true); out.push({ value: fmtFloat(f, 15), json: f }); }
+    if (as === 'packed:fixed32') { const u = type === 'sfixed32' ? view.getInt32(p, true) : view.getUint32(p, true); out.push({ value: String(u), json: u }); }
+    else if (as === 'packed:float') { const f = float32(view.getFloat32(p, true)); out.push({ value: String(f), json: jsonFloat(f) }); }
+    else if (as === 'packed:fixed64') { const u = type === 'sfixed64' ? view.getBigInt64(p, true) : view.getBigUint64(p, true); out.push({ value: u.toString(), json: jsonNum(u) }); }
+    else { const f = view.getFloat64(p, true); out.push({ value: String(f), json: jsonFloat(f) }); }
   }
   return out;
 }
@@ -538,7 +537,7 @@ function special(node: PbNode, def: MessageDef) {
     if (!isNaN(d.getTime())) { node.value = d.toISOString(); node.json = node.value; }
   } else if (def.fullName === 'google.protobuf.Duration') {
     const s = num(1), ns = num(2);
-    node.value = `${s}${ns ? '.' + String(Math.abs(ns)).padStart(9, '0').replace(/0+$/, '') : ''}s`;
+    node.value = `${s === 0 && ns < 0 ? '-' : ''}${s}${ns ? '.' + String(Math.abs(ns)).padStart(9, '0').replace(/0+$/, '') : ''}s`;
     node.json = node.value;
   } else if (WRAPPERS.has(def.fullName)) {
     const v = ch.find(c => c.field === 1);
@@ -579,8 +578,9 @@ export function decode(buf: Uint8Array, frames: FrameIn[], hints: Hints, schema:
     const f = decodeFields(ctx, 0, buf.length, '', 'r', rootDef, 0, false);
     return { roots: f.nodes, stop: f.stop, score: ctx.score };
   }
+  let count = 0;
   const roots = frames.map((fr, i): PbNode => {
-    const label = fr.trailer ? 'Trailers' : `Message ${frames.filter((x, j) => j < i && !x.trailer).length + 1}`;
+    const label = fr.trailer ? 'Trailers' : `Message ${++count}`;
     const node: PbNode = {
       key: `m${i}`, path: '', field: 0, wire: -1, start: fr.start, tagEnd: fr.bodyStart, valueStart: fr.bodyStart, end: fr.end,
       as: 'message', auto: 'message', options: [], value: '', alts: [], frame: { label, compressed: fr.compressed, trailer: fr.trailer },

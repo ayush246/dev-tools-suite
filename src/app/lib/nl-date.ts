@@ -4,11 +4,11 @@
  * 3/4 is read the way the person's own country writes it. Calendar days are local.
  */
 import { MONTH_FIRST } from './locale';
+import { pad2, localDay } from './values';
 
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const pad = (n: number) => String(n).padStart(2, '0');
-const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isoOf = (d: Date) => localDay(d);
 function shift(iso: string, days: number) {
   const [y, m, d] = iso.split('-').map(Number);
   return isoOf(new Date(y, m - 1, d + days));
@@ -19,9 +19,9 @@ export function takeDate(s: string, today: string, monthFirst = MONTH_FIRST): { 
   const on = String.raw`(?:\s(?:by|on|due))?`;
   const dateRules: [RegExp, (m: RegExpMatchArray) => string | null][] = [
     [new RegExp(on + String.raw`\s(today|tonight|eod)(?=\s)`, 'i'), () => today],
+    [new RegExp(on + String.raw`\s(?:the )?day after tomorrow(?=\s)`, 'i'), () => shift(today, 2)],
     [new RegExp(on + String.raw`\s(tomorrow|tmrw|tmr)(?=\s)`, 'i'), () => shift(today, 1)],
     [new RegExp(on + String.raw`\s(yesterday)(?=\s)`, 'i'), () => shift(today, -1)],
-    [new RegExp(on + String.raw`\s(day after tomorrow)(?=\s)`, 'i'), () => shift(today, 2)],
     [new RegExp(on + String.raw`\snext week(?=\s)`, 'i'), () => { const wd = new Date(today + 'T00:00').getDay(); return shift(today, ((8 - wd) % 7) || 7); }],
     [new RegExp(String.raw`\sin (\d{1,3}) (day|days|week|weeks)(?=\s)`, 'i'), mm => shift(today, +mm[1] * (/week/i.test(mm[2]) ? 7 : 1))],
     [new RegExp(on + String.raw`\s(\d{4}-\d{2}-\d{2})(?=\s)`), mm => valid(mm[1])],
@@ -56,7 +56,8 @@ function valid(iso: string): string | null {
 function future(d: number, m: number, y: string | undefined, today: string): string | null {
   if (m < 1 || m > 12) return null;
   let year = y ? (y.length === 2 ? 2000 + +y : +y) : +today.slice(0, 4);
-  let iso = valid(`${year}-${pad(m)}-${pad(d)}`);
-  if (!y && iso && iso < today) { year++; iso = valid(`${year}-${pad(m)}-${pad(d)}`); }
+  let iso = valid(`${year}-${pad2(m)}-${pad2(d)}`);
+  // 29 February can be up to eight years away.
+  for (let i = 0; !y && i < 8 && (!iso || iso < today); i++) iso = valid(`${++year}-${pad2(m)}-${pad2(d)}`);
   return iso;
 }

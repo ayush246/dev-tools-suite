@@ -1,4 +1,5 @@
 /** Decode → resize → re-encode, entirely in the browser. Re-encoding drops EXIF (GPS, camera). */
+import { pause } from '../../../lib/platform';
 
 export type OutFormat = 'auto' | 'jpeg' | 'webp' | 'png';
 
@@ -40,31 +41,6 @@ export function looksLikeImage(f: File): boolean {
   return f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp|gif|bmp|avif|tiff?)$/i.test(f.name);
 }
 
-/** Decode any supported file to an ImageBitmap, upright (EXIF orientation applied). */
-export async function decode(f: File): Promise<ImageBitmap> {
-  if (isHeic(f)) {
-    try {
-      // Some browsers (Safari) can decode HEIC natively; try that first, it is much faster.
-      return await createImageBitmap(f);
-    } catch { /* fall through to the bundled decoder */ }
-    const { heicTo } = await import('heic-to/csp');
-    return heicTo({ blob: f, type: 'bitmap' });
-  }
-  try {
-    return await createImageBitmap(f, { imageOrientation: 'from-image' });
-  } catch {
-    // Some formats (e.g. SVG) only decode through <img>.
-    const url = URL.createObjectURL(f);
-    try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      return await createImageBitmap(img);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
-}
 
 /** Picks the output type for a file under the settings. */
 export function outMime(f: File, s: Settings, hasAlpha: boolean): string {
@@ -111,7 +87,6 @@ export async function hasMetadata(f: File): Promise<boolean> {
   return /Exif\0\0|eXIf|EXIF|ns\.adobe\.com\/xap|exif:GPS/.test(txt);
 }
 
-const tick = () => new Promise(r => setTimeout(r, 0));
 
 export async function compress(f: File, bmp: ImageBitmap, alpha: boolean, meta: boolean, s: Settings): Promise<Result> {
   const notes: string[] = [];
@@ -141,7 +116,7 @@ export async function compress(f: File, bmp: ImageBitmap, alpha: boolean, meta: 
         for (let i = 0; i < 7; i++) {
           const q = (lo + hi) / 2;
           const b = await toBlob(canvas, mime, q);
-          await tick();
+          await pause();
           if (b.size <= target) { best = b; bestQ = q; lo = q; } else hi = q;
         }
         if (!best) { best = await toBlob(canvas, mime, 0.05); bestQ = 0.05; }

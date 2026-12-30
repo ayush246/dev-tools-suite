@@ -1,12 +1,12 @@
 /** A made-up "Last 100 lines" download: a bad deployment takes the app down for a few minutes. */
+import { pad2 } from '../../../lib/values';
 const D = '2026/12/27', L = 'Dec 27', A = '27/Dec/2026';
 const RULE = '----------------------------------------';
-const pad = (n: number) => String(n).padStart(2, '0');
 
 function access(): string {
   const out: string[] = [];
   const line = (min: number, s: number, req: string, status: number, ua: string, ip: string) =>
-    out.push(`172.31.8.14 - - [${A}:09:${pad(min)}:${pad(s)} +0000] "${req} HTTP/1.1" ${status} ${status >= 500 ? 150 : 1840} "-" "${ua}" "${ip}"`);
+    out.push(`172.31.8.14 - - [${A}:09:${pad2(min)}:${pad2(s)} +0000] "${req} HTTP/1.1" ${status} ${status >= 500 ? 150 : 1840} "-" "${ua}" "${ip}"`);
   const pages = ['GET /api/products', 'GET /api/products/4821', 'POST /api/orders', 'GET /api/orders/911?email=asha.demo%40example.com', 'GET /login'];
   for (let m = 0; m < 30; m++) {
     const down = m >= 12 && m < 17;
@@ -20,7 +20,7 @@ function access(): string {
 function nginx(): string {
   const out: string[] = [];
   for (let m = 12; m < 17; m++) for (const s of [5, 12, 21])
-    out.push(`${D} 09:${pad(m)}:${pad(s)} [error] 2211#2211: *${m * 31 + s} connect() failed (111: Connection refused) while connecting to upstream, client: 172.31.8.14, server: , request: "GET /api/products HTTP/1.1", upstream: "http://127.0.0.1:8080/api/products", host: "shop.example.com"`);
+    out.push(`${D} 09:${pad2(m)}:${pad2(s)} [error] 2211#2211: *${m * 31 + s} connect() failed (111: Connection refused) while connecting to upstream, client: 172.31.8.14, server: , request: "GET /api/products HTTP/1.1", upstream: "http://127.0.0.1:8080/api/products", host: "shop.example.com"`);
   out.push(`${D} 09:22:40 [error] 2211#2211: *901 client intended to send too large body: 7340032 bytes, client: 172.31.8.14, server: , request: "POST /api/uploads HTTP/1.1", host: "shop.example.com"`);
   return out.join('\n');
 }

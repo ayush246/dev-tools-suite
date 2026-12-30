@@ -29,6 +29,7 @@ const KIND_INFO: Record<QrKind, [string, string]> = {
 };
 
 const money = (n: number, currency: string) => {
+  if (!Number.isFinite(n)) return '(not a number)';
   try { return n.toLocaleString(LOCALE, { style: 'currency', currency }); } catch { return `${currency} ${n}`; }
 };
 
@@ -45,6 +46,11 @@ function splitEscaped(s: string): Record<string, string> {
   }
   if (key) out[key.toUpperCase()] = val;
   return out;
+}
+
+/** %20 and the like as text; a stray % ("50% off") is left alone. */
+function unescape(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
 }
 
 function qs(s: string): URLSearchParams {
@@ -105,7 +111,7 @@ export function classifyQr(raw: string, orgDomains: string[] = []): QrResult {
     const f = splitEscaped(text.slice(5));
     fields.push({ label: 'Network name', value: f['S'] || '(hidden)' });
     const t = (f['T'] || 'nopass').toUpperCase();
-    fields.push({ label: 'Security', value: t === 'NOPASS' || t === '' ? 'None (open network)' : t === 'WEP' ? 'WEP (old, weak)' : t.replace('WPA', 'WPA/WPA2') });
+    fields.push({ label: 'Security', value: t === 'NOPASS' || t === '' ? 'None (open network)' : t === 'WEP' ? 'WEP (old, weak)' : t === 'WPA' ? 'WPA/WPA2' : t });
     if (f['P']) fields.push({ label: 'Password', value: f['P'], secret: true, mono: true });
     if (f['H'] === 'true') fields.push({ label: 'Hidden network', value: 'Yes' });
     if (t === 'NOPASS' || t === '') notes.push({ level: 'warn', title: 'Open network with no password', detail: 'Others nearby can see what you send. Avoid signing in to work or bank accounts on it.' });
@@ -123,7 +129,7 @@ export function classifyQr(raw: string, orgDomains: string[] = []): QrResult {
       if (f['ADR']) fields.push({ label: 'Address', value: f['ADR'] });
     } else {
       const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
-      const get = (k: string) => lines.filter(l => new RegExp(`^${k}[;:]`, 'i').test(l)).map(l => l.slice(l.indexOf(':') + 1).replace(/\\,/g, ',').replace(/\\;/g, ';').trim());
+      const get = (k: string) => lines.filter(l => new RegExp(`^(?:[\\w-]+\\.)?${k}[;:]`, 'i').test(l)).map(l => l.slice(l.indexOf(':') + 1).replace(/\\,/g, ',').replace(/\\;/g, ';').trim());
       const fn = get('FN')[0] || get('N')[0]?.split(';').filter(Boolean).reverse().join(' ');
       if (fn) fields.push({ label: 'Name', value: fn });
       for (const o of get('ORG')) fields.push({ label: 'Organisation', value: o.replace(/;/g, ' ').trim() });
@@ -136,16 +142,16 @@ export function classifyQr(raw: string, orgDomains: string[] = []): QrResult {
     notes.push({ level: 'info', title: 'Saves a contact to your phone', detail: 'Anyone can make a contact card with any name. Don\'t trust a number just because it is saved as "Bank" or "Manager".' });
   } else if (/^(tel:)/i.test(text)) {
     kind = 'tel';
-    fields.push({ label: 'Calls', value: decodeURIComponent(text.slice(4)), mono: true });
-    if (/^tel:\s*(\+|00)(?!91)/i.test(text)) notes.push({ level: 'warn', title: 'International number', detail: 'Calling it may be expensive. Scam codes sometimes use premium or overseas numbers.' });
+    fields.push({ label: 'Calls', value: unescape(text.slice(4)), mono: true });
+    if (/^tel:\s*(\+|00)/i.test(text)) notes.push({ level: 'warn', title: 'Number with a country code', detail: 'If it is not your own country, calling it may be expensive. Scam codes sometimes use premium or overseas numbers.' });
     else notes.push({ level: 'info', title: 'Starts a phone call', detail: 'Check the number is the one you expected before calling.' });
   } else if (/^(sms:|smsto:)/i.test(text)) {
     kind = 'sms';
     const body = text.replace(/^smsto:/i, 'sms:');
     const [num, msg] = body.slice(4).split(/[?:]body=|:(?=.)/i);
-    fields.push({ label: 'Sends a text to', value: decodeURIComponent(num ?? '').split('?')[0], mono: true });
+    fields.push({ label: 'Sends a text to', value: unescape(num ?? '').split('?')[0], mono: true });
     const m = msg ?? qs(body).get('body') ?? '';
-    if (m) fields.push({ label: 'Message', value: decodeURIComponent(m) });
+    if (m) fields.push({ label: 'Message', value: unescape(m) });
     notes.push({ level: 'warn', title: 'Sends a text message from your phone', detail: 'Read the message before sending. Some scams sign you up to paid services by text.' });
   } else if (/^(mailto:|matmsg:)/i.test(text)) {
     kind = 'email';
@@ -155,7 +161,7 @@ export function classifyQr(raw: string, orgDomains: string[] = []): QrResult {
       if (f['SUB']) fields.push({ label: 'Subject', value: f['SUB'] });
       if (f['BODY']) fields.push({ label: 'Message', value: f['BODY'] });
     } else {
-      const addr = decodeURIComponent(text.slice(7).split('?')[0]);
+      const addr = unescape(text.slice(7).split('?')[0]);
       const p = qs(text);
       fields.push({ label: 'To', value: addr, mono: true });
       if (p.get('subject')) fields.push({ label: 'Subject', value: p.get('subject')! });
@@ -164,7 +170,7 @@ export function classifyQr(raw: string, orgDomains: string[] = []): QrResult {
     notes.push({ level: 'info', title: 'Starts an email', detail: 'Check who it goes to before sending.' });
   } else if (/^geo:/i.test(text)) {
     kind = 'geo';
-    const [lat, lon] = text.slice(4).split(/[,;?]/);
+    const [lat, lon = ''] = text.slice(4).split(/[,;?]/);
     fields.push({ label: 'Latitude', value: lat, mono: true }, { label: 'Longitude', value: lon, mono: true });
     notes.push({ level: 'ok', title: 'Opens a place on a map', detail: 'Location codes are generally harmless.' });
   } else {

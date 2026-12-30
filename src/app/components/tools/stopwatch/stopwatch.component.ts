@@ -17,6 +17,7 @@ import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { saveBlob } from '../../../lib/files';
 import { readJson } from '../../../lib/storage';
 import { PageTitleService } from '../../../lib/page-title.service';
+import { injectCopy } from '../../../lib/clipboard.service';
 
 type Tab = 'focus' | 'track' | 'stopwatch' | 'countdown';
 type CdStatus = 'idle' | 'running' | 'paused' | 'done';
@@ -73,7 +74,8 @@ export class StopwatchComponent implements OnDestroy {
   cdInput = '';
   notice: string | null = null;
   settingsOpen = false;
-  copied: string | null = null;
+  private readonly clip = injectCopy();
+  readonly copied = this.clip.what;
   editing: string | null = null;
 
   viewDay = dayStart(Date.now());
@@ -508,12 +510,7 @@ export class StopwatchComponent implements OnDestroy {
     saveBlob(blob, `time-log-${dayKey(this.viewDay)}.csv`);
   }
 
-  private copy(text: string, what: string) {
-    navigator.clipboard?.writeText(text).then(() => {
-      this.copied = what;
-      setTimeout(() => { if (this.copied === what) this.copied = null; }, 1500);
-    });
-  }
+  private copy(text: string, what: string) { void this.clip.copy(text, what); }
 
   // ── Settings ───────────────────────────────────────────────
 

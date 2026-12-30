@@ -331,7 +331,8 @@ export class RegexTesterComponent implements OnDestroy {
   }
 
   async paste() {
-    try { const t = await navigator.clipboard.readText(); if (t) this.setText(t); } catch { this.txt.focus(); }
+    const t = await this.clip.paste();
+    if (t) this.setText(t); else this.txt.focus();
   }
 
   copyMatches(kind: 'list' | 'tsv' | 'json') {

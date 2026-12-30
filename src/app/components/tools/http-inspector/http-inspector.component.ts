@@ -10,6 +10,7 @@ import {
   peekJwt, redactedText, statusText,
 } from './headers';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
+import { injectCopy } from '../../../lib/clipboard.service';
 
 interface View {
   msg: Message;
@@ -39,7 +40,8 @@ export class HttpInspectorComponent {
   input = '';
   views: View[] = [];
   reveal = false;
-  copied: string | null = null;
+  private readonly clip = injectCopy();
+  readonly copied = this.clip.what;
   /** Origin typed into a response's CORS box, by message index. */
   private origins = new Map<number, string>();
 
@@ -89,9 +91,6 @@ export class HttpInspectorComponent {
   openJwt(token: string) { this.handoff.send({ path: '/jwt-decoder', text: token }); }
 
   copyRedacted() {
-    navigator.clipboard?.writeText(redactedText(this.views.map(v => v.msg))).then(() => {
-      this.copied = 'redacted';
-      setTimeout(() => (this.copied = null), 1500);
-    });
+    void this.clip.copy(redactedText(this.views.map(v => v.msg)), 'redacted');
   }
 }

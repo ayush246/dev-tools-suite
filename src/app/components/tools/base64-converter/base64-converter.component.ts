@@ -17,6 +17,7 @@ import { saveBlob, formatBytes } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { toHex } from '../../../lib/bytes';
 
 type Mode = 'encode' | 'decode';
 type View = 'text' | 'hex' | 'preview';
@@ -123,10 +124,8 @@ export class Base64ConverterComponent implements OnDestroy {
   }
 
   async paste() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) { this.pasted = true; this.setInput(t); }
-    } catch { this.ta?.nativeElement.focus(); }
+    const t = await this.clip.paste(this.ta?.nativeElement);
+    if (t) { this.pasted = true; this.setInput(t); }
   }
 
   openFile(e: Event) {
@@ -220,7 +219,7 @@ export class Base64ConverterComponent implements OnDestroy {
       steps.push({ label: 'Open in Excel Viewer', run: () => this.handoff.send({ path: '/excel-viewer', file: new File([bytes as BlobPart], 'decoded.xlsx') }) });
     }
     if (k.kind === 'binary' && tryDecode(bytes)) {
-      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(' ');
+      const hex = toHex(bytes, ' ');
       steps.push({ label: 'Decode as Protobuf', run: () => this.handoff.send({ path: '/protobuf-decoder', text: hex }) });
     }
     return steps;
@@ -327,7 +326,7 @@ export class Base64ConverterComponent implements OnDestroy {
   async copyOut() {
     let text = '';
     if (this.mode === 'encode') text = this.encodedOutput;
-    else if (this.view === 'hex' || this.text === null) text = Array.from(this.bytes ?? [], b => b.toString(16).padStart(2, '0')).join(' ');
+    else if (this.view === 'hex' || this.text === null) text = toHex(this.bytes ?? new Uint8Array(), ' ');
     else text = this.displayText;
     if (!text) return;
     await this.clip.copy(text);

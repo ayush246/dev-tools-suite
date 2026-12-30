@@ -17,6 +17,7 @@ import { DropZoneComponent } from '../shared/drop-zone.component';
 import { FileDropComponent } from '../shared/file-drop.component';
 import { ACCEPT, Table, openSheets, sheetFromText, text, toTable } from '../shared/table';
 import * as b from './barcode';
+import { pause } from '../../../lib/platform';
 
 const EXAMPLE = 'Product,Code,Price,Copies\nTea set,TEA-0101,48.50,2\nCoffee cup,CUP-0207,6.00,4\nSugar bowl,BOWL-0310,12.25,1\nTeapot,POT-0044,29.00,2\nMilk jug,JUG-0102,9.75,3';
 
@@ -138,7 +139,7 @@ export class BarcodeGeneratorComponent {
   }
   private async busy(job: (step: (n: number) => Promise<void>) => Promise<void>) {
     this.working.set(true); this.error.set(''); this.progress.set(0);
-    try { await job(async n => { this.progress.set((n / this.items().good.length) * 100); await new Promise(r => setTimeout(r)); }); } catch (e) { this.error.set((e as Error).message); } finally { this.working.set(false); }
+    try { await job(async n => { this.progress.set((n / this.items().good.length) * 100); await pause(); }); } catch (e) { this.error.set((e as Error).message); } finally { this.working.set(false); }
   }
   whole(v: string, hi: number) { return Math.min(hi, Math.max(0, Math.round(Number(v) || 0))); }
 }

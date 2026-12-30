@@ -2,6 +2,7 @@
  * Personal data detectors for the Personal Data Finder. Pure functions (no Angular, no DOM)
  * so they run under Node for tests. Checksums are shared with the Data Masker.
  */
+import { Claimed } from '../../../lib/spans';
 import { PATTERNS, gstinCheck, ibanValid, luhnValid, verhoeffValid } from '../data-masker/detectors';
 
 export type PiiType =
@@ -247,21 +248,22 @@ const MAYBE = /[\d@]/;
  */
 export function findPii(text: string, context = '', enabled?: (t: PiiType) => boolean): PiiMatch[] {
   if (!text || !MAYBE.test(text)) return [];
-  const out: PiiMatch[] = [];
+  const out = new Claimed<PiiMatch>();
   for (const s of COMPILED) {
     if (enabled && !enabled(s.type)) continue;
+    out.next();
     for (const m of text.matchAll(s.re)) {
       const span = m.indices![s.group ?? 0];
       if (!span) continue;
       const [start, end] = span;
       const value = text.slice(start, end);
-      if (out.some(f => start < f.end && end > f.start)) continue;
+      if (!out.free(start, end)) continue;
       const r = s.test ? s.test(value, text, start, context) : true;
       if (!r) continue;
-      out.push({ type: s.type, start, end, value, checked: typeof r === 'object' && !!r.checked, ...(typeof r === 'object' && r.note ? { note: r.note } : {}) });
+      out.add({ type: s.type, start, end, value, checked: typeof r === 'object' && !!r.checked, ...(typeof r === 'object' && r.note ? { note: r.note } : {}) });
     }
   }
-  return out.sort((a, b) => a.start - b.start);
+  return out.all();
 }
 
 // ── Masking ─────────────────────────────────────────────────────────────────

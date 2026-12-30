@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LinkReport, realSite, verdictText } from './link-analysis';
 import { LEVEL_ICON, ReasonListComponent } from './reason-list.component';
+import { injectCopy } from '../../../lib/clipboard.service';
 
 interface Piece { t: string; odd: boolean }
 /** Split text so letters that aren't plain English (look-alikes) can be highlighted. */
@@ -38,7 +39,8 @@ export class LinkCardComponent {
   /** Start opened (true) or as a one-line summary (false). */
   readonly expanded = input(true);
   readonly open = linkedSignal(() => this.expanded());
-  readonly copied = signal(false);
+  private readonly clip = injectCopy();
+  readonly copied = this.clip.what;
   readonly ICON = LEVEL_ICON;
   readonly verdictText = verdictText;
 
@@ -62,6 +64,6 @@ export class LinkCardComponent {
 
   short(s: string): string { return s.length > 160 ? s.slice(0, 160) + '…' : s; }
   copy(s: string): void {
-    navigator.clipboard?.writeText(s).then(() => { this.copied.set(true); setTimeout(() => this.copied.set(false), 1200); }).catch(() => {});
+    void this.clip.copy(s);
   }
 }

@@ -6,6 +6,7 @@
 import { Rand, rng } from '../data-masker/replace';
 import { setOwn } from '../../../lib/safe-keys';
 import { LOCALE } from '../../../lib/locale';
+import { csvRows } from '../../../lib/csv';
 
 export type Country = 'IN' | 'US' | 'GB';
 export const COUNTRIES: { id: Country; label: string }[] = [{ id: 'US', label: 'United States' }, { id: 'GB', label: 'United Kingdom' }, { id: 'IN', label: 'India' }];
@@ -226,8 +227,7 @@ export function generate(fields: Field[], count: number, o: Options, names: Name
 // ── Files ───────────────────────────────────────────────────────────────────
 
 export function toCsv(names: string[], rows: Value[][], sep = ','): string {
-  const q = (v: Value) => { const s = v === null ? '' : String(v); return s.includes(sep) || /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  return [names, ...rows].map(r => r.map(q).join(sep)).join('\r\n');
+  return csvRows([names, ...rows.map(r => r.map(v => (v === null ? '' : String(v))))], sep);
 }
 
 export function toJson(names: string[], rows: Value[][]): string {

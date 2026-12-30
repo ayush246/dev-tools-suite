@@ -14,6 +14,7 @@ import { realSite, verdictText } from '../link-check/link-analysis';
 import { AuthValue } from './email-parse';
 import { EMAIL_EXAMPLES, EmailReport, LinkItem, analyseEmail, emailVerdictText } from './email-analysis';
 import { formatBytes } from '../../../lib/files';
+import { ClipboardService } from '../../../lib/clipboard.service';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -26,7 +27,8 @@ const MAX_BYTES = 15 * 1024 * 1024;
   styleUrl: './email-check.component.scss',
 })
 export class EmailCheckComponent implements OnDestroy {
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly clipboard = inject(ClipboardService);
   readonly EXAMPLES = EMAIL_EXAMPLES;
   readonly verdictText = verdictText;
   readonly orgDomains = orgDomains;
@@ -113,7 +115,8 @@ export class EmailCheckComponent implements OnDestroy {
   clear(): void { this.load(''); }
 
   async paste(): Promise<void> {
-    try { const t = await navigator.clipboard.readText(); if (t) this.load(t); } catch { /* user can press Ctrl+V */ }
+    const t = await this.clipboard.paste(this.host.nativeElement.querySelector('textarea'));
+    if (t) this.load(t);
   }
 
   async openFile(f: File | undefined | null): Promise<void> {

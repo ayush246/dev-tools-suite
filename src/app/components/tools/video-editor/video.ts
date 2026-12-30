@@ -3,6 +3,7 @@ import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import {
   ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, Conversion, ConversionOptions, Input, InputVideoTrack, Mp3OutputFormat, Mp4OutputFormat, Output, OutputFormat, Quality, WavOutputFormat, canEncodeAudio,
 } from 'mediabunny';
+import { pause } from '../../../lib/platform';
 
 export type Progress = (part: number) => void;
 export interface Media { input: Input; duration: number; width: number; height: number; video: InputVideoTrack | null; sound: boolean }
@@ -90,7 +91,7 @@ export async function gif(m: Media, cut: Cut, width: number, fps: number, step: 
     const { data } = (f.canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, w, h), palette = quantize(data, 256, { format: 'rgb444' });
     out.writeFrame(applyPalette(data, palette, 'rgb444'), w, h, { palette, delay: Math.round(1000 / fps) });
     step(i / frames);
-    if (i % 3 === 0) await new Promise(r => setTimeout(r));
+    if (i % 3 === 0) await pause();
   }
   out.finish();
   return out.bytes().slice().buffer as ArrayBuffer;

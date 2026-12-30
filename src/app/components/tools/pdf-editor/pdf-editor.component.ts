@@ -23,6 +23,7 @@ import { saveBlob, formatBytes } from '../../../lib/files';
 import { PasswordAskComponent } from '../shared/password-ask.component';
 import { readJson, writeJson } from '../../../lib/storage';
 import { ClipboardService } from '../../../lib/clipboard.service';
+import { openPdf } from '../shared/open-pdf';
 
 GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
@@ -217,7 +218,7 @@ export class PdfEditorComponent implements OnDestroy {
     for (const f of files) {
       try {
         const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-        if (!isPdf && !f.type.startsWith('image/')) { problems.push(`${f.name} isn't a PDF or an image.`); continue; }
+        if (!isPdf && !f.type.startsWith('image/') && !/\.hei[cf]$/i.test(f.name)) { problems.push(`${f.name} isn't a PDF or an image.`); continue; }
         const bytes = isPdf ? await this.unlocked(f.name, new Uint8Array(await f.arrayBuffer())) : await imageToPdf(f);
         if (!bytes) continue;
         added.push(...(await this.addSource(f.name, bytes)));
@@ -247,9 +248,7 @@ export class PdfEditorComponent implements OnDestroy {
   }
 
   private async addSource(name: string, bytes: Uint8Array): Promise<PageItem[]> {
-    const doc = await getDocument({
-      data: bytes.slice(), standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, isEvalSupported: false,
-    }).promise;
+    const doc = await openPdf(bytes);
     const meta = await doc.getMetadata().catch(() => null);
     const info = (meta?.info ?? {}) as { IsAcroFormPresent?: boolean };
     const id = uid();

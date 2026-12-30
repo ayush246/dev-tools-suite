@@ -61,7 +61,8 @@ export class IamPolicyComponent {
   clear() { this.setText(''); setTimeout(() => this.inputEl()?.nativeElement.focus()); }
 
   async pasteClipboard() {
-    try { const t = await navigator.clipboard.readText(); if (t.trim()) this.load(t); } catch { this.inputEl()?.nativeElement.focus(); }
+    const t = await this.clip.paste(this.inputEl()?.nativeElement);
+    if (t.trim()) this.load(t);
   }
 
   byStmt(f: Finding[], i: number) { return f.filter(x => x.stmt === i); }

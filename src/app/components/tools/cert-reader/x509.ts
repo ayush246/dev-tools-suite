@@ -3,6 +3,7 @@
  * Pure (no WebCrypto here; see chain.ts for signatures, fingerprints and key derivation).
  */
 import { Node, T, parse, bitBytes, bitLength, bits, content, hex, inner, intBytes, intNumber, isCtx, kids, oid, parseDer, raw, str, time } from './asn1';
+import { fromBase64 as decode64, toBase64 } from '../../../lib/bytes';
 
 // ── OID tables ───────────────────────────────────────────────────────────────────────────
 
@@ -417,12 +418,7 @@ const ENC_KEY_NOTE = (source: string): Item => ({
   commands: ['openssl pkey -in protected.key -out plain.key'],
 });
 
-export function fromBase64(s: string): Uint8Array {
-  const bin = atob(s.replace(/[^A-Za-z0-9+/=]/g, ''));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+const fromBase64 = (s: string) => decode64(s.replace(/[^A-Za-z0-9+/]/g, ''));
 
 /** Identify and read a DER blob (any supported type). */
 export function readDer(der: Uint8Array, source: string, labelHint = ''): Item[] {
@@ -494,7 +490,5 @@ export function readFile(name: string, bytes: Uint8Array): Item[] {
 
 /** PEM-encode a certificate. */
 export function toPem(der: Uint8Array, label = 'CERTIFICATE'): string {
-  let s = '';
-  for (let i = 0; i < der.length; i += 0x8000) s += String.fromCharCode(...der.subarray(i, i + 0x8000));
-  return `-----BEGIN ${label}-----\n${(btoa(s).match(/.{1,64}/g) ?? []).join('\n')}\n-----END ${label}-----\n`;
+  return `-----BEGIN ${label}-----\n${(toBase64(der).match(/.{1,64}/g) ?? []).join('\n')}\n-----END ${label}-----\n`;
 }

@@ -16,6 +16,8 @@ import { saveBlob, formatBytes } from '../../../lib/files';
 import { readText, writeText } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { MOD, TOO_DEEP, nestedTooDeep } from '../../../lib/platform';
+import { parseJson, layoutJson, toJson } from '../../../lib/json';
 
 const FONT_KEY = 'app.jsonViewer.fontSize';
 const FONT_MIN = 10, FONT_MAX = 24, FONT_DEFAULT = 13;
@@ -57,7 +59,7 @@ export class JsonFormatterComponent implements OnDestroy {
 
   readonly ctx = inject(JsonViewContext);
   private host = inject(ElementRef<HTMLElement>);
-  readonly mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+  readonly mod = MOD;
 
   @ViewChild('ta') ta?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('gutter') gutter?: ElementRef<HTMLElement>;
@@ -146,7 +148,8 @@ export class JsonFormatterComponent implements OnDestroy {
   private parse(report = true): boolean {
     if (!this.text.trim()) { this.parsed = undefined; this.setError(''); this.stats = null; return false; }
     try {
-      this.parsed = JSON.parse(this.text);
+      if (nestedTooDeep(this.text)) throw new Error(TOO_DEEP);
+      this.parsed = parseJson(this.text);
       this.setError('');
       this.stats = computeStats(this.parsed);
       return true;
@@ -182,7 +185,7 @@ export class JsonFormatterComponent implements OnDestroy {
   private load(text: string) {
     this.text = text;
     this.wrapped = false;
-    if (this.parse(false)) this.text = JSON.stringify(this.parsed, null, 2);
+    if (this.parse(false)) this.text = layoutJson(this.text, '  ');
     else this.parse();
     this.textChanged();
     this.resetView();
@@ -249,12 +252,12 @@ export class JsonFormatterComponent implements OnDestroy {
   }
 
   format() {
-    if (this.parse()) { this.text = JSON.stringify(this.parsed, null, 2); this.wrapped = false; this.textChanged(); }
+    if (this.parse()) { this.text = layoutJson(this.text, '  '); this.wrapped = false; this.textChanged(); }
     else this.goToErrorSoon();
   }
 
   removeWhiteSpace() {
-    if (this.parse()) { this.text = JSON.stringify(this.parsed); this.wrapped = true; this.textChanged(); }
+    if (this.parse()) { this.text = layoutJson(this.text, ''); this.wrapped = true; this.textChanged(); }
     else this.goToErrorSoon();
   }
 
@@ -271,7 +274,8 @@ export class JsonFormatterComponent implements OnDestroy {
   loadSample() { this.load(JSON.stringify(SAMPLE)); }
 
   async paste() {
-    this.load(await navigator.clipboard.readText());
+    const t = await this.clip.paste(this.ta?.nativeElement);
+    if (t) this.load(t);
   }
 
   handlePaste(e: ClipboardEvent) {
@@ -289,7 +293,7 @@ export class JsonFormatterComponent implements OnDestroy {
   }
 
   async copyPath(path: string) { await this.clip.copy(path, 'path'); }
-  async copyValue(v: unknown) { await this.clip.copy(JSON.stringify(v, null, 2), 'value'); }
+  async copyValue(v: unknown) { await this.clip.copy(toJson(v, 2), 'value'); }
 
   download() {
     saveBlob(this.text, 'data.json', 'application/json');

@@ -1,5 +1,5 @@
 :host { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; overflow: auto; }
-.card { border-radius: 12px; padding: 16px 16px; background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); border: 1px solid var(--mat-sys-outline-variant); }
+.card { border-radius: var(--app-r-md); padding: 16px 16px; background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); border: 1px solid var(--app-glass-line); }
 .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bar .zone { width: 240px; }
 .bar .date { width: 160px; }
@@ -20,7 +20,7 @@
 .day { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
 .day b { font-weight: 500; color: var(--app-warn-ink); }
 .strip { display: grid; grid-template-columns: repeat(24, minmax(22px, 1fr)); gap: 2px; }
-.hr { height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); border: 1px solid transparent; }
+.hr { height: 30px; display: flex; align-items: center; justify-content: center; border-radius: var(--app-r-xs); font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-highest); border: 1px solid transparent; }
 .hr.edge { background: color-mix(in srgb, var(--app-warn) 16%, transparent); color: var(--mat-sys-on-surface); }
 .hr.work { background: color-mix(in srgb, var(--app-green) 24%, transparent); color: var(--mat-sys-on-surface); }
 .hr.mid { box-shadow: inset 2px 0 0 var(--mat-sys-outline); }

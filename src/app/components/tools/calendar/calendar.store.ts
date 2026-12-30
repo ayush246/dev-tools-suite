@@ -7,6 +7,7 @@ import {
 } from './cal';
 import { readJson, writeJson, writeText } from '../../../lib/storage';
 import { ToastService } from '../../../lib/toast.service';
+import { pad2 } from '../../../lib/values';
 
 export interface DayItem {
   key: string;
@@ -165,7 +166,7 @@ export class CalendarStore {
         const [y, m, d] = c.split('-').map(Number);
         const t = new Date(Date.UTC(y, m - 1 + dir, 1));
         const dim = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
-        this.cursor.set(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, dim)).padStart(2, '0')}`);
+        this.cursor.set(`${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(Math.min(d, dim))}`);
         break;
       }
       case 'week': this.cursor.set(addDays(c, 7 * dir)); break;
@@ -334,4 +335,4 @@ export class CalendarStore {
 }
 
 const rank = (i: DayItem) => (i.kind === 'holiday' ? 0 : i.kind === 'event' ? (i.first && i.last ? 2 : 1) : 3);
-const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fmt = (m: number) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;

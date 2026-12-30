@@ -33,7 +33,7 @@ function entries(t: Table, s: Side, o: Options): Entry[] {
   const groups = new Map<string, Entry>(), out: Entry[] = [];
   for (const e of list) {
     const g = e.key && groups.get(e.key);
-    if (g) { g.rows.push(...e.rows); if (e.amount != null) g.amount = (g.amount ?? 0) + e.amount; if (e.date > g.date) g.date = e.date; }
+    if (g) { for (const r of e.rows) g.rows.push(r); if (e.amount != null) g.amount = (g.amount ?? 0) + e.amount; if (e.date > g.date) g.date = e.date; }
     else { out.push(e); if (e.key) groups.set(e.key, e); }
   }
   return out;
@@ -73,6 +73,18 @@ export function compare(ta: Table, tb: Table, sa: Side, sb: Side, o: Options): O
         doneA.add(a); usedB.add(b);
         const why = differences(a, b, o);
         pairs.push({ status: why.length ? 'diff' : 'same', a, b, why });
+      }
+      // More repeats than the search above looks at: the rest pair up in order.
+      if (as.length > 300 || bs.length > 300) {
+        const free = bs.filter(b => !usedB.has(b));
+        let k = 0;
+        for (const a of as) {
+          if (k >= free.length) break;
+          if (doneA.has(a)) continue;
+          const b = free[k++], why = differences(a, b, o);
+          doneA.add(a); usedB.add(b);
+          pairs.push({ status: why.length ? 'diff' : 'same', a, b, why });
+        }
       }
       for (const a of as) if (!doneA.has(a)) restA.push(a);
     }
@@ -119,7 +131,7 @@ export function guess(ta: Table, tb: Table): { a: Side; b: Side; by: Options['by
     const vals = t.rows.slice(0, 3000).map(r => r[c]).filter(v => text(v));
     if (!vals.length || t.types[c] === 'number' && vals.some(v => !Number.isInteger(num(v)))) return null;
     const keys = new Set(vals.map(v => refKey(v, true)).filter(k => k.length > 1));
-    return keys.size > vals.length * 0.4 ? { c, keys, uniq: keys.size / vals.length, id: /\b(ref\w*|id|no|number|utr|order|booking|invoice|bill|voucher|confirmation|pnr|folio)\b/i.test(t.heads[c]) } : null;
+    return keys.size > vals.length * 0.4 ? { c, keys, uniq: keys.size / vals.length, id: /\b(ref\w*|id|no|number|order|booking|invoice|bill|voucher|confirmation)\b/i.test(t.heads[c]) } : null;
   }).filter(x => x != null);
   let ref: [number, number] = [-1, -1], best = 0;
   for (const x of cand(ta)) for (const y of cand(tb)) {

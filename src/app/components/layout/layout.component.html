@@ -8,7 +8,7 @@
   <!-- ── Main — keep-alive: tools mount on first visit, only the visible one is change-detected ── -->
   <main>
     @for (pane of mounted; track pane.path) {
-      <div class="pane" [style.display]="currentPath === pane.path ? 'block' : 'none'">
+      <div class="pane" [class.home]="pane.path === '/'" [class.alone]="!nav.treeOpen() || !nav.wide()" [style.display]="currentPath === pane.path ? 'block' : 'none'">
         <ng-container [appKeepAlivePane]="pane.component" [active]="currentPath === pane.path"></ng-container>
       </div>
     }

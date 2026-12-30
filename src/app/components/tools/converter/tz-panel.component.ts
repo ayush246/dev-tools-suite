@@ -8,12 +8,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { abbr, canonical, cityOf, fromZoned, localZone, offsetLabel, offsetMin, searchZones, zoned, zones } from './tz';
 import { readJson, writeJson } from '../../../lib/storage';
+import { pad2 } from '../../../lib/values';
 
 const KEY = 'app.converter.tz';
 const DEFAULT = ['America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore', 'Australia/Sydney'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const pad = (n: number) => String(n).padStart(2, '0');
 
 interface Saved { zones: string[]; h12: boolean }
 function load(): Saved {
@@ -50,8 +50,8 @@ export class TzPanelComponent {
   readonly addOptions = computed(() => searchZones(this.addQuery(), this.at()).filter(o => !this.saved().zones.includes(o.zone)));
 
   private readonly baseWall = computed(() => zoned(this.at(), this.base()));
-  readonly dateStr = computed(() => { const z = this.baseWall(); return `${z.y}-${pad(z.mo)}-${pad(z.d)}`; });
-  readonly timeStr = computed(() => { const z = this.baseWall(); return `${pad(z.h)}:${pad(z.mi)}`; });
+  readonly dateStr = computed(() => { const z = this.baseWall(); return `${z.y}-${pad2(z.mo)}-${pad2(z.d)}`; });
+  readonly timeStr = computed(() => { const z = this.baseWall(); return `${pad2(z.h)}:${pad2(z.mi)}`; });
   /** Column of the selected hour in the strips (= base-zone hour). */
   readonly selHour = computed(() => this.baseWall().h);
 
@@ -79,7 +79,7 @@ export class TzPanelComponent {
         cells: hours.map(t => {
           const w = zoned(t, zone);
           const kind = w.h >= 9 && w.h < 18 ? 'work' : (w.h >= 7 && w.h < 9) || (w.h >= 18 && w.h < 22) ? 'edge' : 'night';
-          const label = w.mi ? `${w.h}:${pad(w.mi)}` : h12 ? `${w.h % 12 || 12}${w.h < 12 ? 'a' : 'p'}` : String(w.h);
+          const label = w.mi ? `${w.h}:${pad2(w.mi)}` : h12 ? `${w.h % 12 || 12}${w.h < 12 ? 'a' : 'p'}` : String(w.h);
           return { kind, label, midnight: w.h === 0, title: `${this.clock(w.h, w.mi, h12)} ${DAYS[w.wd]} ${w.d} ${MONTHS[w.mo - 1]} in ${cityOf(zone)}` };
         }),
       };
@@ -141,7 +141,7 @@ export class TzPanelComponent {
   setH12(h12: boolean) { this.saved.update(s => ({ ...s, h12 })); }
 
   private clock(h: number, mi: number, h12: boolean) {
-    return h12 ? `${h % 12 || 12}:${pad(mi)} ${h < 12 ? 'AM' : 'PM'}` : `${pad(h)}:${pad(mi)}`;
+    return h12 ? `${h % 12 || 12}:${pad2(mi)} ${h < 12 ? 'AM' : 'PM'}` : `${pad2(h)}:${pad2(mi)}`;
   }
 
   /** "IST · UTC+5:30", "GMT", or just "UTC+8" when there is no well-known short name. */

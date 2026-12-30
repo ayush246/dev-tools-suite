@@ -2,6 +2,8 @@
  * Minimal, forgiving e-mail (RFC 5322 / MIME) reader — pure functions, no DOM, no network.
  * Accepts a full original message (headers + body), a pasted body only, or an .eml file's text.
  */
+import { decodeEntities } from '../../../lib/entities';
+import { fromBase64 } from '../../../lib/bytes';
 
 export interface Address { name: string; address: string; domain: string; raw: string }
 
@@ -80,17 +82,15 @@ function bytesToString(bytes: Uint8Array, charset = 'utf-8'): string {
   catch { return new TextDecoder('utf-8').decode(bytes); }
 }
 
+/** Reads what it can: a message that was cut off can end in the middle of a group. */
 export function base64ToBytes(s: string): Uint8Array {
-  const clean = s.replace(/[^A-Za-z0-9+/=_-]/g, '').replace(/-/g, '+').replace(/_/g, '/');
-  const pad = clean.replace(/=+$/, '');
-  const bin = atob(pad + '==='.slice((pad.length + 3) % 4));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+  const t = s.replace(/[^A-Za-z0-9+/_-]/g, '');
+  return fromBase64(t.length % 4 === 1 ? t.slice(0, -1) : t);
 }
 
+const UTF8 = new TextEncoder();
 export function qpToBytes(s: string): Uint8Array {
-  const t = s.replace(/=\r?\n/g, '');
+  const t = s.replace(/=[ \t]*\r?\n/g, '');
   const out: number[] = [];
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
@@ -98,7 +98,7 @@ export function qpToBytes(s: string): Uint8Array {
     else {
       const code = t.charCodeAt(i);
       if (code < 128) out.push(code);
-      else out.push(...new TextEncoder().encode(c));
+      else { const ch = String.fromCodePoint(t.codePointAt(i)!); out.push(...UTF8.encode(ch)); i += ch.length - 1; }
     }
   }
   return new Uint8Array(out);
@@ -106,11 +106,15 @@ export function qpToBytes(s: string): Uint8Array {
 
 /** Decode RFC 2047 "encoded words" like =?UTF-8?B?...?= in headers. */
 export function decodeWords(s: string): string {
-  return s.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=(\s+(?==\?))?/g, (_, cs: string, enc: string, data: string) => {
-    try {
-      const bytes = enc.toUpperCase() === 'B' ? base64ToBytes(data) : qpToBytes(data.replace(/_/g, ' '));
-      return bytesToString(bytes, cs);
-    } catch { return data; }
+  return s.replace(/=\?[^?\s]+\?[bBqQ]\?[^?]*\?=(?:\s*=\?[^?\s]+\?[bBqQ]\?[^?]*\?=)*/g, run => {
+    // Words next to each other are one text, and a letter can be split between two of them.
+    const parts: { cs: string; bytes: number[] }[] = [];
+    for (const m of run.matchAll(/=\?([^?\s]+)\?([bBqQ])\?([^?]*)\?=/g)) {
+      const cs = m[1].split('*')[0].toLowerCase(), last = parts[parts.length - 1];
+      const bytes = m[2].toUpperCase() === 'B' ? base64ToBytes(m[3]) : qpToBytes(m[3].replace(/_/g, ' '));
+      if (last?.cs === cs) for (const b of bytes) last.bytes.push(b); else parts.push({ cs, bytes: [...bytes] });
+    }
+    return parts.map(p => bytesToString(new Uint8Array(p.bytes), p.cs)).join('');
   });
 }
 
@@ -132,6 +136,14 @@ export function parseAddress(value: string): Address | undefined {
 }
 
 function param(header: string, key: string): string {
+  // RFC 2231: a long name comes in numbered pieces, filename*0="inv"; filename*1="oice.html"
+  const pieces = [...header.matchAll(new RegExp(`(?:^|;)\\s*${key}\\*(\\d+)(\\*?)=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'gi'))].sort((a, b) => +a[1] - +b[1]);
+  if (pieces.length) return pieces.map((m, i) => {
+    const v = m[3] ?? m[4] ?? '';
+    if (!m[2]) return v;
+    const t = i ? v : v.replace(/^[^']*'[^']*'/, '');
+    try { return decodeURIComponent(t); } catch { return t; }
+  }).join('');
   const m = new RegExp(`(?:^|;)\\s*${key}\\*?=\\s*(?:"([^"]*)"|([^;\\s]*))`, 'i').exec(header);
   if (!m) return '';
   let v = m[1] ?? m[2] ?? '';
@@ -141,16 +153,6 @@ function param(header: string, key: string): string {
 }
 
 // ─── HTML → text, without rendering ─────────────────────────────────────────
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', copy: '©', reg: '®', hellip: '…', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', zwnj: '', zwj: '', shy: '' };
-export function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
-    if (e[0] === '#') {
-      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      try { return String.fromCodePoint(code); } catch { return m; }
-    }
-    return ENTITIES[e.toLowerCase()] ?? m;
-  });
-}
 
 export function htmlToText(html: string): { text: string; links: HtmlLink[] } {
   const links: HtmlLink[] = [];
@@ -181,7 +183,7 @@ function walk(part: Part, out: { texts: string[]; htmls: string[]; attachments: 
   const cte = first(part.headers, 'content-transfer-encoding').toLowerCase();
   if (type.startsWith('multipart/') && depth < 8) {
     const boundary = param(ct, 'boundary');
-    if (!boundary) return;
+    if (!boundary) { out.texts.push(part.body); return; }
     const chunks = part.body.split(new RegExp(`^--${boundary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*$`, 'm'));
     for (const chunk of chunks.slice(1)) {
       const c = chunk.replace(/^\n/, '');
@@ -199,13 +201,14 @@ function walk(part: Part, out: { texts: string[]; htmls: string[]; attachments: 
     return;
   }
   const filename = param(disp, 'filename') || param(ct, 'name');
-  const decode = (): Uint8Array => cte === 'base64' ? base64ToBytes(part.body) : cte === 'quoted-printable' ? qpToBytes(part.body) : new TextEncoder().encode(part.body);
   if (filename || /^attachment/i.test(disp) || !(type.startsWith('text/') || type === '')) {
     const size = cte === 'base64' ? Math.floor(part.body.replace(/\s/g, '').length * 3 / 4) : part.body.length;
     out.attachments.push({ filename: filename || '(no name)', contentType: type, size });
     return;
   }
-  const text = bytesToString(decode(), param(ct, 'charset') || 'utf-8');
+  // Without an encoding, what was pasted is already text.
+  const bytes = cte === 'base64' ? base64ToBytes(part.body) : cte === 'quoted-printable' ? qpToBytes(part.body) : null;
+  const text = bytes ? bytesToString(bytes, param(ct, 'charset') || 'utf-8') : part.body;
   if (type === 'text/html') out.htmls.push(text); else out.texts.push(text);
 }
 

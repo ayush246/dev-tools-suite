@@ -92,12 +92,14 @@ export class NotesStore {
     let next: Note | undefined;
     this.notes.update(list => list.map(n => n.id === id ? (next = { ...n, ...patch, updated: touch ? Date.now() : n.updated }) : n));
     if (!next) return;
+    // A save still waiting holds the note as it was, and must not write it after it became memory-only.
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
     if ('memoryOnly' in patch) {
       // Switching storage mode takes effect immediately, not after the debounce.
       if (next.memoryOnly) this.deleteStored(id); else this.write(next);
       return;
     }
-    clearTimeout(this.timers.get(id));
     const note = next;
     this.timers.set(id, setTimeout(() => { this.timers.delete(id); this.write(note); }, 400));
   }

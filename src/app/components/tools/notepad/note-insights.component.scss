@@ -7,7 +7,7 @@ h3 .n { margin-left: auto; text-transform: none; letter-spacing: 0; }
 .ok { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--app-green-ink); }
 .muted { font-size: 14px; line-height: 20px; color: var(--mat-sys-on-surface-variant); margin: 0; }
 .find {
-  padding: 12px 12px; border-radius: 12px; margin-bottom: 8px; cursor: pointer;
+  padding: 12px 12px; border-radius: var(--app-r-md); margin-bottom: 8px; cursor: pointer;
   background: var(--mat-sys-surface-container-high); border-left: 3px solid var(--app-warn);
 }
 .find.high { border-left-color: var(--mat-sys-error); }
@@ -21,7 +21,7 @@ h3 .n { margin-left: auto; text-transform: none; letter-spacing: 0; }
 .warn button { padding: 0; border: none; background: none; color: var(--app-accent-ink); font-size: 12px; text-decoration: underline; cursor: pointer; }
 .rel {
   display: block; width: 100%; padding: 8px 12px; margin: 0 -12px 2px; box-sizing: content-box; text-align: left;
-  border: none; border-radius: 8px; background: transparent; color: var(--mat-sys-on-surface); cursor: pointer;
+  border: none; border-radius: var(--app-r-sm); background: transparent; color: var(--mat-sys-on-surface); cursor: pointer;
 }
 .rel:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent); }
 .rel span { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

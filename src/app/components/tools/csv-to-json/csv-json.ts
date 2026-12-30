@@ -9,6 +9,9 @@
  * - Dotted headers (customer.name) can become nested objects; JSON → CSV flattens them back.
  */
 import { getOwn, setOwn } from '../../../lib/safe-keys';
+import { maxOf } from '../../../lib/values';
+import { parseJson, toJson } from '../../../lib/json';
+import { csvCell } from '../../../lib/csv';
 
 export type Delim = ',' | ';' | '\t' | '|';
 export const DELIMS: { value: Delim; label: string; name: string }[] = [
@@ -155,7 +158,7 @@ function cast(v: string, t: ColType, types: boolean): unknown {
       return v.trim() && Number.isFinite(loose) ? loose : null;
     }
     case 'boolean': return TRUE_LOOSE.test(v) ? true : FALSE_LOOSE.test(v) ? false : null;
-    case 'json': try { return JSON.parse(v); } catch { return v; }
+    case 'json': try { return parseJson(v); } catch { return v; }
     default: return v;
   }
 }
@@ -210,7 +213,7 @@ export function csvToJson(
   if (!records.length) return { output: '', table: empty, issues, notes, delimiter, error: { message: 'No rows found' } };
 
   const body = opts.header ? records.slice(1) : records;
-  const width = opts.header ? records[0].fields.length : Math.max(...records.map(r => r.fields.length));
+  const width = opts.header ? records[0].fields.length : maxOf(records, r => r.fields.length);
   const names = opts.header
     ? uniqueNames(records[0].fields, notes)
     : Array.from({ length: width }, (_, i) => `column_${i + 1}`);
@@ -270,13 +273,13 @@ export function csvToJson(
 
   let output: string;
   if (opts.shape === 'arrays') {
-    const lines = raw.map(row => JSON.stringify(keep.map(({ col, i }) => cast(row[i], col.type, opts.types))));
+    const lines = raw.map(row => toJson(keep.map(({ col, i }) => cast(row[i], col.type, opts.types))));
     if (opts.header) lines.unshift(JSON.stringify(keep.map(k => k.col.name)));
     output = lines.length ? '[\n  ' + lines.join(',\n  ') + '\n]' : '[]';
   } else if (opts.shape === 'ndjson') {
-    output = raw.map(row => JSON.stringify(toObject(row))).join('\n');
+    output = raw.map(row => toJson(toObject(row))).join('\n');
   } else {
-    output = JSON.stringify(raw.map(toObject), null, 2);
+    output = toJson(raw.map(toObject), 2);
   }
 
   return {
@@ -299,7 +302,7 @@ function flatten(obj: Record<string, unknown>, prefix = '', out: Record<string, 
 }
 
 const toCell = (v: unknown): string =>
-  v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? toJson(v) : String(v);
 
 /** Where JSON.parse failed, as a 1-based line (V8 messages give "line X column Y" or "position N"). */
 function jsonErrorLine(message: string, text: string): number | undefined {
@@ -315,7 +318,7 @@ function jsonErrorLine(message: string, text: string): number | undefined {
 function tryNdjson(text: string): unknown[] | null {
   const lines = text.split(/\r?\n/).filter(l => l.trim());
   if (lines.length < 2) return null;
-  try { return lines.map(l => JSON.parse(l)); } catch { return null; }
+  try { return lines.map(parseJson); } catch { return null; }
 }
 
 /** Does this text look like JSON (rather than CSV)? */
@@ -329,7 +332,7 @@ export function jsonToCsv(text: string, opts: JsonOptions, excluded: Set<string>
   const empty: Table = { columns: [], rows: [], lines: [], total: 0 };
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = parseJson(text);
   } catch (e) {
     const nd = tryNdjson(text);
     if (!nd) {
@@ -354,7 +357,7 @@ export function jsonToCsv(text: string, opts: JsonOptions, excluded: Set<string>
   if (items.length && items.every(Array.isArray)) {
     const rows = items as unknown[][];
     const hasHeader = rows.length > 1 && rows[0].every(h => typeof h === 'string');
-    const width = Math.max(...rows.map(r => r.length));
+    const width = maxOf(rows, r => r.length);
     const names = hasHeader
       ? uniqueNames([...(rows[0] as string[]), ...Array(Math.max(0, width - rows[0].length)).fill('')], notes)
       : Array.from({ length: width }, (_, i) => `column_${i + 1}`);
@@ -378,9 +381,9 @@ export function jsonToCsv(text: string, opts: JsonOptions, excluded: Set<string>
   const columns: Column[] = names.map(name => {
     let t: ColType | null = null, mixed = false, empties = 0;
     for (const r of records) {
-      const v = r[name];
+      const v = getOwn(r, name);
       if (v === null || v === undefined || v === '') { empties++; continue; }
-      const vt: ColType = typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'boolean' : typeof v === 'object' ? 'json' : 'text';
+      const vt: ColType = typeof v === 'number' || typeof v === 'bigint' ? 'number' : typeof v === 'boolean' ? 'boolean' : typeof v === 'object' ? 'json' : 'text';
       if (t === null) t = vt; else if (t !== vt) mixed = true;
     }
     const inferred: ColType = !t || mixed ? 'text' : t;
@@ -390,12 +393,10 @@ export function jsonToCsv(text: string, opts: JsonOptions, excluded: Set<string>
   const d = opts.delimiter;
   const guard = (s: string) => opts.excelSafe && /^[=+\-@\t\r]/.test(s) && !isNum(s) ? "'" + s : s;
   const esc = (s: string) => {
-    s = guard(s);
-    return s.includes(d) || s.includes('"') || s.includes('\n') || s.includes('\r') || /^\s|\s$/.test(s)
-      ? '"' + s.replace(/"/g, '""') + '"' : s;
+    return csvCell(guard(s), d);
   };
   const keep = columns.filter(c => c.included).map(c => c.name);
-  const cells = records.map(r => names.map(n => toCell(r[n])));
+  const cells = records.map(r => names.map(n => toCell(getOwn(r, n))));
   const idx = keep.map(n => names.indexOf(n));
   const lines = [keep.map(esc).join(d), ...cells.map(row => idx.map(i => esc(row[i])).join(d))];
   const output = keep.length ? lines.join('\n') : '';

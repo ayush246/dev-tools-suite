@@ -3,6 +3,7 @@
  * canvas, so the preview and the saved file are the same picture.
  */
 import { create as qrCreate } from 'qrcode';
+import { wrapWords } from '../../../lib/wrap-text';
 
 interface Base { id: number; x: number; y: number; w: number; h: number; /** Which wording of the design this is, so it survives a change of size. */ key?: string }
 export interface TextEl extends Base { k: 'text'; text: string; size: number; weight: 400 | 500 | 700; color: string; align: 'left' | 'center' | 'right'; label: string }
@@ -49,14 +50,8 @@ export function wrap(t: Pick<TextEl, 'text' | 'weight' | 'size' | 'w'>): { left:
   const out: { left: string; right: string }[] = [];
   for (const raw of t.text.split('\n')) {
     const m = /^(.*\S)\s*\|\s*(\S.*)$/.exec(raw), right = m ? m[2].trim() : '', max = t.w - (right ? ctx.measureText(right).width + t.size : 0);
-    let cur = '';
-    const push = () => { out.push({ left: cur, right: '' }); cur = ''; };
-    for (let word of (m ? m[1] : raw).split(/\s+/)) {
-      if (cur && ctx.measureText(cur + ' ' + word).width > max) push();
-      while (!cur && word.length > 1 && ctx.measureText(word).width > max) { let n = word.length - 1; while (n > 1 && ctx.measureText(word.slice(0, n)).width > max) n--; cur = word.slice(0, n); push(); word = word.slice(n); }
-      cur += (cur ? ' ' : '') + word;
-    }
-    out.push({ left: cur, right });
+    const lines = wrapWords((m ? m[1] : raw).split(/\s+/), s => ctx!.measureText(s).width <= max);
+    lines.forEach((left, i) => out.push({ left, right: i === lines.length - 1 ? right : '' }));
   }
   return out;
 }

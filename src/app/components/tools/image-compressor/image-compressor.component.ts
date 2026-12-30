@@ -11,11 +11,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HandoffService } from '../../../lib/handoff.service';
-import { EXT, OutFormat, Result, Settings, compress, decode, hasMetadata, hasTransparency, isHeic, looksLikeImage, outName } from './compress';
+import { EXT, OutFormat, Result, Settings, compress, hasMetadata, hasTransparency, isHeic, looksLikeImage, outName } from './compress';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { saveBlob, formatBytes } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
 import { DropZoneComponent } from '../shared/drop-zone.component';
+import { loadImage, toJpeg } from '../shared/load-image';
 
 interface Item {
   id: number;
@@ -132,10 +133,10 @@ export class ImageCompressorComponent {
         this.update(it.id, { status: 'working' });
         try {
           const src = it.decoded ? new File([it.decoded], it.file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : it.file;
-          const bmp = await decode(src);
+          const bmp = await loadImage(src);
           let decoded = it.decoded, beforeUrl = it.beforeUrl;
           if (isHeic(it.file) && !decoded) {
-            decoded = await bitmapToJpeg(bmp);
+            decoded = await toJpeg(bmp);
             beforeUrl = URL.createObjectURL(decoded);
           }
           const alpha = it.alpha ?? hasTransparency(bmp);
@@ -236,14 +237,6 @@ export class ImageCompressorComponent {
     e.preventDefault();
     this.addFiles(files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `pasted-image-${Date.now()}${i ? '-' + i : ''}.png`, { type: f.type }))));
   }
-}
-
-async function bitmapToJpeg(bmp: ImageBitmap): Promise<Blob> {
-  const c = document.createElement('canvas');
-  c.width = bmp.width;
-  c.height = bmp.height;
-  c.getContext('2d')!.drawImage(bmp, 0, 0);
-  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('decode'))), 'image/jpeg', 0.95));
 }
 
 function save(blob: Blob, name: string) {

@@ -77,10 +77,8 @@ export class DataMaskerComponent {
   }
 
   async pasteClipboard() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) this.state.setInput(t);
-    } catch { this.inputEl()?.nativeElement.focus(); }
+    const t = await this.clip.paste(this.inputEl()?.nativeElement);
+    if (t) this.state.setInput(t);
   }
 
   async openFile(el: HTMLInputElement) {

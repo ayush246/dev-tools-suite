@@ -10,6 +10,7 @@ import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { DESIGNS, El, FONT, ImageEl, LOOKS, Page, Pictures, SIZES, TextEl, build, nextId, paint, rebuild, seenIds, sizeOf, textHeight, wifiCode } from './poster';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 import { saveBlob } from '../../../lib/files';
+import { loadImage } from '../shared/load-image';
 
 type Drag = { mode: 'move' | 'size' | 'width'; x: number; y: number; from: El; moved: boolean };
 const SWATCHES = ['#1f1f1f', '#ffffff', '#3d5af1', '#ffcc09', '#6b6b6b', '#c62828', '#2e7d32', '#1f5fa8', '#fef9e7'];
@@ -113,7 +114,7 @@ export class PosterMakerComponent {
   private async take(f: File) {
     this.error.set('');
     let bmp: ImageBitmap;
-    try { bmp = await createImageBitmap(f); } catch { this.error.set('That picture couldn\'t be opened. Use a JPG, PNG or WebP file.'); return; }
+    try { bmp = await loadImage(f); } catch { this.error.set('That picture couldn\'t be opened. Use a JPG, PNG or WebP file.'); return; }
     const z = Math.min(1, 2600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(bmp.width * z)); c.height = Math.max(1, Math.round(bmp.height * z));
     const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);

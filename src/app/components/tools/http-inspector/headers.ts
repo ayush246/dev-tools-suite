@@ -3,6 +3,7 @@
  * CORS, cookies and auth. Pure text analysis: nothing is fetched or sent.
  */
 import { parseUa } from '../../../lib/ua';
+import { base64Text } from '../../../lib/bytes';
 
 export type Level = 'ok' | 'warn' | 'bad' | 'info';
 export interface Finding { level: Level; title: string; detail?: string; }
@@ -177,9 +178,12 @@ function normalise(text: string): string[] {
   if (lines.some(l => /(^|\s)(-H|--header)\s+['"]/.test(l))) {
     const out: string[] = [];
     for (const m of text.matchAll(/(?:-H|--header)\s+(['"])((?:\\.|(?!\1).)*)\1/g)) out.push(m[2].replace(/\\(.)/g, '$1'));
-    const u = text.match(/curl\s+(?:.*?\s)?['"]?(https?:\/\/[^\s'"]+)/);
+    const u = text.match(/curl\s+(?:[\s\S]*?\s)?['"]?(https?:\/\/[^\s'"]+)/);
     const x = text.match(/(?:-X|--request)\s+['"]?([A-Z]+)/);
-    if (u) out.unshift(`${x?.[1] ?? 'GET'} ${u[1]}`);
+    const cookie = text.match(/\s(?:-b|--cookie)\s+(['"])((?:\\.|(?!\1).)*)\1/);
+    if (cookie) out.push(`Cookie: ${cookie[2]}`);
+    // Sending data without naming a method makes it a POST.
+    if (u) out.unshift(`${x?.[1] ?? (/\s(?:-d|--data(?:-\w+)?|-F|--form|--json)\s/.test(text) ? 'POST' : 'GET')} ${u[1]}`);
     return out;
   }
   // Chrome DevTools table copy: name and value on alternate lines.
@@ -254,9 +258,9 @@ export function human(sec: number): string {
 
 export const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
-function directives(v: string): Map<string, string> {
+function directives(v: string, sep = ','): Map<string, string> {
   const map = new Map<string, string>();
-  for (const part of v.split(',')) {
+  for (const part of v.split(sep)) {
     const [k, ...rest] = part.trim().split('=');
     if (k) map.set(k.toLowerCase(), rest.join('=').replace(/^"|"$/g, ''));
   }
@@ -273,9 +277,12 @@ function maskToken(v: string): string {
   return `${v.slice(0, 4)}…${'•'.repeat(4)} (${v.length} chars)`;
 }
 
+/** Tokens and keys carried in a web address. */
+const maskUrl = (u: string) => u.replace(/([?&#][\w.[\]-]*(?:token|key|secret|passw(?:or)?d|code|sig|signature|session|jwt|auth)[\w.[\]-]*=)[^&#\s]+/gi, '$1••••');
+
 /** Hide secrets but keep the shape: scheme names, cookie names and attributes stay readable. */
 export function mask(h: Header): string {
-  if (!isSensitive(h.lower)) return h.value;
+  if (!isSensitive(h.lower)) return maskUrl(h.value);
   if (h.lower === 'cookie') return h.value.split(';').map(p => { const [k] = p.split('='); return `${k.trim()}=••••`; }).join('; ');
   if (h.lower === 'set-cookie') {
     const [pair, ...attrs] = h.value.split(';');
@@ -288,7 +295,7 @@ export function mask(h: Header): string {
 
 export function redactedText(messages: Message[]): string {
   return messages.map(m => [
-    m.kind === 'response' && m.status ? `HTTP/1.1 ${m.status}${m.statusText ? ' ' + m.statusText : ''}` : m.method ? `${m.method} ${m.url ?? '/'} HTTP/1.1` : '',
+    m.kind === 'response' && m.status ? `HTTP/1.1 ${m.status}${m.statusText ? ' ' + m.statusText : ''}` : m.method ? `${m.method} ${maskUrl(m.url ?? '/')} HTTP/1.1` : '',
     ...m.headers.map(h => `${h.name}: ${mask(h)}`),
   ].filter(Boolean).join('\n')).join('\n\n');
 }
@@ -299,8 +306,9 @@ export function peekJwt(token: string): Record<string, unknown> | null {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   try {
-    const json = (s: string) => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')))));
-    return { header: json(parts[0]), payload: json(parts[1]) };
+    const json = (s: string) => JSON.parse(base64Text(s) ?? '');
+    const header = json(parts[0]), payload = json(parts[1]);
+    return header && payload && typeof header === 'object' && typeof payload === 'object' ? { header, payload } : null;
   } catch { return null; }
 }
 
@@ -410,7 +418,7 @@ export function analyse(m: Message, checkOrigin = ''): Section[] {
     const s: Finding[] = [];
     const hsts = get(m, 'strict-transport-security');
     if (hsts) {
-      const age = +(directives(hsts).get('max-age') ?? 0);
+      const age = (+(directives(hsts, ';').get('max-age') ?? 0) || 0);
       s.push(age >= 15552000
         ? { level: 'ok', title: `HSTS for ${human(age)}`, detail: [/includesubdomains/i.test(hsts) && 'includes subdomains', /preload/i.test(hsts) && 'preload'].filter(Boolean).join(', ') || undefined }
         : { level: 'warn', title: `HSTS max-age only ${human(age)}`, detail: 'Use at least 6 months (15552000); a year is typical.' });
@@ -498,8 +506,7 @@ export function analyse(m: Message, checkOrigin = ''): Section[] {
         if (String(h['alg']).toLowerCase() === 'none') au.push({ level: 'bad', title: 'Token uses alg "none"', detail: 'Unsigned. A server must never accept it.' });
       } else au.push({ level: 'info', title: 'Bearer token (opaque, not a JWT)' });
     } else if (/^basic$/i.test(scheme)) {
-      let user = '?';
-      try { user = atob(cred).split(':')[0]; } catch { /* not base64 */ }
+      const user = base64Text(cred ?? '')?.split(':')[0] ?? '?';
       au.push({ level: 'warn', title: `Basic auth as "${user}"`, detail: 'The password is only Base64-encoded, not encrypted. Only acceptable over HTTPS.' });
     } else au.push({ level: 'info', title: `${scheme} authorization` });
   }

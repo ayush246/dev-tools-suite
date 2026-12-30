@@ -3,6 +3,8 @@
 import { takeDate } from '../../../lib/nl-date';
 import { Holiday, ISO, WorkWeek, addDays, isISO, toMs, weekday } from './dates';
 import { readJson } from '../../../lib/storage';
+import { pad2, localDay } from '../../../lib/values';
+import { fromZoned } from '../converter/tz';
 
 export type Repeat = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
 export type CatId = 'work' | 'meeting' | 'personal' | 'leave' | 'birthday' | 'travel' | 'other';
@@ -59,18 +61,17 @@ export const STORE_KEY = 'app.calendar';
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 
-const pad = (n: number) => String(n).padStart(2, '0');
 export const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-export const fromMin = (m: number) => `${pad(Math.floor(Math.min(m, 1439) / 60))}:${pad(Math.min(m, 1439) % 60)}`;
+export const fromMin = (m: number) => `${pad2(Math.floor(Math.min(m, 1439) / 60))}:${pad2(Math.min(m, 1439) % 60)}`;
 export const daysBetween = (a: ISO, b: ISO) => Math.round((toMs(b) - toMs(a)) / 86_400_000);
-export const nowISO = () => { const n = new Date(); return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`; };
+export const nowISO = () => localDay();
 export const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
 /** "1:30 pm" (12-hour, as most people read times). */
 export function timeLabel(t: string): string {
   const [h, m] = t.split(':').map(Number);
   const hh = h % 12 || 12;
-  return `${hh}${m ? ':' + pad(m) : ''} ${h < 12 ? 'am' : 'pm'}`;
+  return `${hh}${m ? ':' + pad2(m) : ''} ${h < 12 ? 'am' : 'pm'}`;
 }
 
 const ORD = (n: number) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
@@ -112,11 +113,11 @@ export function occurrenceOn(ev: CalEvent, d: ISO): ISO | null {
   return null;
 }
 
-/** First occurrence on or after `from` (searches up to ~3 years). */
+/** First occurrence on or after `from`. Searches nine years, enough for 29 February. */
 export function nextOccurrence(ev: CalEvent, from: ISO): ISO | null {
   if (ev.repeat === 'none') return ev.endDate >= from ? ev.date : null;
   let d = from > ev.date ? from : ev.date;
-  for (let i = 0; i < 1200; i++, d = addDays(d, 1)) { if (ev.until && d > ev.until) return null; if (startsOn(ev, d)) return d; }
+  for (let i = 0; i < 3300; i++, d = addDays(d, 1)) { if (ev.until && d > ev.until) return null; if (startsOn(ev, d)) return d; }
   return null;
 }
 
@@ -288,7 +289,16 @@ export function loadStore(): CalStore {
 
 const icsEsc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const icsDate = (d: ISO) => d.replace(/-/g, '');
-const fold = (line: string) => { const out: string[] = []; let l = line; while (l.length > 74) { out.push(l.slice(0, 74)); l = ' ' + l.slice(74); } out.push(l); return out.join('\r\n'); };
+/** Lines may be 75 bytes long. Counted in bytes, and never cutting a letter or emoji in two. */
+function fold(line: string): string {
+  let out = '', n = 0;
+  for (const ch of line) {
+    const c = ch.codePointAt(0)!, w = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    if (n + w > 74) { out += '\r\n '; n = 1; }
+    out += ch; n += w;
+  }
+  return out;
+}
 
 export function toIcs(events: CalEvent[]): string {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
@@ -315,18 +325,35 @@ export function toIcs(events: CalEvent[]): string {
 }
 
 interface IcsProp { name: string; params: Record<string, string>; value: string }
-const unesc = (s: string) => s.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
+// In one go, so the text C:\\new (an escaped backslash, then n) doesn't become a new line.
+const unesc = (s: string) => s.replace(/\\([,;\\nN])/g, (_, c: string) => (/n/i.test(c) ? '\n' : c));
 
-/** Date/time value → local ISO date and HH:MM ('' when all-day). UTC ("Z") times are converted to this computer's time. */
+/** Outlook's own names for the common time zones. */
+const OUTLOOK_ZONES: Record<string, string> = {
+  'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver', 'US Mountain Standard Time': 'America/Phoenix',
+  'Pacific Standard Time': 'America/Los_Angeles', 'Atlantic Standard Time': 'America/Halifax', 'E. South America Standard Time': 'America/Sao_Paulo', 'GMT Standard Time': 'Europe/London',
+  'Greenwich Standard Time': 'Atlantic/Reykjavik', 'W. Europe Standard Time': 'Europe/Berlin', 'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest',
+  'Central European Standard Time': 'Europe/Warsaw', 'E. Europe Standard Time': 'Europe/Chisinau', 'GTB Standard Time': 'Europe/Bucharest', 'FLE Standard Time': 'Europe/Kyiv',
+  'Turkey Standard Time': 'Europe/Istanbul', 'Russian Standard Time': 'Europe/Moscow', 'Israel Standard Time': 'Asia/Jerusalem', 'Egypt Standard Time': 'Africa/Cairo',
+  'South Africa Standard Time': 'Africa/Johannesburg', 'Arab Standard Time': 'Asia/Riyadh', 'Arabian Standard Time': 'Asia/Dubai', 'Pakistan Standard Time': 'Asia/Karachi',
+  'India Standard Time': 'Asia/Kolkata', 'SE Asia Standard Time': 'Asia/Bangkok', 'China Standard Time': 'Asia/Shanghai', 'Singapore Standard Time': 'Asia/Singapore',
+  'Tokyo Standard Time': 'Asia/Tokyo', 'Korea Standard Time': 'Asia/Seoul', 'AUS Eastern Standard Time': 'Australia/Sydney', 'E. Australia Standard Time': 'Australia/Brisbane',
+  'W. Australia Standard Time': 'Australia/Perth', 'New Zealand Standard Time': 'Pacific/Auckland',
+};
+
+/** Date/time value → local ISO date and HH:MM ('' when all-day). Times in UTC ("Z") or a named zone are converted to this computer's time. */
 function icsWhen(p: IcsProp): { date: ISO; time: string } | null {
   const v = p.value.trim();
   let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (m) return { date: `${m[1]}-${m[2]}-${m[3]}`, time: '' };
   m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
   if (!m) return null;
-  if (m[7]) {
-    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
-    return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+  let at = m[7] ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : NaN;
+  const zone = p.params['TZID'];
+  if (!m[7] && zone) try { at = fromZoned(+m[1], +m[2], +m[3], +m[4], +m[5], OUTLOOK_ZONES[zone] ?? zone); } catch { /* not a zone the browser knows: keep the time as written */ }
+  if (!isNaN(at)) {
+    const d = new Date(at);
+    return { date: localDay(d), time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
   }
   return { date: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}` };
 }
@@ -352,21 +379,29 @@ export function parseIcs(text: string): IcsResult {
     }
     if (/^END:/i.test(line)) { depth--; continue; }
     if (depth > 0 && !/^TRIGGER/i.test(line)) continue;
-    const i = line.indexOf(':');
-    if (i < 0) continue;
-    const [name, ...ps] = line.slice(0, i).split(';');
+    // A colon or semicolon inside quotes belongs to the parameter: TZID="(UTC-05:00) Eastern Time".
+    const head = /^(?:[^":]|"[^"]*")*(?=:)/.exec(line)?.[0];
+    if (!head) continue;
+    const i = head.length, [name = '', ...ps] = head.match(/(?:[^";]|"[^"]*")+/g) ?? [];
     const params: Record<string, string> = {};
-    for (const x of ps) { const [k, v] = x.split('='); if (k) params[k.toUpperCase()] = (v ?? '').replace(/^"|"$/g, ''); }
+    for (const x of ps) { const [k, v] = x.split(/=(.*)/s); if (k) params[k.toUpperCase()] = (v ?? '').replace(/^"|"$/g, ''); }
     cur.push({ name: name.toUpperCase(), params, value: line.slice(i + 1) });
   }
   return { events, skipped };
+}
+
+function after(t: { date: ISO; time: string }, mins: number) {
+  const m = (t.time ? toMin(t.time) : 0) + mins;
+  return { date: addDays(t.date, Math.floor(m / 1440)), time: t.time && fromMin(m % 1440) };
 }
 
 function fromProps(props: IcsProp[]): Partial<CalEvent> | null {
   const get = (n: string) => props.find(p => p.name === n);
   const st = get('DTSTART') && icsWhen(get('DTSTART')!);
   if (!st) return null;
-  const en = get('DTEND') ? icsWhen(get('DTEND')!) : null;
+  const len = /^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(get('DURATION')?.value ?? '')?.slice(1).map(x => +(x ?? 0));
+  const mins = len ? (len[0] * 7 + len[1]) * 1440 + len[2] * 60 + len[3] : 0;
+  const en = get('DTEND') ? icsWhen(get('DTEND')!) : mins ? after(st, mins) : null;
   const allDay = !st.time;
   const ev: Partial<CalEvent> = { title: unesc(get('SUMMARY')?.value ?? ''), date: st.date, allDay, location: unesc(get('LOCATION')?.value ?? ''), notes: unesc(get('DESCRIPTION')?.value ?? '').slice(0, 5000), repeat: 'none', skip: [], remind: -1 };
   if (allDay) ev.endDate = en && en.date > st.date ? addDays(en.date, -1) : st.date;
@@ -379,20 +414,20 @@ function fromProps(props: IcsProp[]): Partial<CalEvent> | null {
     const r = Object.fromEntries(rr.split(';').map(x => x.split('=')).map(([k, v]) => [k.toUpperCase(), (v ?? '').toUpperCase()]));
     if ((r['INTERVAL'] ?? '1') !== '1') return null; // "every 2 weeks" isn't supported: skip instead of showing it wrong
     const byday = r['BYDAY'] ?? '';
-    if (r['FREQ'] === 'DAILY') ev.repeat = 'daily';
-    else if (r['FREQ'] === 'WEEKLY' && /^(MO,TU,WE,TH,FR)$/.test(byday.split(',').sort((a: string, b: string) => 'MOTUWETHFRSASU'.indexOf(a) - 'MOTUWETHFRSASU'.indexOf(b)).join(','))) ev.repeat = 'weekdays';
+    if (r['FREQ'] === 'DAILY' && !byday) ev.repeat = 'daily';
+    else if (/^(DAILY|WEEKLY)$/.test(r['FREQ']) && /^(MO,TU,WE,TH,FR)$/.test(byday.split(',').sort((a: string, b: string) => 'MOTUWETHFRSASU'.indexOf(a) - 'MOTUWETHFRSASU'.indexOf(b)).join(','))) ev.repeat = 'weekdays';
     else if (r['FREQ'] === 'WEEKLY' && (!byday || byday.split(',').length === 1)) ev.repeat = 'weekly';
     else if (r['FREQ'] === 'MONTHLY' && !byday) ev.repeat = 'monthly';
-    else if (r['FREQ'] === 'YEARLY') ev.repeat = 'yearly';
+    else if (r['FREQ'] === 'YEARLY' && !byday) ev.repeat = 'yearly';
     else return null;
     if (r['UNTIL']) { const u = icsWhen({ name: 'UNTIL', params: {}, value: r['UNTIL'] }); if (u) ev.until = u.date; }
     else if (r['COUNT']) {
       const n = Math.min(+r['COUNT'] || 1, 2000);
       const probe = { ...ev, until: '', skip: [], endDate: ev.date } as CalEvent;
       let d = ev.date!, c = 0;
-      for (let i = 0; i < 4000 && c < n; i++, d = addDays(d, 1)) if (startsOn(probe, d)) { c++; if (c === n) ev.until = d; }
+      for (let i = 0; i < 40_000 && c < n; i++, d = addDays(d, 1)) if (startsOn(probe, d)) { c++; if (c === n) ev.until = d; }
     }
-    ev.skip = props.filter(p => p.name === 'EXDATE').flatMap(p => p.value.split(',')).map(v => icsWhen({ name: 'EXDATE', params: {}, value: v })?.date).filter((x): x is string => !!x);
+    ev.skip = props.filter(p => p.name === 'EXDATE').flatMap(p => p.value.split(',').map(value => icsWhen({ ...p, value })?.date)).filter((x): x is string => !!x);
   }
   const trig = get('TRIGGER')?.value.match(/^-?P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/);
   if (trig) {

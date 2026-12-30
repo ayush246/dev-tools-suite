@@ -1,5 +1,7 @@
 /** Everyday sums. Every function returns null when something needed is missing or can't be right. */
 
+import { addMonths, isISO, toMs, ymd } from '../calendar/dates';
+
 const cents = (n: number) => Math.round((n + Math.sign(n) * 1e-9) * 100) / 100;
 
 export const percentOf = (p: number | null, of: number | null) => (p === null || of === null ? null : (p * of) / 100);
@@ -52,22 +54,11 @@ export function loan(amount: number | null, rate: number | null, months: number,
   return { monthly, interest: cents(interest), total: cents(total), months: i, years };
 }
 
-const DAY = 864e5;
-const utc = (iso: string) => Date.parse(iso + 'T00:00:00Z');
-const addMonths = (iso: string, n: number) => {
-  const d = new Date(utc(iso)), day = d.getUTCDate();
-  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n + 1, 0));
-  last.setUTCDate(Math.min(day, last.getUTCDate()));
-  return +last;
-};
 /** Age, or the time between any two days. */
 export function age(from: string, to: string) {
-  const a = utc(from), b = utc(to);
-  if (!(b >= a)) return null;
-  let months = (new Date(b).getUTCFullYear() - new Date(a).getUTCFullYear()) * 12 + new Date(b).getUTCMonth() - new Date(a).getUTCMonth();
-  if (addMonths(from, months) > b) months--;
-  const years = Math.floor(months / 12);
+  if (!isISO(from) || !isISO(to) || to < from) return null;
+  const { y: years, m: months, d: days } = ymd(from, to), days2 = (a: string, b: string) => Math.round((toMs(b) - toMs(a)) / 864e5);
   let next = addMonths(from, (years + 1) * 12);
-  if (addMonths(from, years * 12) === b && years) next = b;
-  return { years, months: months % 12, days: Math.round((b - addMonths(from, months)) / DAY), total: Math.round((b - a) / DAY), until: Math.round((next - b) / DAY), next: new Date(next).toISOString().slice(0, 10) };
+  if (years && addMonths(from, years * 12) === to) next = to;
+  return { years, months, days, total: days2(from, to), until: days2(to, next), next };
 }

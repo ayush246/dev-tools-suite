@@ -165,9 +165,8 @@ export class GrammarComponent implements OnDestroy {
   example() { this.setText(EXAMPLE); }
   clear() { this.setText(''); this.box()?.focus(); }
   async paste() {
-    try { const t = await navigator.clipboard.readText(); if (t) { this.setText(t); return; } } catch { /* blocked: fall through */ }
-    this.box()?.focus();
-    this.toast.show('Press Ctrl+V to paste your text');
+    const t = await this.clipboard.paste();
+    if (t) this.setText(t); else this.box()?.focus();
   }
   async copy() {
     if (await this.clipboard.copy(this.text())) this.toast.show('Copied. Paste it back into your email or document.');

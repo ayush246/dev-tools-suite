@@ -1,4 +1,5 @@
 /** Saving and describing files, shared by every tool. */
+import { localDay } from './values';
 
 /** Download something. The object URL stays valid long enough for slow disks and "Save as" dialogs. */
 export function saveBlob(data: BlobPart | Uint8Array, name: string, type = 'application/octet-stream'): void {
@@ -22,7 +23,4 @@ export function formatBytes(n: number): string {
 }
 
 /** Today in the user's time zone, as YYYY-MM-DD. */
-export function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+export const today = () => localDay();

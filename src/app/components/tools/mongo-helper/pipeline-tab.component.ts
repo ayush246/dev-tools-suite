@@ -39,7 +39,8 @@ export class PipelineTabComponent {
   });
 
   async paste() {
-    try { const t = await navigator.clipboard.readText(); if (t) this.st.pipeText.set(t); } catch { /* use Ctrl+V */ }
+    const t = await this.clip.paste();
+    if (t) this.st.pipeText.set(t);
   }
 
   async copy() {

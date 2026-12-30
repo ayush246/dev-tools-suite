@@ -3,20 +3,20 @@
 .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; max-width: 1100px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 .line { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .aside { color: var(--mat-sys-outline); font-size: 12px; margin-left: 8px; }
-.card { background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); border: 1px solid var(--mat-sys-outline-variant); border-radius: 12px; padding: 16px; }
+.card { background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); border: 1px solid var(--app-glass-line); border-radius: var(--app-r-md); padding: 16px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .label { color: var(--mat-sys-on-surface); font-size: 14px; font-weight: 500; margin-right: 4px; }
 .dim { color: var(--mat-sys-outline); font-size: 12px; }
 .full { width: 100%; }
 .message { font-family: var(--app-mono); font-size: 14px; resize: vertical; }
 .below { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
-.drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px; border: 1.5px dashed var(--mat-sys-outline-variant); border-radius: 12px; cursor: pointer; color: var(--mat-sys-on-surface-variant); font-size: 14px; background: color-mix(in srgb, var(--mat-sys-surface-container-high) 50%, transparent); }
+.drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px; border: 1.5px dashed var(--mat-sys-outline-variant); border-radius: var(--app-r-md); cursor: pointer; color: var(--mat-sys-on-surface-variant); font-size: 14px; background: color-mix(in srgb, var(--mat-sys-surface-container-high) 50%, transparent); }
 .file-name { color: var(--mat-sys-on-surface); font-family: var(--app-mono); }
 .hidden { display: none; }
 .mono { font-family: var(--app-mono); }
 .suffix { display: flex; }
 .hint { color: var(--mat-sys-outline); font-size: 12px; margin: 8px 0 0; }
-.problem { padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--mat-sys-error-container) 45%, transparent); border: 1px solid color-mix(in srgb, var(--mat-sys-error) 27%, transparent); color: var(--mat-sys-on-surface); font-size: 14px; }
+.problem { padding: 12px 16px; border-radius: var(--app-r-md); background: color-mix(in srgb, var(--mat-sys-error-container) 45%, transparent); border: 1px solid color-mix(in srgb, var(--mat-sys-error) 27%, transparent); color: var(--mat-sys-on-surface); font-size: 14px; }
 .rows { display: flex; flex-direction: column; gap: 6px; }
 .names { display: flex; flex-direction: column; gap: 4px; }
 .strong { color: var(--mat-sys-on-surface); font-size: 14px; font-weight: 500; }
@@ -27,10 +27,10 @@
 .gap { display: block; margin-bottom: 8px; }
 .verdict { margin-top: 12px; display: flex; align-items: flex-start; gap: 8px; }
 .notes { margin: 8px 0 0; padding-left: 16px; color: var(--mat-sys-on-surface-variant); font-size: 12px; line-height: 1.7; }
-.badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--app-r-sm); font-size: 12px; font-weight: 500; }
 .badge.caution { background: var(--app-warn-container); }
 .badge.good { color: var(--app-green-ink); background: var(--app-green-container); }
 .badge.bad { color: var(--mat-sys-on-error-container); background: var(--mat-sys-error-container); }
-.row { display: grid; grid-template-columns: 160px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 16px; border: 1px solid var(--mat-sys-outline-variant); border-radius: 8px; background: var(--mat-sys-surface-container); }
+.row { display: grid; grid-template-columns: 160px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 16px; border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--app-r-sm); background: var(--mat-sys-surface-container); }
 .row.match { border-color: var(--app-green-ink); background: var(--app-green-container); }
 @container (max-width: 720px) { .row { grid-template-columns: 1fr auto; .names { grid-column: 1 / -1; } } }

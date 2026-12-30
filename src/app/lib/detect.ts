@@ -12,6 +12,8 @@ import { validateCron, describeCron, getNextRuns } from '../components/tools/cro
 import { isOnlyObjectIds, findObjectIds, decodeObjectId } from '../components/tools/mongo-helper/objectid';
 import { parseInput, frame, FORMAT_LABEL } from '../components/tools/protobuf-decoder/input';
 import { decode } from '../components/tools/protobuf-decoder/wire';
+import { base64Text } from './bytes';
+import { relative } from './values';
 
 export type Tone = 'ok' | 'warn' | 'bad' | '';
 
@@ -82,35 +84,12 @@ export function genericActions(text: string): Suggestion[] {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-export function relative(d: Date, now = Date.now()): string {
-  const diff = d.getTime() - now;
-  const abs = Math.abs(diff);
-  const units: [number, string][] = [[31_536_000_000, 'year'], [2_592_000_000, 'month'], [86_400_000, 'day'], [3_600_000, 'hour'], [60_000, 'minute'], [1000, 'second']];
-  for (const [ms, name] of units) {
-    if (abs >= ms) {
-      const n = Math.round(abs / ms);
-      const s = `${n} ${name}${n === 1 ? '' : 's'}`;
-      return diff < 0 ? `${s} ago` : `in ${s}`;
-    }
-  }
-  return 'just now';
-}
-
 const fmtLocal = (d: Date) => d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
 /** Cheap hint that text holds emails or phone numbers, to offer Data Masker. */
-const looksPersonal = (s: string) => /[\w.+-]+@[\w-]+\.[\w.]+|\+\d{1,3}[\s-]?\d[\d\s-]{6,}\d|\(?\b[2-9]\d{2}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\b[6-9]\d{9}\b/.test(s.slice(0, 200_000));
+const looksPersonal = (s: string) => /[\w.+-]+@[\w-]+\.[\w.]+|\+\d{1,3}[\s-]?\d[\d\s-]{6,}\d|\(?\b[2-9]\d{2}\)?[\s.-]\d{3}[\s.-]\d{4}\b/.test(s.slice(0, 200_000));
 
 const clip = (s: string, n = 80) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-
-function b64ToText(s: string): string | null {
-  try {
-    const norm = s.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(norm + '='.repeat((4 - (norm.length % 4)) % 4));
-    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch { return null; }
-}
 
 /** Mostly printable text (allows newlines/tabs). */
 function printable(s: string): boolean {
@@ -145,24 +124,25 @@ function jwt(text: string): Detection | null {
   const [h, p] = token.split('.');
   let header: Record<string, unknown>, payload: Record<string, unknown>;
   try {
-    header = JSON.parse(b64ToText(h) ?? '');
-    payload = JSON.parse(b64ToText(p) ?? '');
+    header = JSON.parse(base64Text(h) ?? '');
+    payload = JSON.parse(base64Text(p) ?? '');
   } catch { return null; }
 
   const preview: PreviewRow[] = [];
   let tone: Tone = '';
   let summary = `${String(header['alg'] ?? 'unknown')} · ${plural(Object.keys(payload).length, 'claim')}`;
-  if (typeof payload['exp'] === 'number') {
-    const exp = new Date(payload['exp'] * 1000);
+  const day = (v: unknown) => typeof v === 'number' && Math.abs(v) < 8.64e12;
+  if (day(payload['exp'])) {
+    const exp = new Date(+(payload['exp'] as number) * 1000);
     const expired = exp.getTime() < Date.now();
     tone = expired ? 'bad' : 'ok';
     summary += expired ? ` · expired ${relative(exp)}` : ` · expires ${relative(exp)}`;
     preview.push({ label: 'Expires', value: `${fmtLocal(exp)} (${relative(exp)})`, tone });
   } else {
-    preview.push({ label: 'Expires', value: 'No exp claim', tone: 'warn' });
+    preview.push({ label: 'Expires', value: payload['exp'] == null ? 'No exp claim' : 'Not a real date', tone: 'warn' });
   }
-  if (typeof payload['iat'] === 'number') {
-    const iat = new Date(payload['iat'] * 1000);
+  if (day(payload['iat'])) {
+    const iat = new Date(+(payload['iat'] as number) * 1000);
     preview.push({ label: 'Issued', value: `${fmtLocal(iat)} (${relative(iat)})` });
   }
   if (typeof payload['iss'] === 'string') preview.push({ label: 'Issuer', value: clip(payload['iss']), mono: true });
@@ -428,7 +408,7 @@ function base64(text: string): Detection | null {
   if (s.length < 12 || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(s)) return null;
   // Plain words / numbers / hex are not base64 worth suggesting.
   if (/^[a-z]+$/i.test(s) || /^[0-9a-f]+$/i.test(s)) return null;
-  const decoded = b64ToText(s);
+  const decoded = base64Text(s);
   if (decoded == null || !printable(decoded)) return null;
   const isJson = /^\s*[[{]/.test(decoded) && (() => { try { JSON.parse(decoded); return true; } catch { return false; } })();
   return {

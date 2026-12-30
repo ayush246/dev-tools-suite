@@ -4,6 +4,7 @@ import {
 } from 'pdf-lib';
 import { AnnotationMode } from 'pdfjs-dist';
 import { FontFace, LINE, Mark, PageItem, Source, TextMark, lineOffsets, total } from './pdf-model';
+import { jpegOrientation, loadImage, toJpeg } from '../shared/load-image';
 
 /** A form value the user typed, keyed by source + fully-qualified field name. */
 export interface FormValue { src: string; name: string; value: string | boolean }
@@ -241,7 +242,7 @@ export async function buildPdf(
 // ── Inputs: images become pages; a synthetic sample ─────────────────────────
 
 export async function imageToPdf(file: File): Promise<Uint8Array> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await loadImage(file);
   const doc = await PDFDocument.create();
   let w = bmp.width * 0.75, h = bmp.height * 0.75; // 96 dpi → points
   const max = w > h ? [842, 595] : [595, 842];
@@ -249,17 +250,11 @@ export async function imageToPdf(file: File): Promise<Uint8Array> {
   w *= k; h *= k;
   const bytes = new Uint8Array(await file.arrayBuffer());
   let img;
-  if (file.type === 'image/png') img = await doc.embedPng(bytes);
-  else if (file.type === 'image/jpeg') img = await doc.embedJpg(bytes);
-  else {
-    const c = document.createElement('canvas');
-    c.width = bmp.width; c.height = bmp.height;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(bmp, 0, 0);
-    const blob = await new Promise<Blob>(r => c.toBlob(b => r(b!), 'image/jpeg', 0.92));
-    img = await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-  }
+  // The type comes from the file's name, so a wrongly named picture falls through and is saved again below.
+  if (file.type === 'image/png') img = await doc.embedPng(bytes).catch(() => null);
+  // A PDF ignores the turn a phone writes into its photos, so those are drawn upright first.
+  else if (file.type === 'image/jpeg' && jpegOrientation(bytes) === 1) img = await doc.embedJpg(bytes).catch(() => null);
+  img ??= await doc.embedJpg(new Uint8Array(await (await toJpeg(bmp, 0.92)).arrayBuffer()));
   bmp.close();
   doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
   return doc.save();

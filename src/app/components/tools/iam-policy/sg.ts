@@ -60,7 +60,7 @@ function port(v: unknown, protocol: string): number | null {
 }
 
 type O = Record<string, unknown>;
-const list = (v: unknown): O[] => (Array.isArray(v) ? v as O[] : []);
+const list = (v: unknown): O[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') as O[] : []);
 
 function fromPermissions(group: string, dir: Rule['dir'], perms: O[]): Rule[] {
   const out: Rule[] = [];
@@ -93,7 +93,7 @@ export function rulesFromJson(v: unknown): { rules: Rule[]; groups: number } | n
     });
     return { rules, groups: new Set(rules.map(r => r.group)).size };
   }
-  const groups = Array.isArray(o['SecurityGroups']) ? list(o['SecurityGroups']) : 'IpPermissions' in o ? [o] : Array.isArray(v) && (v as O[]).every(x => 'IpProtocol' in x) ? [{ IpPermissions: v }] : null;
+  const groups = Array.isArray(o['SecurityGroups']) ? list(o['SecurityGroups']) : 'IpPermissions' in o ? [o] : Array.isArray(v) && v.length && v.every(x => x && typeof x === 'object' && 'IpProtocol' in x) ? [{ IpPermissions: v }] : null;
   if (!groups) return null;
   const rules = groups.flatMap(g => {
     const name = [g['GroupName'], g['GroupId']].filter(Boolean).join(' · ') || 'security group';
@@ -112,7 +112,7 @@ export function rulesFromLines(text: string): Rule[] | null {
   for (const l of lines) {
     const m = LINE.exec(l.replace(/[,|\t]+/g, ' '));
     if (!m) return null;
-    const protocol = proto(m[2] === 'any' ? 'all' : m[2]);
+    const protocol = proto(m[2].toLowerCase() === 'any' ? 'all' : m[2]);
     let from: number | null = null, to: number | null = null;
     if (m[3] && !/^(all|any|\*)$/i.test(m[3]) && protocol !== 'all') {
       const [a, b] = m[3].split('-').map(x => Number(x.trim()));
@@ -149,7 +149,8 @@ export function analyzeRules(rules: Rule[], groups: number): SgAnalysis {
     }
     if (isOpen(r.source)) {
       const sensitive = portServices(r.from, r.to).filter(s => s !== 'every port');
-      if (allPorts) set('high', 'Every port is open to the internet', 'All ports open to the internet', 'Allow only the ports the service listens on, from known sources.');
+      if (r.protocol.startsWith('icmp')) set('low', 'Lets anyone ping this server', 'Ping open to the internet', 'Fine for most servers. Remove it if you don\'t need ping.');
+      else if (allPorts) set('high', 'Every port is open to the internet', 'All ports open to the internet', 'Allow only the ports the service listens on, from known sources.');
       else if (sensitive.length) set('high', `${sensitive.join(', ')} open to the internet`, `${sensitive[0]} open to the internet`, /SSH|RDP/.test(sensitive.join()) ? 'Use SSM Session Manager or a VPN / bastion with your office IP instead.' : 'Databases and admin ports should only accept traffic from app security groups or private ranges.');
       else if (span >= 100) set('high', `${span + 1} ports open to the internet`, 'Wide port range open to the internet', 'Open only the specific ports needed.');
       else if (WEB.some(([p]) => r.from! <= p && r.to! >= p) && span < 2) { r.sev = 'info'; r.note = `Public ${svc || 'web'} — expected for a load balancer or CloudFront origin`; findings.push({ sev: 'info', title: 'Public web port', detail: `${where} — expected for a load balancer; app servers behind it should only accept traffic from the load balancer's security group.` }); }

@@ -3,6 +3,7 @@
  * (single message, varint length-delimited stream, or gRPC frames). Pure, browser-only.
  */
 import { tryDecode } from './wire';
+import { fromBase64, fromHex } from '../../../lib/bytes';
 export { toHex, toBase64 } from './wire';
 
 export type Format = 'hex' | 'base64' | 'array' | 'escaped' | 'text';
@@ -48,18 +49,9 @@ export function parseAs(raw: string, format: Format): Uint8Array {
   switch (format) {
     case 'hex': {
       const hex = t.replace(HEX_SEP, '');
-      if (hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error('Not valid hex — expected pairs of 0-9 / a-f.');
-      const out = new Uint8Array(hex.length / 2);
-      for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
-      return out;
+      return fromHex(hex);
     }
-    case 'base64': {
-      let s = t.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
-      s += '='.repeat((4 - s.length % 4) % 4);
-      let bin: string;
-      try { bin = atob(s); } catch { throw new Error('Not valid Base64.'); }
-      return Uint8Array.from(bin, c => c.charCodeAt(0));
-    }
+    case 'base64': return fromBase64(t);
     case 'array': {
       const inner = t.replace(/^(new\s+byte\s*\[\s*\]\s*)?[[{(]|[\]})]$/g, '');
       const parts = inner.split(/[\s,]+/).filter(Boolean);

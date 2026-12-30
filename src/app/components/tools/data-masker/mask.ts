@@ -7,6 +7,8 @@ import { detectDelimiter, parseCsv } from '../csv-to-json/csv-json';
 import { DETECTORS, DetectorId, Strategy, fieldKind, normKey, scan, wholeMatch } from './detectors';
 import { Ctx, NameSource, REDACTED, hash53, replaceValue } from './replace';
 import { setOwn } from '../../../lib/safe-keys';
+import { parseJson, toJson } from '../../../lib/json';
+import { csvCell } from '../../../lib/csv';
 
 export type Format = 'json' | 'ndjson' | 'csv' | 'text';
 export type FieldRule = Strategy | 'auto';
@@ -207,6 +209,7 @@ function walk(run: Run, v: unknown, path: string, key: string, ancestors: string
     return out;
   }
   if (typeof v === 'string' || typeof v === 'number') return leaf(run, path || '(value)', key, ancestors, siblings, v);
+  if (typeof v === 'bigint') { const r = leaf(run, path || '(value)', key, ancestors, siblings, String(v)); return typeof r === 'string' ? v : r; }
   return v;
 }
 
@@ -242,11 +245,7 @@ function writeJson(w: Writer, v: unknown, indent: string, depth: number) {
     w.plain(end + '}');
     return;
   }
-  w.plain(JSON.stringify(v) ?? 'null');
-}
-
-function csvCell(s: string, d: string) {
-  return /["\r\n]/.test(s) || s.includes(d) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  w.plain(v === undefined ? 'null' : toJson(v));
 }
 
 // ── Entry point ────────────────────────────────────────────────────────────
@@ -279,7 +278,7 @@ export function mask(input: string, o: MaskOptions): MaskResult {
 
   try {
     if (format === 'json') {
-      const value = JSON.parse(input);
+      const value = parseJson(input);
       const ind = /\n([ \t]+)\S/.exec(input)?.[1] ?? (input.trim().includes('\n') ? '  ' : '');
       writeJson(w, walk(run, value, '', '', [], []), ind, 0);
       if (/\n$/.test(input)) w.plain('\n');
@@ -287,7 +286,7 @@ export function mask(input: string, o: MaskOptions): MaskResult {
       const lines = input.split(/(\r?\n)/);
       for (const part of lines) {
         if (/^\r?\n$/.test(part) || !part.trim()) { w.plain(part); continue; }
-        writeJson(w, walk(run, JSON.parse(part), '', '', [], []), '', 0);
+        writeJson(w, walk(run, parseJson(part), '', '', [], []), '', 0);
       }
     } else if (format === 'csv') {
       delimiter = detectDelimiter(input);

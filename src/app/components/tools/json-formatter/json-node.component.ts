@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, Input, ChangeDetectionStrategy, SimpleChanges, Injectable, signal, inject } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy, ChangeDetectorRef, SimpleChanges, Injectable, effect, signal, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { toJson } from '../../../lib/json';
 
 /** Broadcast to every node: open/close all. `seq` changes on each click so repeats re-apply. */
 export interface ExpandCommand { open: boolean; seq: number; }
@@ -24,6 +25,9 @@ export class JsonViewContext {
   readonly activeHit = signal<string | null>(null);
   select(path: string, value: unknown) { this.selected.set({ path, value }); }
 }
+
+/** Rows drawn at once for a long list. Drawing thousands freezes the page. */
+const STEP = 200;
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 /** JSONPath-style path of a child: `$.user.name`, `$.items[3]`, `$["odd key"]`. */
@@ -94,6 +98,24 @@ export class JsonNodeComponent {
 
   entries: { key: string; value: unknown; index: number; isLast: boolean; line: number; path: string }[] = [];
   size = 1;
+  /** How many of the entries are on the page. */
+  limit = STEP;
+
+  constructor() {
+    const cdr = inject(ChangeDetectorRef);
+    // Next / previous can land on a row that isn't drawn yet.
+    effect(() => { if (this.reveal(this.ctx.activeHit())) cdr.markForCheck(); });
+  }
+
+  private reveal(hit: string | null): boolean {
+    if (!hit || this.entries.length <= this.limit || !hit.startsWith(this.path)) return false;
+    const i = this.entries.findIndex((e, n) => n >= this.limit && hit.startsWith(e.path) && /^($|[.[])/.test(hit.slice(e.path.length)));
+    if (i >= 0) this.limit = Math.ceil((i + 1) / STEP) * STEP;
+    return i >= 0;
+  }
+
+  /** Each click shows twice as many. */
+  more() { this.limit *= 2; }
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes['value'] || changes['line'] || changes['path']) this.computeEntries();
@@ -109,6 +131,7 @@ export class JsonNodeComponent {
   get isArr() { return Array.isArray(this.value); }
 
   private computeEntries() {
+    this.limit = STEP;
     this.size = jsonLineCount(this.value);
     if (this.value === null || typeof this.value !== 'object') { this.entries = []; return; }
     const arr = Array.isArray(this.value);
@@ -140,13 +163,13 @@ export class JsonNodeComponent {
   get valueClass() {
     if (this.value === null) return 'v-null';
     if (typeof this.value === 'boolean') return 'v-bool';
-    if (typeof this.value === 'number') return 'v-num';
+    if (typeof this.value === 'number' || typeof this.value === 'bigint') return 'v-num';
     return 'v-str';
   }
 
   async copyNode(e: MouseEvent) {
     e.stopPropagation();
-    await this.clip.copy(JSON.stringify(this.value, null, 2));
+    await this.clip.copy(toJson(this.value, 2));
   }
 
   // Detect millisecond Unix timestamps (13-digit integers, dates 2000–2100)

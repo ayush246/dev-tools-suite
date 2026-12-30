@@ -1,12 +1,12 @@
 :host { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--app-scrim); }
-.box { display: flex; flex-direction: column; width: 580px; max-width: 100%; max-height: 100%; border-radius: 16px; overflow: hidden; background: var(--app-float-bg); backdrop-filter: var(--app-blur); box-shadow: var(--app-panel-shadow); }
+.box { display: flex; flex-direction: column; width: 580px; max-width: 100%; max-height: 100%; border-radius: var(--app-r-lg); overflow: hidden; background: var(--app-float-bg); backdrop-filter: var(--app-blur); box-shadow: var(--app-panel-shadow); }
 .band { height: 6px; flex-shrink: 0; background: var(--c); }
 .bd { flex: 1; overflow: auto; padding: 16px 24px 8px; display: flex; flex-direction: column; gap: 12px; }
 .ttl { width: 100%; box-sizing: border-box; padding: 4px 0 8px; font: 500 24px/32px inherit; color: var(--mat-sys-on-surface); background: transparent; border: none; border-bottom: 2px solid var(--mat-sys-outline-variant); outline: none; }
 .ttl:focus { border-bottom-color: var(--c); }
 .ttl::placeholder { color: var(--mat-sys-on-surface-variant); }
 .cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.cat { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font: 500 12px inherit; color: var(--mat-sys-on-surface-variant); background: transparent; border: 1px solid var(--mat-sys-outline-variant); }
+.cat { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 8px; border-radius: var(--app-r-xs); cursor: pointer; font: 500 12px inherit; color: var(--mat-sys-on-surface-variant); background: transparent; border: 1px solid var(--mat-sys-outline-variant); }
 .cat i { width: 12px; height: 12px; border-radius: 999px; background: var(--cc); }
 .cat.on { color: var(--mat-sys-on-surface); border-color: var(--cc); background: color-mix(in srgb, var(--cc) 22%, transparent); }
 .line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

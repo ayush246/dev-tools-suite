@@ -1,4 +1,6 @@
 /** Flowchart data, shape geometry and text wrapping. Pure (text is measured with a canvas when there is one). */
+import { wrapWords } from '../../../lib/wrap-text';
+
 export type Shape = 'start' | 'step' | 'decision' | 'io' | 'doc' | 'db' | 'note';
 export type Colour = 'white' | 'green' | 'amber' | 'red' | 'blue' | 'purple' | 'grey';
 export type Side = 'n' | 'e' | 's' | 'w';
@@ -55,24 +57,8 @@ export function measure(s: string, size = FONT_SIZE): number {
 export function textWidth(shape: Shape, w: number): number {
   return shape === 'decision' ? w * 0.62 : shape === 'io' ? w - SKEW * 2 - 12 : shape === 'start' ? w - 32 : w - 24;
 }
-export function wrap(text: string, width: number): string[] {
-  const out: string[] = [];
-  for (const para of text.split('\n')) {
-    let line = '';
-    for (let word of para.split(/\s+/).filter(Boolean)) {
-      if (measure(line ? `${line} ${word}` : word) <= width) { line = line ? `${line} ${word}` : word; continue; }
-      if (line) out.push(line);
-      while (word.length > 1 && measure(word) > width) {
-        let k = word.length - 1;
-        while (k > 1 && measure(word.slice(0, k)) > width) k--;
-        out.push(word.slice(0, k)); word = word.slice(k);
-      }
-      line = word;
-    }
-    out.push(line);
-  }
-  return out;
-}
+export const wrap = (text: string, width: number): string[] =>
+  text.split('\n').flatMap(para => wrapWords(para.split(/\s+/).filter(Boolean), s => measure(s) <= width));
 const lineCache = new WeakMap<FNode, string[]>();
 export function linesOf(node: FNode): string[] {
   let l = lineCache.get(node);

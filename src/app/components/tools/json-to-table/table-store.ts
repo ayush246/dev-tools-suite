@@ -5,6 +5,7 @@ import {
 } from './table';
 import { setOwn } from '../../../lib/safe-keys';
 import { readText, writeText } from '../../../lib/storage';
+import { toJson } from '../../../lib/json';
 
 interface Op { label: string; undo: () => void; redo: () => void }
 
@@ -182,7 +183,7 @@ export class TableStore {
     const path = cellPath(row, col);
     const prev = getAt(this.root, path);
     const next = parseEdit(text, prev, col.type);
-    if (JSON.stringify(next) === JSON.stringify(prev)) return false;
+    if (toJson(next) === toJson(prev)) return false;
     this.setValue(path, next, `Edit ${pathString(path)}`);
     return true;
   }

@@ -3,6 +3,8 @@
  * app (see angular.json assets), so no image or text is sent anywhere.
  */
 import type { Worker as TWorker, Block } from 'tesseract.js';
+import { loadImage } from '../shared/load-image';
+import { openPdf } from '../shared/open-pdf';
 
 export type Lang = 'eng' | 'spa' | 'fra' | 'deu' | 'ita' | 'por' | 'hin';
 /** To add one: install @tesseract.js-data/<id>, list it here and add it to the assets in angular.json. */
@@ -25,43 +27,40 @@ export interface OcrResult {
   confidence: number;
 }
 
-let worker: TWorker | null = null;
-let workerLang: Lang | null = null;
-let starting: Promise<TWorker> | null = null;
+/** The engine for one language, from the moment it starts loading. */
+let current: { lang: Lang; ready: Promise<TWorker> } | null = null;
 let progressCb: ((p: number, status: string) => void) | null = null;
 
 const asset = (p: string) => new URL(p, document.baseURI).href.replace(/\/$/, '');
 
-export async function getWorker(lang: Lang, onProgress: (p: number, status: string) => void): Promise<TWorker> {
+export function getWorker(lang: Lang, onProgress: (p: number, status: string) => void): Promise<TWorker> {
   progressCb = onProgress;
-  if (worker && workerLang === lang) return worker;
-  if (starting && workerLang === lang) return starting;
-  if (worker) { const w = worker; worker = null; await w.terminate(); }
-  workerLang = lang;
-  starting = (async () => {
-    // CommonJS package: the functions sit on `default` when bundled.
-    const mod = await import('tesseract.js');
-    const { createWorker } = ((mod as unknown as { default?: typeof mod }).default ?? mod);
-    const w = await createWorker(lang === 'hin' ? ['eng', 'hin'] : [lang], 1 /* OEM.LSTM_ONLY */, {
-      workerPath: asset('tesseract/worker.min.js'),
-      corePath: asset('tesseract/core/'),
-      langPath: asset('tesseract/lang'),
-      workerBlobURL: false,
-      gzip: true,
-      logger: m => progressCb?.(m.progress ?? 0, m.status ?? ''),
-    });
-    worker = w;
-    return w;
-  })();
-  try { return await starting; } finally { starting = null; }
+  if (current?.lang === lang) return current.ready;
+  stopWorker();
+  const mine = current = { lang, ready: start(lang) };
+  // After a failure the next try starts afresh.
+  mine.ready.catch(() => { if (current === mine) current = null; });
+  return mine.ready;
 }
 
-export async function stopWorker() {
-  starting = null;
-  const w = worker;
-  worker = null;
-  workerLang = null;
-  if (w) await w.terminate();
+async function start(lang: Lang): Promise<TWorker> {
+  // CommonJS package: the functions sit on `default` when bundled.
+  const mod = await import('tesseract.js');
+  const { createWorker } = ((mod as unknown as { default?: typeof mod }).default ?? mod);
+  return createWorker(lang === 'hin' ? ['eng', 'hin'] : [lang], 1 /* OEM.LSTM_ONLY */, {
+    workerPath: asset('tesseract/worker.min.js'),
+    corePath: asset('tesseract/core/'),
+    langPath: asset('tesseract/lang'),
+    workerBlobURL: false,
+    gzip: true,
+    logger: m => progressCb?.(m.progress ?? 0, m.status ?? ''),
+  });
+}
+
+/** Also stops one that is still loading, as soon as it is up. */
+export function stopWorker() {
+  current?.ready.then(w => w.terminate()).catch(() => { /* it never started */ });
+  current = null;
 }
 
 /**
@@ -133,7 +132,7 @@ export async function recognize(w: TWorker, canvas: HTMLCanvasElement, scale: nu
 export function buildText(r: OcrResult, layout: Layout): string {
   let out = '';
   r.paras.forEach((lines, pi) => {
-    if (pi) out += layout === 'lines' ? '\n\n' : '\n\n';
+    if (pi) out += '\n\n';
     lines.forEach((line, li) => {
       if (li) {
         const prev = r.words[lines[li - 1][lines[li - 1].length - 1]];
@@ -162,12 +161,10 @@ export interface PageSrc { name: string; blob: Blob }
 
 /** Render each PDF page to a PNG at ~300 dpi (what OCR likes). */
 export async function pdfPages(f: File, onPage: (done: number, total: number) => void): Promise<PageSrc[]> {
-  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist');
-  if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-  const doc = await getDocument({ data: new Uint8Array(await f.arrayBuffer()), standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, isEvalSupported: false }).promise;
+  const doc = await openPdf(new Uint8Array(await f.arrayBuffer()));
   const out: PageSrc[] = [];
   const n = Math.min(doc.numPages, 50);
-  for (let i = 1; i <= n; i++) {
+  try { for (let i = 1; i <= n; i++) {
     const page = await doc.getPage(i);
     const base = page.getViewport({ scale: 1 });
     const scale = Math.min(300 / 72, 4000 / Math.max(base.width, base.height));
@@ -183,17 +180,8 @@ export async function pdfPages(f: File, onPage: (done: number, total: number) =>
     out.push({ name: `${f.name} · page ${i}`, blob });
     onPage(i, n);
     page.cleanup();
-  }
-  await doc.destroy();
+  } } finally { await doc.destroy(); }
   return out;
-}
-
-export async function loadImage(blob: Blob): Promise<ImageBitmap> {
-  try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
-  catch {
-    const { heicTo } = await import('heic-to/csp');
-    return heicTo({ blob, type: 'bitmap' });
-  }
 }
 
 export async function rotated(blob: Blob, quarterTurns: number): Promise<Blob> {

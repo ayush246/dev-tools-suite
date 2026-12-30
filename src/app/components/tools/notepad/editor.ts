@@ -30,9 +30,12 @@ interface GuardState { findings: DocFinding[]; decos: DecorationSet }
 
 export const guardKey = new PluginKey<GuardState>('pasteGuard');
 
+/** Hits per paragraph. Only the paragraph being typed in is a new node, so the rest is not scanned again. */
+const scanned = new WeakMap<PmNode, { allow: string; hits: Finding[] }>();
+
 /** Scan every textblock; offsets are mapped back to document positions. */
 function scanDoc(doc: PmNode, allow: ReadonlySet<string>): DocFinding[] {
-  const out: DocFinding[] = [];
+  const out: DocFinding[] = [], key = [...allow].join('\n');
   doc.descendants((block, pos) => {
     if (!block.isTextblock) return true;
     let text = '';
@@ -41,7 +44,9 @@ function scanDoc(doc: PmNode, allow: ReadonlySet<string>): DocFinding[] {
       starts.push([text.length, pos + 1 + offset]);
       text += child.isText ? child.text! : '\n';
     });
-    for (const f of scan(text, allow)) {
+    let seen = scanned.get(block);
+    if (seen?.allow !== key) scanned.set(block, seen = { allow: key, hits: scan(text, allow) });
+    for (const f of seen!.hits) {
       const toPos = (o: number) => {
         let i = starts.length - 1;
         while (i > 0 && starts[i][0] > o) i--;
@@ -221,10 +226,12 @@ export function createEditor(el: HTMLElement, content: JSONContent | null, hooks
         const fromCodeEditor = !!vscodeLang || /<pre[\s>]/i.test(html);
         if (html && !fromCodeEditor) return false; // rich text from a web page / doc → let TipTap keep the formatting
         if (!fromCodeEditor && !looksLikeCode(text)) return false;
+        const code = text.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+        if (!code) return false; // only line breaks were copied
         const lang = mapVscodeMode(vscodeLang) ?? ruleLanguage(text);
         const node = view.state.schema.nodes['codeBlock'].create(
           { language: lang, auto: !mapVscodeMode(vscodeLang) },
-          view.state.schema.text(text.replace(/\r\n/g, '\n').replace(/\n+$/, '')),
+          view.state.schema.text(code),
         );
         view.dispatch(view.state.tr.replaceSelectionWith(node).scrollIntoView());
         return true;

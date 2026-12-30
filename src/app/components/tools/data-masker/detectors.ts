@@ -2,6 +2,8 @@
  * What counts as sensitive: value patterns (with checksums where the format has one)
  * and field names. Pure functions — no Angular, no DOM — so they run under Node for tests.
  */
+import { Claimed } from '../../../lib/spans';
+import { pad2 } from '../../../lib/values';
 
 export type DetectorId =
   | 'email' | 'phone' | 'name' | 'address' | 'dob' | 'natid' | 'pan' | 'aadhaar' | 'passport' | 'gstin'
@@ -53,7 +55,7 @@ export function ibanValid(v: string): boolean {
 }
 
 /** Check digits for a country code and the rest of the number. */
-export const ibanCheck = (country: string, rest: string) => String(98 - mod97(rest + country + '00')).padStart(2, '0');
+export const ibanCheck = (country: string, rest: string) => pad2(98 - mod97(rest + country + '00'));
 
 /** Shared with the Personal Data Finder, so both tools recognise the same formats. */
 export const PATTERNS = {
@@ -191,19 +193,19 @@ const COMPILED: Scanner[] = SCANNERS.map(s => ({ ...s, re: new RegExp(s.re.sourc
 
 /** All sensitive spans in a string, non-overlapping, sorted by position. */
 export function scan(text: string, enabled: (d: DetectorId) => boolean): Hit[] {
-  const found: Hit[] = [];
+  const found = new Claimed<Hit>();
   for (const s of COMPILED) {
     if (!enabled(s.detector)) continue;
+    found.next();
     for (const m of text.matchAll(s.re)) {
       const span = m.indices![s.group ?? 0];
       if (!span) continue;
       const value = text.slice(span[0], span[1]);
       if (s.ok && !s.ok(value)) continue;
-      if (found.some(f => span[0] < f.end && span[1] > f.start)) continue;
-      found.push({ start: span[0], end: span[1], detector: s.detector });
+      if (found.free(span[0], span[1])) found.add({ start: span[0], end: span[1], detector: s.detector });
     }
   }
-  return found.sort((a, b) => a.start - b.start);
+  return found.all();
 }
 
 /** The detector whose pattern covers the whole value, if any. */

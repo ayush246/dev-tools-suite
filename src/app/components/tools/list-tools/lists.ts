@@ -1,4 +1,5 @@
 /** List cleaning and two-list matching. Pure functions, no DOM. */
+import { maxOf } from '../../../lib/values';
 
 export type CaseMode = 'none' | 'title' | 'sentence' | 'upper' | 'lower';
 export type SortMode = 'none' | 'az' | 'za' | 'num' | 'len';
@@ -27,7 +28,8 @@ export interface CleanResult {
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // 7+ digits with optional + and separators; trimmed of trailing separators afterwards.
 const PHONE = /\+?\d[\d\s().-]{6,}\d/g;
-const NUMBER = /-?\d+(?:,\d{2,3})*(?:\.\d+)?/g;
+// The dashes in 2026-12-29 are not minus signs.
+const NUMBER = /(?:(?<![\w)])-)?\d+(?:,\d{2,3})*(?:\.\d+)?/g;
 const URL_RE = /\bhttps?:\/\/[^\s<>"')\]]+/gi;
 const BULLET = /^\s*(?:[-*•·▪◦‣>]+|\(?\d{1,4}[.)\]:]|\(?[a-zA-Z][.)]|\d{1,4}\s*-)\s+/;
 
@@ -98,7 +100,7 @@ export function sortItems(items: string[], mode: SortMode): string[] {
   else if (mode === 'za') a.sort((x, y) => coll.compare(y, x));
   else if (mode === 'len') a.sort((x, y) => x.length - y.length || coll.compare(x, y));
   else {
-    const n = (s: string) => { const m = s.replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : Infinity; };
+    const n = (s: string) => { const m = s.replace(/,/g, '').match(/(?:(?<!\w)-)?\d+(\.\d+)?/); return m ? +m[0] : Infinity; };
     a.sort((x, y) => n(x) - n(y) || coll.compare(x, y));
   }
   return a;
@@ -110,7 +112,7 @@ export interface Table { rows: string[][]; cols: number }
 
 /** Pasted text → rows. Excel pastes tab-separated; CSV is detected when most lines have commas and quoting/columns are consistent. */
 export function parseTable(text: string): Table {
-  const lines = splitLines(text).filter(l => l.trim() !== '');
+  const lines = joinQuoted(splitLines(text)).filter(l => l.trim() !== '');
   if (!lines.length) return { rows: [], cols: 0 };
   const tabs = lines.filter(l => l.includes('\t')).length;
   let rows: string[][];
@@ -122,7 +124,22 @@ export function parseTable(text: string): Table {
     rows = common > 1 && widths.filter(w => w === common).length >= lines.length * 0.8 ? csv : lines.map(l => [l]);
   }
   rows = rows.map(r => r.map(c => c.trim()));
-  return { rows, cols: Math.max(...rows.map(r => r.length)) };
+  return { rows, cols: maxOf(rows, r => r.length) };
+}
+
+/** A quoted cell can hold line breaks: put its lines back together. A quote that never closes is just a quote. */
+function joinQuoted(lines: string[]): string[] {
+  const open = lines.map(l => /(?:^|[,\t])\s*"/.test(l) && l.split('"').length % 2 === 0), odd = lines.map(l => l.split('"').length % 2 === 0);
+  const out: string[] = [];
+  let close = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (open[i]) {
+      if (close <= i) { close = i + 1; while (close < lines.length && !odd[close]) close++; }
+      if (close < lines.length) { out.push(lines.slice(i, close + 1).join('\n')); i = close; continue; }
+    }
+    out.push(lines[i]);
+  }
+  return out;
 }
 
 function mode(a: number[]) {
@@ -153,7 +170,7 @@ export function looksLikeHeader(t: Table): boolean {
   if (t.rows.length < 2) return false;
   const [h, ...rest] = t.rows;
   if (h.some(c => /\d{3,}|@/.test(c))) return false;
-  const known = /^(s\.?\s*no\.?|sr\.?\s*no\.?|#|id|name|guest|email|e-?mail|phone|mobile|contact|code|sku|order|product|customer|room|booking|invoice|amount|date|city|status|employee|emp|vendor|item|qty|quantity|price|total|description)\b/i;
+  const known = /^(s\.?\s*no\.?|sr\.?\s*no\.?|#|id|name|email|e-?mail|phone|mobile|contact|code|sku|order|product|customer|booking|invoice|amount|date|city|status|employee|emp|vendor|item|qty|quantity|price|total|description)\b/i;
   if (h.some(c => known.test(c))) return true;
   return h.some((c, i) => rest.slice(0, 20).some(r => r[i] && /\d{3,}|@/.test(r[i])));
 }
@@ -253,10 +270,4 @@ function lev(a: string, b: string): number {
 
 // ── Output ──────────────────────────────────────────────────────────────────
 
-export function toCsv(rows: string[][]): string {
-  // Cells that Excel would run as a formula get a leading apostrophe; negative numbers are left alone.
-  const safe = (c: string) => (/^[=+@\t\r]|^-(?![\d.])/.test(c) ? `'${c}` : c);
-  return rows.map(r => r.map(x => { const c = safe(x); return /[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; }).join(',')).join('\r\n');
-}
-
-export const toTsv = (rows: string[][]) => rows.map(r => r.map(c => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+export { safeCsv as toCsv, tsvRows as toTsv } from '../../../lib/csv';

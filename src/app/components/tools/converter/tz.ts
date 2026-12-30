@@ -1,4 +1,5 @@
 /** Time-zone maths on top of Intl (the browser's own zone database, so DST is handled). */
+import { pad2 } from '../../../lib/values';
 
 export interface Zoned { y: number; mo: number; d: number; h: number; mi: number; wd: number }
 
@@ -42,7 +43,7 @@ export function offsetLabel(min: number): string {
   const sign = min < 0 ? '−' : '+';
   const a = Math.abs(min);
   const h = Math.floor(a / 60), m = a % 60;
-  return `UTC${sign}${h}${m ? ':' + String(m).padStart(2, '0') : ''}`;
+  return `UTC${sign}${h}${m ? ':' + pad2(m) : ''}`;
 }
 
 /** Short zone name such as IST, GST, EST or BST; '' when the browser only knows "GMT+4". */

@@ -1,4 +1,4 @@
-# 917b71ddcf069100
+# 914db8dd8dbd5c58
 # Made by scripts/icons/build.mjs. Do not edit.
 abc
 accessibility
@@ -6,6 +6,7 @@ account_balance
 account_box
 account_circle
 account_tree
+acute
 ad
 add
 add_box

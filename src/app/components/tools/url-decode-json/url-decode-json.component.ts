@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, ElementRef, ViewChild, OnDestroy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, ViewChild, inject } from '@angular/core';
 import { HandoffService } from '../../../lib/handoff.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,6 +10,7 @@ import { Analysis, Part, analyze, sampleUrl } from './url-anatomy';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { readText, writeText } from '../../../lib/storage';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { toJson } from '../../../lib/json';
 
 const VIEW_KEY = 'app.urlJson.view';
 
@@ -21,7 +22,7 @@ const VIEW_KEY = 'app.urlJson.view';
     styleUrl: './url-decode-json.component.scss',
     templateUrl: './url-decode-json.component.html'
 })
-export class UrlDecodeJsonComponent implements OnDestroy {
+export class UrlDecodeJsonComponent {
   constructor() {
     inject(HandoffService).receive('/url-json', h => this.setInput(h.text ?? ''));
   }
@@ -37,8 +38,6 @@ export class UrlDecodeJsonComponent implements OnDestroy {
   private readonly clip = injectCopy();
   readonly copied = this.clip.what;
 
-  ngOnDestroy() { }
-
   setInput(v: string) {
     this.input = v;
     this.a = v.trim() ? analyze(v) : null;
@@ -49,7 +48,7 @@ export class UrlDecodeJsonComponent implements OnDestroy {
 
   pick(p: Part | null) {
     this.sel = p;
-    this.jsonText = p ? JSON.stringify(p.json, null, 2) : '';
+    this.jsonText = p ? toJson(p.json, 2) : '';
     this.ctx.selected.set(null);
   }
 
@@ -78,10 +77,8 @@ export class UrlDecodeJsonComponent implements OnDestroy {
   }
 
   async paste() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (t) this.setInput(t);
-    } catch { this.ta?.nativeElement.focus(); }
+    const t = await this.clip.paste(this.ta?.nativeElement);
+    if (t) this.setInput(t);
   }
 
   loadSample() { this.setInput(sampleUrl()); }
@@ -94,7 +91,7 @@ export class UrlDecodeJsonComponent implements OnDestroy {
   }
 
   copyValue(v: unknown) {
-    this.copy(typeof v === 'string' ? v : JSON.stringify(v, null, 2), 'value');
+    this.copy(typeof v === 'string' ? v : toJson(v, 2), 'value');
   }
 
   selectAll(e: KeyboardEvent) {

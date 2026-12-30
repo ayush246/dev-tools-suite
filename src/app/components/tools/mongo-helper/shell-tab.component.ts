@@ -80,7 +80,8 @@ export class ShellTabComponent {
   });
 
   async paste() {
-    try { const t = await navigator.clipboard.readText(); if (t) this.st.shellText.set(t); } catch { /* permission denied: user can Ctrl+V */ }
+    const t = await this.clip.paste();
+    if (t) this.st.shellText.set(t);
   }
 
   async copy() {

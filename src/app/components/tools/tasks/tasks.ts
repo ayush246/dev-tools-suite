@@ -2,6 +2,8 @@
 
 import { takeDate } from '../../../lib/nl-date';
 import { readJson } from '../../../lib/storage';
+import { localDay } from '../../../lib/values';
+import { safeCsv } from '../../../lib/csv';
 
 export type Status = 'todo' | 'doing' | 'waiting' | 'done';
 export type Priority = 'low' | 'normal' | 'high' | 'urgent';
@@ -45,8 +47,7 @@ export const priorityRank = (p: Priority) => PRIORITIES.find(x => x.id === p)?.r
 
 // ── Dates (local calendar days) ─────────────────────────────────────────────
 
-const pad = (n: number) => String(n).padStart(2, '0');
-export const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const isoOf = (d: Date) => localDay(d);
 export const todayISO = () => isoOf(new Date());
 export function shift(iso: string, days: number) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -147,10 +148,9 @@ export function loadStore(): Store {
 }
 
 export function tasksCsv(tasks: Task[]): string {
-  const esc = (c: string) => { const v = /^[=+@\t\r]|^-(?![\d.])/.test(c) ? `'${c}` : c; return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   const head = ['ID', 'Title', 'Status', 'Priority', 'Due', 'Tags', 'Waiting on', 'Checklist', 'Description', 'Created', 'Updated'];
   const dt = (ms: number) => new Date(ms).toLocaleString('en-GB');
   const rows = tasks.map(t => [`#${t.id}`, t.title, statusLabel(t.status), t.priority, t.due, t.tags.join(' '), t.waitingOn,
     t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length}` : '', t.description, dt(t.created), dt(t.updated)]);
-  return [head, ...rows].map(r => r.map(esc).join(',')).join('\r\n');
+  return safeCsv([head, ...rows]);
 }

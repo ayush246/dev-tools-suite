@@ -4,6 +4,7 @@
  * and is never run, and the links point at reserved .example / .test domains.
  */
 import { strToU8, zipSync, Zippable } from 'fflate';
+import { fromBase64 } from '../../../lib/bytes';
 
 export interface ExampleFile { name: string; bytes: Uint8Array; about: string }
 
@@ -129,16 +130,11 @@ trailer << /Root 1 0 R >>
 %%EOF`) });
 
   // 7. A normal picture (1×1 PNG).
-  files.push({ name: 'photo.png', about: 'A normal picture', bytes: Uint8Array.from(atobBytes('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')) });
+  files.push({ name: 'photo.png', about: 'A normal picture', bytes: fromBase64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==') });
 
   // 8. A name with a hidden right-to-left character: shows as "Price_list_exe.pdf".
   files.push({ name: 'Price_list_\u202Efdp.exe', bytes: pe.slice(), about: 'A name that hides its real ending' });
   return files;
-}
-
-function atobBytes(b64: string): number[] {
-  const s = atob(b64);
-  return [...s].map(c => c.charCodeAt(0));
 }
 
 /** Sets the "encrypted" bit for one entry in both the local and central headers. */

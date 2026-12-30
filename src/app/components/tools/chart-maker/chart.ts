@@ -4,6 +4,8 @@
  */
 import { Cell, Table, date, isBlank, num, text } from '../shared/table';
 import { LOCALE } from '../../../lib/locale';
+import { ellipsis } from '../../../lib/wrap-text';
+import { pad2 } from '../../../lib/values';
 
 /** Lakh and crore only where people use them. */
 const INDIAN = /-IN$/i.test(LOCALE);
@@ -103,12 +105,7 @@ export function fmt(n: number | null, short = false): string {
 export interface Mark { x: number; y: number; w: number; h: number; tip: string }
 type Ctx = CanvasRenderingContext2D;
 const font = (c: Ctx, size: number, weight = 400) => { c.font = `${weight} ${size}px ${FONT}`; };
-export function cut(c: Ctx, s: string, max: number): string {
-  if (c.measureText(s).width <= max) return s;
-  let n = s.length;
-  while (n > 1 && c.measureText(s.slice(0, n).trimEnd() + '…').width > max) n--;
-  return s.slice(0, n).trimEnd() + '…';
-}
+export const cut = (c: Ctx, s: string, max: number) => ellipsis(s, t => c.measureText(t).width <= max);
 function ticks(lo: number, hi: number, n = 4): number[] {
   if (lo === hi) hi = lo + 1;
   const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= raw - 1e-9)!;
@@ -280,7 +277,7 @@ export function example(): Cell[][] {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let m = 4; m <= 11; m++) for (const [i, h] of H.entries()) for (const [j, c] of C.entries()) {
     const n = Math.round((40 - i * 8) * (1.5 - j * 0.3) * (0.8 + rnd() * 0.5) * (m > 8 ? 1.25 : 1));
-    out.push([`2026-${String(m).padStart(2, '0')}-15`, h, c, n, n * (32 + i * 4 + Math.round(rnd() * 6))]);
+    out.push([`2026-${pad2(m)}-15`, h, c, n, n * (32 + i * 4 + Math.round(rnd() * 6))]);
   }
   return out;
 }

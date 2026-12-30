@@ -5,6 +5,7 @@ import { CalendarStore, DayItem } from './calendar.store';
 import { WD_SHORT, offReason } from './dates';
 import { Placed, layoutDay, timeLabel, toMin } from './cal';
 import { DRAG_TYPE } from './month-view.component';
+import { pad2 } from '../../../lib/values';
 
 const PX = 48; // pixels per hour
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -24,7 +25,7 @@ export class TimeGridComponent implements AfterViewInit {
   readonly PX = PX;
   readonly Math = Math;
   readonly over = signal('');
-  readonly tz = (() => { const o = -new Date().getTimezoneOffset(); return `GMT${o >= 0 ? '+' : '−'}${Math.floor(Math.abs(o) / 60)}${Math.abs(o) % 60 ? ':' + String(Math.abs(o) % 60).padStart(2, '0') : ''}`; })();
+  readonly tz = (() => { const o = -new Date().getTimezoneOffset(); return `GMT${o >= 0 ? '+' : '−'}${Math.floor(Math.abs(o) / 60)}${Math.abs(o) % 60 ? ':' + pad2(Math.abs(o) % 60) : ''}`; })();
 
   readonly timed = computed(() => {
     const out = new Map<string, Placed<DayItem>[]>();
@@ -68,7 +69,7 @@ export class TimeGridComponent implements AfterViewInit {
 
   clickSlot(e: MouseEvent, d: string) {
     const start = this.minuteAt(e, e.currentTarget as HTMLElement, 30, PX / 4);
-    const f = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const f = (m: number) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
     this.store.newEvent(d, f(start), f(Math.min(start + 60, 1439)));
   }
 

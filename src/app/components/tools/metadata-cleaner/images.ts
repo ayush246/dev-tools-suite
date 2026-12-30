@@ -5,6 +5,7 @@
 import { unzlibSync } from 'fflate';
 import { orientationTiff, parseExif } from './exif';
 import { MetaField, MetaReport } from './meta-types';
+import { pad2 } from '../../../lib/values';
 
 const latin1 = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
 const utf8 = (b: Uint8Array) => new TextDecoder('utf-8').decode(b);
@@ -57,8 +58,22 @@ function iptcFields(b: Uint8Array, fields: MetaField[]) {
 
 interface Seg { marker: number; start: number; end: number; data: Uint8Array }
 
-/** Segments up to and including SOS; `rest` is the compressed picture data to the end of the file. */
-function jpegSegments(b: Uint8Array): { segs: Seg[]; rest: Uint8Array } | null {
+/**
+ * Where the picture that starts at `p` (its first scan) ends. Phones add more after that point: a second
+ * picture, a depth map, even a short video, and none of it shows in a viewer.
+ */
+function jpegEnd(b: Uint8Array, p: number): number {
+  while (p + 4 <= b.length) {
+    // A block with a length (scan header, or a table between two scans), then picture data up to the next marker.
+    p += 2 + ((b[p + 2] << 8) | b[p + 3]);
+    while (p + 1 < b.length && (b[p] !== 0xff || b[p + 1] === 0 || b[p + 1] === 0xff || (b[p + 1] >= 0xd0 && b[p + 1] <= 0xd7))) p++;
+    if (b[p + 1] === 0xd9) return p + 2;
+  }
+  return b.length;
+}
+
+/** Segments up to SOS; `rest` is the compressed picture data, and `extra` how many bytes follow the picture. */
+function jpegSegments(b: Uint8Array): { segs: Seg[]; rest: Uint8Array; extra: number } | null {
   if (b[0] !== 0xff || b[1] !== 0xd8) return null;
   const segs: Seg[] = [];
   let p = 2;
@@ -66,11 +81,11 @@ function jpegSegments(b: Uint8Array): { segs: Seg[]; rest: Uint8Array } | null {
     if (b[p] !== 0xff) return null;
     let m = b[p + 1];
     while (m === 0xff && p + 2 < b.length) { p++; m = b[p + 1]; }
-    if (m === 0xd9) return { segs, rest: b.subarray(p) };
+    if (m === 0xd9) return { segs, rest: b.subarray(p, p + 2), extra: 0 };
     if (m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { segs.push({ marker: m, start: p, end: p + 2, data: b.subarray(p + 2, p + 2) }); p += 2; continue; }
     const len = (b[p + 2] << 8) | b[p + 3];
     if (len < 2 || p + 2 + len > b.length) return null;
-    if (m === 0xda) return { segs, rest: b.subarray(p) };
+    if (m === 0xda) { const end = jpegEnd(b, p); return { segs, rest: b.subarray(p, end), extra: b.length - end }; }
     segs.push({ marker: m, start: p, end: p + 2 + len, data: b.subarray(p + 4, p + 2 + len) });
     p += 2 + len;
   }
@@ -100,6 +115,7 @@ export function reportJpeg(b: Uint8Array): MetaReport {
       addField(r.fields, { label: 'Camera maker details', value: 'present', risk: 'normal' });
     }
   }
+  if (parsed.extra > 64) addField(r.fields, { label: 'Extra pictures inside', value: 'present', risk: 'high', note: 'More data is stored after the picture, such as a second photo, a depth map or a short video.' });
   if (parsed.segs.some(s => s.marker === 0xe2 && asciiAt(s.data, 'ICC_PROFILE\0', 0))) r.fields.push({ label: 'Colour profile', value: 'present', risk: 'normal', keep: true, note: 'Kept so colours look the same.' });
   return r;
 }
@@ -132,7 +148,7 @@ export function cleanJpeg(b: Uint8Array): Uint8Array {
 
 interface Chunk { type: string; start: number; end: number; data: Uint8Array }
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const PNG_DROP = new Set(['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME']);
+const PNG_DROP = new Set(['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME', 'caBX']);
 
 function pngChunks(b: Uint8Array): Chunk[] | null {
   if (!PNG_SIG.every((v, i) => b[i] === v)) return null;
@@ -186,7 +202,7 @@ export function reportPng(b: Uint8Array): MetaReport {
       if (ex.gps) r.gps = ex.gps;
     } else if (c.type === 'tIME') {
       const d = c.data;
-      addField(r.fields, { label: 'Last changed', value: `${(d[0] << 8) | d[1]}-${String(d[2]).padStart(2, '0')}-${String(d[3]).padStart(2, '0')} ${String(d[4]).padStart(2, '0')}:${String(d[5]).padStart(2, '0')}`, risk: 'normal' });
+      addField(r.fields, { label: 'Last changed', value: `${(d[0] << 8) | d[1]}-${pad2(d[2])}-${pad2(d[3])} ${pad2(d[4])}:${pad2(d[5])}`, risk: 'normal' });
     }
   }
   return r;

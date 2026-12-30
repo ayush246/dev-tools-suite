@@ -2,6 +2,7 @@
  * Bug Report Builder — environment capture and output formats (Markdown, Jira wiki markup).
  */
 import { parseUa } from '../../../lib/ua';
+import { pad2 } from '../../../lib/values';
 
 export interface Report {
   title: string;
@@ -88,7 +89,7 @@ export function envFromUa(ua: string): EnvRow[] {
 
 function utcOffset(): string {
   const m = -new Date().getTimezoneOffset();
-  return `${m >= 0 ? '+' : '-'}${String(Math.floor(Math.abs(m) / 60)).padStart(2, '0')}:${String(Math.abs(m) % 60).padStart(2, '0')}`;
+  return `${m >= 0 ? '+' : '-'}${pad2(Math.floor(Math.abs(m) / 60))}:${pad2(Math.abs(m) % 60)}`;
 }
 
 export interface AttachmentRef { name: string; kind: 'image' | 'video' | 'other'; }
@@ -97,6 +98,9 @@ const steps = (r: Report) => r.steps.map(s => s.trim()).filter(Boolean);
 const headline = (r: Report) => [
   r.envName && `Environment: ${r.envName}`, r.build && `Build: ${r.build}`, r.severity && `Severity: ${r.severity}`, r.frequency && `Reproducible: ${r.frequency}`,
 ].filter(Boolean) as string[];
+
+/** Marks around a block of code, longer than any the text itself holds. */
+const fence = (s: string) => '`'.repeat(Math.max(3, ...(s.match(/`+/g) ?? []).map(x => x.length + 1)));
 
 export function toMarkdown(r: Report, env: EnvRow[], files: AttachmentRef[]): string {
   const out: string[] = [];
@@ -110,7 +114,7 @@ export function toMarkdown(r: Report, env: EnvRow[], files: AttachmentRef[]): st
   if (r.expected.trim()) out.push('### Expected result', r.expected.trim(), '');
   if (r.actual.trim()) out.push('### Actual result', r.actual.trim(), '');
   if (r.testData.trim()) out.push('### Test data', r.testData.trim(), '');
-  if (r.logs.trim()) out.push('### Logs / console', '```', r.logs.trim(), '```', '');
+  if (r.logs.trim()) out.push('### Logs / console', fence(r.logs), r.logs.trim(), fence(r.logs), '');
   if (r.includeEnv && env.length) {
     out.push('### Environment', '| | |', '|---|---|', ...env.map(e => `| ${e.label} | ${e.label === 'User agent' ? '`' + e.value + '`' : e.value.replace(/\|/g, '\\|')} |`), '');
   }

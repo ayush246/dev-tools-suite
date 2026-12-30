@@ -7,7 +7,7 @@
       <mat-menu #dl="matMenu"><button mat-menu-item (click)="save('png')"><mat-icon>image</mat-icon>PNG picture, best quality</button><button mat-menu-item (click)="save('jpg')"><mat-icon>image</mat-icon>JPG picture, smaller file</button><button mat-menu-item (click)="savePdf()"><mat-icon>picture_as_pdf</mat-icon>PDF, to print</button><button mat-menu-item (click)="saveDraft()"><mat-icon>edit_document</mat-icon>A copy to edit later</button></mat-menu>
     } @else { <button matButton (click)="draft.click()"><mat-icon>folder_open</mat-icon>Open a saved design</button> }
   </app-tool-header>
-  <input #draft type="file" hidden accept=".json" (change)="openDraft(draft)"><input #photo type="file" hidden accept="image/*" (change)="picked(photo)">
+  <input #draft type="file" hidden accept=".json" (change)="openDraft(draft)"><input #photo type="file" hidden accept="image/*,.heic,.heif" (change)="picked(photo)">
   @if (error()) { <p class="err pad" role="alert">{{ error() }}</p> }
 
   @if (!page()) {

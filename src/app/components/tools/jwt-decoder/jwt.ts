@@ -3,13 +3,15 @@
  * explains the claims, lists security findings and verifies signatures with Web Crypto.
  * Keys and secrets are only ever held in memory by the caller.
  */
+import { fromBase64, toBase64Url } from '../../../lib/bytes';
+import { parseJson, toJson } from '../../../lib/json';
 
 export class JwtError extends Error {}
 
 // ── Finding the token ────────────────────────────────────────────────────────
 
 const JWS = /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*/;
-const JWE = /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*/;
+const JWE = /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/;
 
 export interface Found { token: string; from: string | null }
 
@@ -42,8 +44,7 @@ export function b64urlToBytes(s: string): Uint8Array {
   if (/[^A-Za-z0-9_-]/.test(s.replace(/=+$/, ''))) throw new JwtError('contains characters that are not Base64url');
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
   if (b64.length % 4 === 1) throw new JwtError('has an impossible length — it may be cut off');
-  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-  return Uint8Array.from(bin, c => c.charCodeAt(0));
+  return fromBase64(b64);
 }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -54,7 +55,7 @@ function partJson(seg: string, name: string): Record<string, unknown> {
     throw new JwtError(`The ${name} ${e instanceof JwtError ? e.message : 'is not valid Base64url text'}.`);
   }
   let v: unknown;
-  try { v = JSON.parse(text); } catch { throw new JwtError(`The ${name} decodes to text, but it isn't JSON: ${text.slice(0, 80)}`); }
+  try { v = parseJson(text); } catch { throw new JwtError(`The ${name} decodes to text, but it isn't JSON: ${text.slice(0, 80)}`); }
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new JwtError(`The ${name} must be a JSON object.`);
   return v as Record<string, unknown>;
 }
@@ -144,7 +145,7 @@ export interface ClaimRow {
 }
 
 export function describeAlg(alg: unknown): string {
-  return typeof alg === 'string' ? ALG_INFO[alg] ?? 'Unknown algorithm' : 'Missing';
+  return typeof alg === 'string' ? (Object.hasOwn(ALG_INFO, alg) ? ALG_INFO[alg] : 'Unknown algorithm') : 'Missing';
 }
 
 export function relative(ms: number, now: number): string {
@@ -181,19 +182,20 @@ const fmtUtc = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, '')
 function show(v: unknown): string {
   if (typeof v === 'string') return v;
   if (Array.isArray(v) && v.every(x => typeof x === 'string')) return v.join(', ');
-  return JSON.stringify(v);
+  return toJson(v);
 }
 
 /** Time claims may be seconds (spec) or, wrongly, milliseconds. */
 export function claimMs(v: unknown): number | null {
   if (typeof v !== 'number' || !isFinite(v)) return null;
-  return v > 1e11 ? v : v * 1000;
+  const ms = v > 1e11 ? v : v * 1000;
+  return Math.abs(ms) <= 8.64e15 ? ms : null; // the last day a date can hold
 }
 
 export function claimRows(obj: Record<string, unknown>, now: number, info: Record<string, string> = CLAIMS): ClaimRow[] {
   return Object.entries(obj).map(([key, v]) => {
-    const known = key in info;
-    const row: ClaimRow = { key, label: info[key] ?? '', value: show(v), known };
+    const known = Object.hasOwn(info, key);
+    const row: ClaimRow = { key, label: known ? info[key] : '', value: show(v), known };
     if (TIME_CLAIMS.has(key)) {
       const ms = claimMs(v);
       if (ms != null) {
@@ -278,6 +280,7 @@ export async function verify(d: Decoded, keyText: string, secretIsBase64: boolea
   const bits = alg.slice(2);
 
   if (needsSecret(alg)) {
+    if (!HASH[bits]) return { ok: false, message: `Checking ${alg} signatures isn't supported here.` };
     let raw: Uint8Array;
     try { raw = secretIsBase64 ? b64urlToBytes(keyText.trim().replace(/\+/g, '-').replace(/\//g, '_')) : new TextEncoder().encode(keyText); }
     catch { return { ok: false, message: 'The secret is not valid Base64.' }; }
@@ -350,13 +353,17 @@ async function importPublicKeys(text: string, alg: string, p: AlgParams, kid: un
         if (!list.length) return { keys: [], error: `No ${p.kty} key in this set (of ${all}).` };
       }
       const keys = [];
+      let problem: unknown;
       for (const k of list) {
         const { d: _d, ...pub } = k as JsonWebKey & { kid?: string };
         void _d;
-        const key = await subtle.importKey('jwk', { ...pub, ext: true, key_ops: ['verify'] }, p.importAlg, false, ['verify']);
+        // One key of another kind must not spoil the rest of the set.
+        let key: CryptoKey;
+        try { key = await subtle.importKey('jwk', { ...pub, ext: true, key_ops: ['verify'] }, p.importAlg, false, ['verify']); } catch (e) { problem = e; continue; }
         const kidTxt = (k as { kid?: string }).kid;
         keys.push({ key, note: kidTxt ? `Key "${kidTxt}"${byKid.length ? ' (matched by kid)' : ''}` : undefined });
       }
+      if (!keys.length && problem) throw problem;
       if (!keys.length) return { keys: [], error: `No ${p.kty} key${typeof kid === 'string' ? ` with kid "${kid}"` : ''} in this set.` };
       return { keys };
     }
@@ -372,9 +379,7 @@ async function importPublicKeys(text: string, alg: string, p: AlgParams, kid: un
 }
 
 function pemBody(pem: string): Uint8Array {
-  const body = pem.replace(/-----(BEGIN|END)[^-]+-----/g, '').replace(/\s+/g, '');
-  const bin = atob(body);
-  return Uint8Array.from(bin, c => c.charCodeAt(0));
+  return fromBase64(pem.replace(/-----(BEGIN|END)[^-]+-----/g, ''));
 }
 
 // Minimal DER reading — just enough to take the public key out of an X.509 certificate.
@@ -422,10 +427,7 @@ function wrapPkcs1(pkcs1: Uint8Array): Uint8Array {
 export const SAMPLE_SECRET = 'sample-demo-secret-for-docs-only-32b';
 
 function b64url(b: Uint8Array | string): string {
-  const bytes = typeof b === 'string' ? new TextEncoder().encode(b) : b;
-  let bin = '';
-  for (const x of bytes) bin += String.fromCharCode(x);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return toBase64Url(typeof b === 'string' ? new TextEncoder().encode(b) : b);
 }
 
 /** HS256 example token, issued now and valid for an hour. */

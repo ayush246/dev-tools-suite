@@ -4,6 +4,9 @@
  */
 import * as XLSX from 'xlsx';
 import { detectDelimiter, isNum, parseCsv } from '../csv-to-json/csv-json';
+import { pad2 } from '../../../lib/values';
+import { csvCell } from '../../../lib/csv';
+import { parseJson, toJson } from '../../../lib/json';
 
 export { XLSX };
 
@@ -42,7 +45,8 @@ function view(wb: XLSX.WorkBook, name: string, i: number): SheetView {
   const cols = Math.min(width, MAX_COLS);
   const data = (ws['!data'] ?? []) as (XLSX.CellObject | undefined)[][];
   const text: string[][] = [];
-  for (let r = range.s.r; r <= range.e.r; r++) {
+  // A sheet can claim to be a million rows long; `data` ends at the last row that holds anything.
+  for (let r = range.s.r, end = Math.min(range.e.r, data.length - 1); r <= end; r++) {
     const src = data[r];
     const row = new Array<string>(cols);
     for (let c = 0; c < cols; c++) row[c] = display(src?.[range.s.c + c]);
@@ -68,15 +72,14 @@ export function cellAt(s: SheetView, row: number, col: number): XLSX.CellObject 
 export const colName = (c: number) => XLSX.utils.encode_col(c);
 export const address = (s: SheetView, row: number, col: number) => XLSX.utils.encode_cell({ r: s.r0 + row, c: s.c0 + col });
 
-const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Excel serial date → ISO text, without going through JS Date (which would shift by the local time zone). */
 function serialToIso(v: number): string {
   const p = XLSX.SSF.parse_date_code(v);
   if (!p) return String(v);
-  const time = `${pad(p.H)}:${pad(p.M)}:${pad(Math.round(p.S))}`;
+  const time = `${pad2(p.H)}:${pad2(p.M)}:${pad2(Math.round(p.S))}`;
   if (v < 1) return time;
-  const date = `${p.y}-${pad(p.m)}-${pad(p.d)}`;
+  const date = `${p.y}-${pad2(p.m)}-${pad2(p.d)}`;
   return v % 1 === 0 ? date : `${date}T${time}`;
 }
 
@@ -118,7 +121,6 @@ export const EXPORTS: { id: ExportFormat; label: string; hint: string; ext: stri
   { id: 'sql', label: 'SQL INSERT', hint: 'Typed values', ext: 'sql', mime: 'application/sql' },
 ];
 
-const csvCell = (v: string, d: string) => (v.includes(d) || /["\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 const sqlVal = (v: unknown) => v == null ? 'NULL' : typeof v === 'number' ? String(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : `'${String(v).replace(/'/g, "''")}'`;
 const sqlIdent = (s: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : `"${s.replace(/"/g, '""')}"`);
 
@@ -179,7 +181,7 @@ export function bookFromText(text: string): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const t = text.trim();
   if (/^[[{]/.test(t)) {
-    const data = JSON.parse(t);
+    const data = parseJson(t) as object;
     const sheets: [string, unknown][] = Array.isArray(data)
       ? [['Sheet1', data]]
       : Object.values(data).every(v => Array.isArray(v)) ? Object.entries(data) : [['Sheet1', [data]]];
@@ -192,12 +194,14 @@ export function bookFromText(text: string): XLSX.WorkBook {
   return wb;
 }
 
+/** Lists, objects and numbers too long for a spreadsheet go in as text. */
+const cell = (v: unknown) => (v && typeof v === 'object' ? toJson(v) : typeof v === 'bigint' ? String(v) : v);
+
 function sheetFromJson(rows: unknown[]): XLSX.WorkSheet {
-  if (rows.every(r => Array.isArray(r))) return XLSX.utils.aoa_to_sheet(rows as unknown[][]);
-  // Nested objects/arrays don't fit in a cell — store them as JSON text.
+  if (rows.every(r => Array.isArray(r))) return XLSX.utils.aoa_to_sheet((rows as unknown[][]).map(r => r.map(cell)));
   const flat = rows.map(r => (r && typeof r === 'object' && !Array.isArray(r)
-    ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]))
-    : { value: r }));
+    ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cell(v)]))
+    : { value: cell(r) }));
   return XLSX.utils.json_to_sheet(flat);
 }
 

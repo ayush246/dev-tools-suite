@@ -100,9 +100,10 @@ export function shapeFake(v: string, r: Rand): string {
   return out;
 }
 
-/** Star out letters/digits except the last `keep`. */
+/** Star out letters/digits except the last `keep`, and never less than half of them. */
 export function starAllBut(v: string, keep = 4): string {
-  let left = [...v].filter(c => /[A-Za-z0-9]/.test(c)).length - keep;
+  const n = [...v].filter(c => /[A-Za-z0-9]/.test(c)).length;
+  let left = n - Math.min(keep, Math.floor(n / 2));
   return [...v].map(c => (/[A-Za-z0-9]/.test(c) && left-- > 0 ? '*' : c)).join('');
 }
 

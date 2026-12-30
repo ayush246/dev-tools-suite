@@ -1,5 +1,5 @@
 @use '../shared/tool';
-app-file-drop textarea { max-width: 460px; resize: none; }
+app-file-drop textarea { max-width: 520px; resize: none; }
 .main { flex: 1; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .top mat-form-field { width: 200px; }
@@ -18,16 +18,16 @@ q { display: block; margin-top: 4px; font-style: italic; }
 .legend i { width: 10px; height: 10px; margin-left: 8px; border-radius: 4px; }
 i.bad { background: var(--mat-sys-error); } i.good { background: var(--app-green); }
 .topics { gap: 4px; }
-.topic { display: grid; grid-template-columns: 20px 160px 1fr 1fr; align-items: center; gap: 0; column-gap: 0; padding: 6px 8px; border: none; border-radius: 8px; cursor: pointer; text-align: left; font: inherit; font-size: 14px; color: var(--mat-sys-on-surface); background: none; }
+.topic { display: grid; grid-template-columns: 20px 160px 1fr 1fr; align-items: center; gap: 0; column-gap: 0; padding: 6px 8px; border: none; border-radius: var(--app-r-sm); cursor: pointer; text-align: left; font: inherit; font-size: 14px; color: var(--mat-sys-on-surface); background: none; }
 .topic:hover { background: var(--mat-sys-surface-container-high); }
 .topic.on { background: var(--app-pill-selected-bg); }
 .nm { padding-left: 12px; }
 .half { display: flex; align-items: center; gap: 6px; padding-left: 1px; }
 .half.left { justify-content: flex-end; padding: 0 1px 0 0; }
-.half i { height: 16px; border-radius: 0 8px 8px 0; } .half.left i { border-radius: 8px 0 0 8px; }
+.half i { height: 16px; border-radius: 0 var(--app-r-sm) var(--app-r-sm) 0; } .half.left i { border-radius: var(--app-r-sm) 0 0 var(--app-r-sm); }
 em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mat-sys-on-surface-variant); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips button { padding: 4px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12px; color: var(--mat-sys-on-surface); background: none; border: 1px solid var(--mat-sys-outline-variant); }
+.chips button { padding: 4px 12px; border-radius: var(--app-r-sm); cursor: pointer; font: inherit; font-size: 12px; color: var(--mat-sys-on-surface); background: none; border: 1px solid var(--mat-sys-outline-variant); }
 .chips button:hover, .chips button.on { border-color: var(--app-accent); }
 .chips b { font-weight: 500; color: var(--mat-sys-on-surface-variant); }
 .find { width: 230px; }

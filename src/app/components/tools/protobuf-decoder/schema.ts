@@ -67,7 +67,7 @@ export const WRAPPERS = new Set([
 
 // ── Tokenizer ────────────────────────────────────────────────────────────────
 
-interface Tok { t: string; line: number; str?: boolean }
+interface Tok { t: string; line: number }
 
 function tokenize(src: string): Tok[] {
   const out: Tok[] = [];
@@ -85,7 +85,8 @@ function tokenize(src: string): Tok[] {
     if (c === '"' || c === "'") {
       let j = i + 1, s = '';
       while (j < src.length && src[j] !== c) { if (src[j] === '\\') s += src[j++]; s += src[j++]; }
-      out.push({ t: s, line, str: true }); i = j + 1; continue;
+      // The quote stays on, so a "}" in some text is never taken for a real one.
+      out.push({ t: c + s, line }); i = j + 1; continue;
     }
     const m = /^[A-Za-z_.][\w.]*|^-?(0x[0-9a-f]+|\d+(\.\d*)?(e[+-]?\d+)?)/i.exec(src.slice(i, i + 200));
     if (m) { out.push({ t: m[0], line }); i += m[0].length; continue; }

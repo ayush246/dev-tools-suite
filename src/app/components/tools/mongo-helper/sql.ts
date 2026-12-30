@@ -96,6 +96,14 @@ class P {
     return n;
   }
 
+  /** A plain whole number, as after LIMIT. */
+  count(what: string): number {
+    const c = this.c;
+    if (c.t !== 'num' || !/^\d+$/.test(c.v)) throw new SqlError(`${what} needs a whole number${c.t === 'eof' ? '' : `, found “${c.v}”`}`);
+    this.i++;
+    return Number(c.v);
+  }
+
   /** Strip the table alias / name prefix from b.status → status. */
   col(n: string, table: string) {
     const [head, ...rest] = n.split('.');
@@ -115,8 +123,10 @@ class P {
 
   select(): Select {
     const s: Select = { type: 'select', distinct: false, items: [], table: '', groupBy: [], orderBy: [] };
-    if (this.take('TOP')) { s.limit = Number(this.c.v); this.i++; }
+    const top = () => { if (this.take('TOP')) { const par = this.take('('); s.limit = this.count('TOP'); if (par) this.need(')', '“)”'); } };
+    top();
     s.distinct = this.take('DISTINCT');
+    top();
     const rawItems: { item: Item; rawCol?: string }[] = [];
     do {
       if (this.take('*')) { rawItems.push({ item: { kind: 'star' } }); continue; }
@@ -152,10 +162,10 @@ class P {
     }
     while (this.is('LIMIT', 'OFFSET', 'FETCH')) {
       if (this.take('LIMIT')) {
-        const a = Number(this.c.v); this.i++;
-        if (this.take(',')) { s.offset = a; s.limit = Number(this.c.v); this.i++; } else s.limit = a;
-      } else if (this.take('OFFSET')) { s.offset = Number(this.c.v); this.i++; this.take('ROWS', 'ROW'); }
-      else if (this.take('FETCH')) { this.take('FIRST', 'NEXT'); s.limit = Number(this.c.v); this.i++; this.take('ROWS', 'ROW'); this.take('ONLY'); }
+        const a = this.count('LIMIT');
+        if (this.take(',')) { s.offset = a; s.limit = this.count('LIMIT'); } else s.limit = a;
+      } else if (this.take('OFFSET')) { s.offset = this.count('OFFSET'); this.take('ROWS', 'ROW'); }
+      else if (this.take('FETCH')) { this.take('FIRST', 'NEXT'); s.limit = this.count('FETCH'); this.take('ROWS', 'ROW'); this.take('ONLY'); }
     }
     this.end();
     return s;
@@ -236,7 +246,7 @@ class P {
     const c = this.c;
     if (c.t === 'str') { this.i++; return { val: this.literal(c.v) }; }
     if (c.t === 'num') { this.i++; return { val: B.num(c.v) }; }
-    if (c.t === 'op' && c.v === '-' ) { this.i++; const n = this.c; this.i++; return { val: B.num('-' + n.v) }; }
+    if (c.t === 'op' && c.v === '-' ) { this.i++; const n = this.c; if (n.t !== 'num') throw new SqlError('“-” only works in front of a number.'); this.i++; return { val: B.num('-' + n.v) }; }
     if (c.t === 'word') {
       if (c.up === 'NULL') { this.i++; return { val: B.nul() }; }
       if (c.up === 'TRUE' || c.up === 'FALSE') { this.i++; return { val: B.bool(c.up === 'TRUE') }; }
@@ -321,7 +331,7 @@ function toFilter(e: Expr, name: (o: Operand) => string): BVal {
           const ex = merged.find(m => m[0] === k);
           if (!ex) { merged.push([k, v]); continue; }
           // Merge { total: {$gte} } and { total: {$lte} } when the operators don't clash.
-          if (k !== '$and' && k !== '$or' && isOpObj(ex[1]) && isOpObj(v) && ex[1].k === 'obj' && v.k === 'obj' && !v.entries.some(x => getKey(ex[1], x[0]))) {
+          if (!k.startsWith('$') && isOpObj(ex[1]) && isOpObj(v) && ex[1].k === 'obj' && v.k === 'obj' && !v.entries.some(x => getKey(ex[1], x[0]))) {
             ex[1] = B.obj([...ex[1].entries, ...v.entries]);
             continue;
           }
@@ -366,16 +376,22 @@ export interface Options { dates: boolean }
 
 export interface Translation { plan: Plan; shell: string; java: string; notes: string[] }
 
+const whereFilter = (e?: Expr) => e ? toFilter(e, o => {
+  if ('col' in o) return o.col;
+  throw new SqlError('Aggregates (COUNT, SUM…) can\'t be used in WHERE — use HAVING.');
+}) : B.obj([]);
+
 function planSelect(s: Select, notes: string[]): Plan {
-  const filter = s.where ? toFilter(s.where, o => 'col' in o ? o.col : '?') : B.obj([]);
-  if (s.where && JSON.stringify(s.where).includes('"agg"')) throw new SqlError('Aggregates (COUNT, SUM…) can\'t be used in WHERE — use HAVING.');
+  const filter = whereFilter(s.where);
   const aggs = s.items.filter((i): i is Item & { kind: 'agg' } => i.kind === 'agg');
   const cols = s.items.filter((i): i is Item & { kind: 'col' } => i.kind === 'col');
   const star = s.items.some(i => i.kind === 'star');
-  const grouped = s.groupBy.length > 0 || aggs.length > 0 || (s.distinct && cols.length > 1);
+  if (s.distinct && star) throw new SqlError('SELECT DISTINCT * isn\'t supported — name the columns.');
+  // distinct() can't sort or limit, so those need a group.
+  const grouped = s.groupBy.length > 0 || aggs.length > 0 || (s.distinct && (cols.length > 1 || s.orderBy.length > 0 || s.limit !== undefined || !!s.offset));
 
   if (!grouped) {
-    if (s.distinct && cols.length === 1 && !s.orderBy.length && s.limit === undefined) {
+    if (s.distinct) {
       notes.push('distinct() returns a plain list of values.');
       return { kind: 'distinct', coll: s.table, field: cols[0].col, filter };
     }
@@ -414,7 +430,7 @@ function planSelect(s: Select, notes: string[]): Plan {
     return { kind: 'count', coll: s.table, filter };
   }
   const accs = new Map<string, { name: string; agg: Agg }>();
-  for (const a of aggs) accs.set(aggKey(a.agg), { name: safe(a.alias ?? aggName(a.agg)), agg: a.agg });
+  for (const a of aggs) if (!accs.has(aggKey(a.agg))) accs.set(aggKey(a.agg), { name: safe(a.alias ?? aggName(a.agg)), agg: a.agg });
   const addAgg = (a: Agg) => { const k = aggKey(a); if (!accs.has(k)) accs.set(k, { name: aggName(a), agg: a }); return accs.get(k)!.name; };
   const single = groupCols.length === 1;
   const colOut = (c: string) => safe(cols.find(x => x.col === c)?.alias ?? c);
@@ -432,7 +448,10 @@ function planSelect(s: Select, notes: string[]): Plan {
     return '?';
   };
   const having = s.having ? toFilter(s.having, nameAfterGroup) : undefined;
+  // A total that is only sorted by isn't in the result, so that sort has to come before $project.
+  const early = s.orderBy.some(o => 'agg' in o.ref && !aggs.some(x => aggKey(x.agg) === aggKey((o.ref as { agg: Agg }).agg)));
   const sortAfter = s.orderBy.map(o => {
+    if (early) return [nameAfterGroup(o.ref), o.dir] as const;
     if ('agg' in o.ref) return [accs.get(aggKey(o.ref.agg))?.name ?? addAgg(o.ref.agg), o.dir] as const;
     if ('col' in o.ref) {
       const c = o.ref.col;
@@ -449,17 +468,27 @@ function planSelect(s: Select, notes: string[]): Plan {
   const stages: BVal[] = [];
   if (s.where) stages.push(B.obj([['$match', filter]]));
   stages.push(B.obj([['$group', B.obj([['_id', groupId], ...[...accs.values()].map(a => [a.name, accumulator(a.agg)] as [string, BVal])])]]));
+  // COUNT(DISTINCT) is a list until it is counted, and that must happen before it is compared or sorted.
+  const sets = [...accs.values()].filter(a => a.agg.distinct);
+  const size = (n: string) => B.obj([['$size', B.obj([['$setDifference', B.arr([B.str('$' + n), B.arr([B.nul()])])]])]]);
+  const counted = sets.length > 0 && (!!having || early);
+  if (counted) stages.push(B.obj([['$set', B.obj(sets.map(a => [a.name, size(a.name)]))]]));
   if (having) stages.push(B.obj([['$match', having]]));
+  const order = () => {
+    if (sortAfter.length) stages.push(B.obj([['$sort', B.obj(sortAfter.map(([k, d]) => [k, B.num(d)]))]]));
+    if (s.offset) stages.push(B.obj([['$skip', B.num(s.offset)]]));
+    if (s.limit !== undefined) stages.push(B.obj([['$limit', B.num(s.limit)]]));
+  };
+  if (early) order();
   const proj: [string, BVal][] = [['_id', B.num(0)]];
   for (const c of groupCols) proj.push([colOut(c), B.str(single ? '$_id' : `$_id.${safe(c)}`)]);
-  for (const a of accs.values()) {
-    if (!aggs.some(x => aggKey(x.agg) === aggKey(a.agg))) continue; // HAVING-only helper: not selected
-    proj.push([a.name, a.agg.distinct ? B.obj([['$size', B.str('$' + a.name)]]) : B.num(1)]);
+  // Only what was selected: totals used just in HAVING or ORDER BY are left out.
+  for (const x of aggs) {
+    const from = accs.get(aggKey(x.agg))!.name, as = safe(x.alias ?? aggName(x.agg));
+    proj.push([as, x.agg.distinct && !counted ? size(from) : as === from ? B.num(1) : B.str('$' + from)]);
   }
   stages.push(B.obj([['$project', B.obj(proj)]]));
-  if (sortAfter.length) stages.push(B.obj([['$sort', B.obj(sortAfter.map(([k, d]) => [k, B.num(d)]))]]));
-  if (s.offset) stages.push(B.obj([['$skip', B.num(s.offset)]]));
-  if (s.limit !== undefined) stages.push(B.obj([['$limit', B.num(s.limit)]]));
+  if (!early) order();
   if (aggs.some(a => a.agg.fn === 'AVG')) notes.push('$avg ignores missing and non-numeric values, like SQL AVG ignores NULL.');
   return { kind: 'aggregate', coll: s.table, stages };
 }
@@ -619,7 +648,7 @@ export function translate(sql: string, opts: Options = { dates: true }): Transla
   let plan: Plan;
   if (stmt.type === 'select') plan = planSelect(stmt, notes);
   else {
-    const filter = stmt.where ? toFilter(stmt.where, o => 'col' in o ? o.col : '?') : B.obj([]);
+    const filter = whereFilter(stmt.where);
     if (!stmt.where) notes.push(`No WHERE: this ${stmt.type === 'delete' ? 'deletes' : 'updates'} EVERY document in ${stmt.table}.`);
     plan = stmt.type === 'delete' ? { kind: 'delete', coll: stmt.table, filter } : { kind: 'update', coll: stmt.table, filter, set: B.obj([['$set', B.obj(stmt.set)]]) };
   }

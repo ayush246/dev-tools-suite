@@ -13,6 +13,9 @@ import { VerdictBannerComponent } from '../link-check/verdict-banner.component';
 import { toDataURL } from 'qrcode';
 import { QR_EXAMPLES, classifyQr } from './qr-content';
 import { Point, decodeQr } from './qr-decode';
+import { injectCopy } from '../../../lib/clipboard.service';
+import { loadImage, toJpeg } from '../shared/load-image';
+import { pause } from '../../../lib/platform';
 
 type Status = 'idle' | 'reading' | 'found' | 'none' | 'error';
 
@@ -39,7 +42,8 @@ export class QrCheckComponent implements OnDestroy {
   readonly camera = signal(false);
   readonly camError = signal('');
   readonly revealed = signal<Set<number>>(new Set());
-  readonly copied = signal(false);
+  private readonly clip = injectCopy();
+  readonly copied = this.clip.what;
   readonly manual = signal(false);
 
   private stream: MediaStream | null = null;
@@ -122,22 +126,19 @@ export class QrCheckComponent implements OnDestroy {
   constructor() { inject(HandoffService).receive('/qr-check', h => { if (h.file) void this.readFile(h.file); }); }
 
   async readFile(f: File): Promise<void> {
-    if (!f.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name)) {
+    if (!f.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp|avif|hei[cf])$/i.test(f.name)) {
       this.fail('That isn\'t a picture. Use a photo or screenshot of the QR code.');
-      return;
-    }
-    if (/heic|heif/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) {
-      this.fail('iPhone HEIC photos can\'t be read here. Convert it to JPG with Image Compressor (in Tools), or take a screenshot of it.');
       return;
     }
     this.stopCamera();
     this.status.set('reading');
     this.setUrl(URL.createObjectURL(f));
     try {
-      const bmp = await createImageBitmap(f);
+      const bmp = await loadImage(f);
+      if (/\.hei[cf]$/i.test(f.name) || /hei[cf]/i.test(f.type)) this.setUrl(URL.createObjectURL(await toJpeg(bmp))); // the browser can't show the original
       this.image.set({ url: this.objectUrl, w: bmp.width, h: bmp.height });
       // Let the "Reading…" state paint before the (synchronous) decode.
-      await new Promise(r => setTimeout(r, 30));
+      await pause(30);
       this.show(decodeQr(bmp, bmp.width, bmp.height));
       bmp.close();
     } catch {
@@ -218,7 +219,7 @@ export class QrCheckComponent implements OnDestroy {
     this.corners.set(null);
     this.status.set('idle');
     this.camera.set(true);
-    await new Promise(r => setTimeout(r));
+    await pause();
     const v = this.video()?.nativeElement;
     if (!v) { this.stopCamera(); return; }
     v.srcObject = this.stream;
@@ -268,7 +269,7 @@ export class QrCheckComponent implements OnDestroy {
     return this.result()?.kind === 'wifi' && !this.revealed().size ? d.replace(/P:((?:\\.|[^;])*)/, 'P:••••••••') : d;
   }
   copy(): void {
-    navigator.clipboard?.writeText(this.decoded()).then(() => { this.copied.set(true); setTimeout(() => this.copied.set(false), 1200); }).catch(() => {});
+    void this.clip.copy(this.decoded());
   }
 
   ngOnDestroy(): void { this.stopCamera(); this.setUrl(''); }

@@ -1,9 +1,9 @@
-<div class="start">
+<div class="start" appLiquid>
   <button matIconButton type="button" (click)="nav.toggleTree()" [attr.aria-expanded]="nav.treeOpen()" aria-controls="app-tree"
           aria-label="Navigation" [matTooltip]="nav.treeOpen() ? 'Hide navigation' : 'Show navigation'"><mat-icon>menu</mat-icon></button>
   <a class="home" routerLink="/" aria-label="DevTools Suite, home"><app-logo /></a>
 </div>
-<button class="find" type="button" (click)="nav.toggle()" [attr.aria-expanded]="nav.panelOpen()" aria-haspopup="dialog" aria-label="Search tools">
+<button class="find" appLiquid type="button" (click)="nav.toggle()" [attr.aria-expanded]="nav.panelOpen()" aria-haspopup="dialog" aria-label="Search tools">
   <mat-icon class="ic-18">search</mat-icon><span>Search tools</span><kbd>{{ nav.shortcut }}</kbd>
 </button>
-<div class="end"><app-privacy-badge /><app-theme-button /></div>
+<div class="end" appLiquid><app-privacy-badge /><app-theme-button /></div>

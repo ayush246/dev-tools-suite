@@ -1,4 +1,5 @@
 /** Color codes, palettes and contrast. Everything works on plain sRGB colors with parts from 0 to 255. */
+import { hex2 } from '../../../lib/bytes';
 export type Rgb = [number, number, number];
 
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
@@ -27,7 +28,7 @@ export function parse(input: string): Rgb | null {
   }
 }
 
-export const hex = (c: Rgb) => '#' + c.map(x => x.toString(16).padStart(2, '0')).join('');
+export const hex = (c: Rgb) => '#' + c.map(hex2).join('');
 
 function fromHsl(h: number, s: number, l: number): Rgb {
   const a = s * Math.min(l, 1 - l), f = (n: number) => { const k = (((n + h / 30) % 12) + 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };

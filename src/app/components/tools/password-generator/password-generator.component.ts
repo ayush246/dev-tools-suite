@@ -8,6 +8,7 @@ import { MatSliderModule } from '@angular/material/slider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { injectCopy } from '../../../lib/clipboard.service';
+import { below } from '../random-picker/random';
 
 const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const LOWER = 'abcdefghijklmnopqrstuvwxyz';
@@ -89,9 +90,11 @@ export class PasswordGeneratorComponent {
   }
 
   private genOne(cs: string): string {
-    const arr = new Uint32Array(this.length);
-    crypto.getRandomValues(arr);
-    return Array.from(arr, n => cs[n % cs.length]).join('');
+    const make = () => Array.from({ length: this.length }, () => cs[below(cs.length)]).join('');
+    // Every kind that is switched on must appear. Drawing again keeps all the allowed passwords equally likely.
+    const kinds = [UPPER, LOWER, DIGITS, SYMBOLS].map(k => [...k].filter(c => cs.includes(c))).filter(k => k.length);
+    for (let i = 0; i < 1000; i++) { const p = make(); if (kinds.every(k => k.some(c => p.includes(c)))) return p; }
+    return make();
   }
 
   toggleOpt(key: string) { this.charFlags[key] = !this.charFlags[key]; this.generate(); }
