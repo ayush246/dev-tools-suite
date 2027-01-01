@@ -19,9 +19,13 @@ export class FileDropComponent {
   readonly accept = input('');
   readonly busy = input(false);
   readonly error = input('');
+  /** Take several files at once, and give them out through `files`. */
+  readonly multiple = input(false);
   readonly file = output<File>();
+  readonly files = output<File[]>();
   readonly over = signal(false);
 
-  picked(el: HTMLInputElement) { const f = el.files?.[0]; el.value = ''; if (f) this.file.emit(f); }
-  drop(e: DragEvent) { e.preventDefault(); e.stopPropagation(); this.over.set(false); const f = e.dataTransfer?.files[0]; if (f && !this.busy()) this.file.emit(f); }
+  picked(el: HTMLInputElement) { const f = [...(el.files ?? [])]; el.value = ''; this.give(f); }
+  drop(e: DragEvent) { e.preventDefault(); e.stopPropagation(); this.over.set(false); if (!this.busy()) this.give([...(e.dataTransfer?.files ?? [])]); }
+  private give(f: File[]) { if (!f.length) return; if (this.multiple()) this.files.emit(f); else this.file.emit(f[0]); }
 }

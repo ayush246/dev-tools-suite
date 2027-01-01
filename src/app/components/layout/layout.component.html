@@ -2,7 +2,7 @@
 <div class="body">
   @if (nav.treeOpen()) {
     @if (!nav.wide()) { <div class="scrim" (click)="nav.closeDrawer()"></div> }
-    <app-side-nav [class.drawer]="!nav.wide()" [path]="currentPath" />
+    <app-side-nav [class.drawer]="!nav.wide()" [path]="page" />
   }
 
   <!-- ── Main — keep-alive: tools mount on first visit, only the visible one is change-detected ── -->
@@ -16,7 +16,7 @@
       <div class="loading">Loading…</div>
     } @else if (failedPath === currentPath) {
       <div class="loading failed" role="alert">
-        <b>This tool didn't open</b>
+        <b>This page didn't open</b>
         <span>Your connection may have dropped, or the tools were just updated.</span>
         <button matButton="filled" (click)="reload()"><mat-icon>refresh</mat-icon>Try again</button>
         <button matButton (click)="go('/')">Back to all tools</button>

@@ -1,0 +1,14 @@
+@use '../shared/tool';
+.side .card { gap: 12px; } .main { max-width: 800px; }
+.mono { font-family: var(--app-mono); }
+.key { display: flex; align-items: center; gap: 4px; } .key .f { flex: 1; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.now { align-items: center; gap: 8px; padding: 24px 16px; text-align: center; }
+.code { font: 500 56px/64px var(--app-mono); font-variant-numeric: tabular-nums; }
+.time { width: min(320px, 100%); height: 6px; border-radius: 999px; overflow: hidden; background: var(--mat-sys-surface-container-highest); }
+.time i { display: block; height: 100%; border-radius: inherit; background: var(--app-accent); transition: width 250ms linear; } .time i.soon { background: var(--app-warn); }
+.tile b { font-family: var(--app-mono); font-weight: 500; }
+.check { max-width: 280px; }
+.add { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; } .add img { width: 160px; height: 160px; border-radius: var(--app-r-sm); } .add > div { flex: 1; min-width: 200px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 20px; }
+.empty { align-items: center; justify-content: center; min-height: 280px; } .empty mat-icon { color: var(--mat-sys-outline); }
+@container (max-width: 560px) { .code { font-size: 40px; line-height: 48px; } }

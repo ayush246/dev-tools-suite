@@ -11,6 +11,7 @@
     "start": "ng serve --port 5173",
     "build": "ng build",
     "test": "ng test",
+    "docs:pictures": "node --no-warnings scripts/docs/pictures.mjs",
     "watch": "ng build --watch --configuration development",
     "serve:prod": "node server.js"
   },
@@ -62,6 +63,7 @@
     "lowlight": "^3.3.0",
     "mediabunny": "^1.66.8",
     "onnxruntime-web": "1.31.1",
+    "openpgp": "^6.4.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
     "prettier": "^3.10.3",

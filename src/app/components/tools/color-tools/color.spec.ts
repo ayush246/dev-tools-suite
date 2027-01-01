@@ -1,3 +1,4 @@
+import { blend, css } from './gradient';
 import { Rgb, codes, contrast, fromOklch, hex, mainColors, oklch, palettes, parse, readable } from './color';
 
 describe('Color Tools', () => {
@@ -35,5 +36,19 @@ describe('Color Tools', () => {
     expect(m.length).toBe(2);
     expect(m[0].share).toBeCloseTo(2 / 3, 5);
     expect(hex(m[1].color)).toBe('#0a0afa');
+  });
+});
+
+describe('gradients', () => {
+  const stops = [{ color: [255, 0, 0] as [number, number, number], at: 100 }, { color: [0, 0, 255] as [number, number, number], at: 0 }];
+  it('are written in order', () => {
+    expect(css({ kind: 'linear', angle: 90, stops, vivid: false })).toBe('linear-gradient(90deg, #0000ff 0%, #ff0000 100%)');
+    expect(css({ kind: 'radial', angle: 90, stops, vivid: false })).toBe('radial-gradient(circle, #0000ff 0%, #ff0000 100%)');
+    expect(css({ kind: 'conic', angle: 45, stops, vivid: true })).toMatch(/^conic-gradient\(from 45deg, #0000ff 0%, #[0-9a-f]{6} 25%, /);
+  });
+  it('blend from one color to the other', () => {
+    for (const [t, want] of [[0, [0, 0, 255]], [1, [255, 0, 0]]] as const) blend([0, 0, 255], [255, 0, 0], t).forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThan(3));
+    const middle = blend([255, 255, 255], [0, 0, 255], 0.5);
+    expect(middle[2]).toBeGreaterThan(middle[0]);
   });
 });

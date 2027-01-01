@@ -36,7 +36,7 @@ packages to `dist/3rdpartylicenses.txt`.
 | iPhone photos (HEIC) | [heic-to](https://github.com/hoppergee/heic-to), which contains [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) | LGPL 3.0 |
 | Text from images | [Tesseract.js](https://github.com/naptha/tesseract.js) and [its engine](https://github.com/naptha/tesseract.js-core) | Apache 2.0 |
 | | [Tesseract language data](https://github.com/tesseract-ocr/tessdata_best): English, Spanish, French, German, Italian, Portuguese, Hindi | Apache 2.0 |
-| Reading and writing video | [Mediabunny](https://github.com/Vanilagy/mediabunny) and its MP3 encoder, both unmodified | MPL 2.0 |
+| Reading and writing video and sound | [Mediabunny](https://github.com/Vanilagy/mediabunny) and its MP3 encoder, both unmodified | MPL 2.0 |
 | MP3 sound | [LAME](https://lame.sourceforge.io), inside the MP3 encoder | LGPL |
 | GIFs | [gifenc](https://github.com/mattdesl/gifenc) | MIT |
 | Length of screen recordings | [fix-webm-duration](https://github.com/yusitnikov/fix-webm-duration) | MIT |
@@ -53,6 +53,7 @@ packages to `dist/3rdpartylicenses.txt`.
 | | [highlight.js](https://github.com/highlightjs/highlight.js) | BSD 3-Clause |
 | Spelling and grammar | [Harper](https://github.com/Automattic/harper) | Apache 2.0 |
 | Tidying code | [Prettier](https://github.com/prettier/prettier), [sql-formatter](https://github.com/sql-formatter-org/sql-formatter) | MIT |
+| PGP keys and messages | [OpenPGP.js](https://github.com/openpgpjs/openpgpjs), unmodified | LGPL 3.0 or later |
 | YAML | [yaml](https://github.com/eemeli/yaml) | ISC |
 | Made-up names and addresses | [Faker](https://github.com/faker-js/faker) | MIT |
 | Arranging flowcharts | [dagre](https://github.com/dagrejs/dagre) | MIT |

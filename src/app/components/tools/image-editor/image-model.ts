@@ -256,7 +256,10 @@ export function cropped(src: HTMLCanvasElement, b: Box) {
   c.getContext('2d')!.drawImage(src, -Math.round(b[0]), -Math.round(b[1]));
   return c;
 }
-/** Downscaling halves in steps so big reductions stay sharp. */
+/**
+ * Downscaling halves in steps so big reductions stay sharp. Enlarging doubles in steps and brings the edges
+ * out again after each one, which looks clearer than one big stretch. It can't add detail that isn't there.
+ */
 export function resized(src: HTMLCanvasElement, w: number, h: number) {
   let cur: HTMLCanvasElement = src;
   while (cur.width / 2 >= w && cur.height / 2 >= h) {
@@ -264,9 +267,34 @@ export function resized(src: HTMLCanvasElement, w: number, h: number) {
     x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, half.width, half.height);
     cur = half;
   }
+  while (cur.width < w && cur.height < h) {
+    const k = Math.min(2, Math.max(w / cur.width, h / cur.height)), c = canvas(Math.min(w, cur.width * k), Math.min(h, cur.height * k)), x = c.getContext('2d')!;
+    x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, c.width, c.height);
+    if (k > 1.2) sharpen(c, 0.35 * (k - 1));
+    cur = c;
+  }
+  if (cur !== src && cur.width === w && cur.height === h) return cur;
   const c = canvas(w, h), x = c.getContext('2d')!;
   x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, c.width, c.height);
   return c;
+}
+/** Every dot moves away from the average of its neighbours. Done in strips, so a big picture needs little extra memory. */
+function sharpen(c: HTMLCanvasElement, amount: number) {
+  const x = c.getContext('2d')!, W = c.width, H = c.height, STRIP = 256;
+  // The row above each strip as it was before it was changed.
+  let above: Uint8ClampedArray | null = null;
+  for (let top = 0; top < H; top += STRIP) {
+    const rows = Math.min(STRIP, H - top), more = Math.min(1, H - top - rows), img = x.getImageData(0, top, W, rows + more), from = new Uint8ClampedArray(img.data), to = img.data, line = W * 4;
+    for (let y = 0; y < rows; y++) for (let i = 0; i < W; i++) {
+      const p = y * line + i * 4, l = i ? p - 4 : p, r = i < W - 1 ? p + 4 : p, d = y + 1 < rows + more ? p + line : p;
+      for (let k = 0; k < 3; k++) {
+        const up = y ? from[p - line + k] : above ? above[i * 4 + k] : from[p + k];
+        to[p + k] = from[p + k] + amount * (4 * from[p + k] - from[l + k] - from[r + k] - from[d + k] - up);
+      }
+    }
+    above = from.slice((rows - 1) * line, rows * line);
+    x.putImageData(img, 0, top, 0, 0, W, rows);
+  }
 }
 
 /** A made-up order screen with personal-looking (synthetic) details, for trying the tools. */

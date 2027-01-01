@@ -55,7 +55,7 @@
       <mat-slide-toggle [checked]="masked()" (change)="masked.set($event.checked)" matTooltip="Hides emails, phone numbers, cards, IDs, passwords and keys, here and in copies. It can't recognise names.">Hide personal data</mat-slide-toggle>
       <button matButton [matMenuTriggerFor]="opts"><mat-icon>tune</mat-icon>Options</button>
       <mat-menu #opts>
-        <button mat-menu-item (click)="zone.set(zone() === 'IST' ? 'UTC' : 'IST')"><mat-icon>schedule</mat-icon>Show times in {{ zone() === 'IST' ? 'UTC' : 'IST' }}</button>
+        <button mat-menu-item (click)="zone.set(zone() === 'UTC' ? 'local' : 'UTC')"><mat-icon>schedule</mat-icon>Show times in {{ zone() === 'UTC' ? 'your time zone' : 'UTC' }}</button>
         @if (healthCount()) { <button mat-menu-item (click)="health.set(!health())"><mat-icon>{{ health() ? 'visibility_off' : 'visibility' }}</mat-icon>{{ health() ? 'Hide' : 'Show' }} automatic health checks ({{ healthCount() }})</button> }
       </mat-menu>
     </div>
@@ -68,7 +68,7 @@
         <div class="scroll">
           <div class="verdict" [class.good]="!found()">
             <mat-icon class="ic-24">{{ found() ? 'error' : 'check_circle' }}</mat-icon>
-            <div><b>{{ verdict() }}</b><span>@if (span(); as s) { These logs cover {{ between(s.lo, s.hi) }} ({{ zone() }}). }@if (!found()) { The "Last 100 lines" file covers only a short time. The full bundle goes further back. }</span></div>
+            <div><b>{{ verdict() }}</b><span>@if (span(); as s) { These logs cover {{ between(s.lo, s.hi) }} ({{ zoneName() }}). }@if (!found()) { The "Last 100 lines" file covers only a short time. The full bundle goes further back. }</span></div>
           </div>
           @for (o of outages(); track o.key) {
             <article class="card outage">
@@ -216,7 +216,7 @@
             <div class="times">
               <label>From <input type="datetime-local" step="1" [value]="toInput(from())" (change)="from.set(fromInput($any($event.target).value))" /></label>
               <label>To <input type="datetime-local" step="1" [value]="toInput(to())" (change)="to.set(fromInput($any($event.target).value))" /></label>
-              <span class="muted">{{ zone() }}</span>
+              <span class="muted">{{ zoneName() }}</span>
             </div>
           }
         </div>
@@ -229,7 +229,7 @@
         } @else { <div class="none"><mat-icon class="ic-40">search_off</mat-icon>Nothing matches these filters.</div> }
         @if (selected(); as e) {
           <section class="detail">
-            <div class="ch"><b>{{ KIND_LABEL[e.kind] }}</b><span class="muted">{{ time(e.time) }} {{ zone() }} · {{ fileName(e.file) }}, line {{ e.line }}{{ sources().length > 1 ? ' · ' + e.file.source : '' }}</span><span class="sp"></span>
+            <div class="ch"><b>{{ KIND_LABEL[e.kind] }}</b><span class="muted">{{ time(e.time) }} {{ zoneName() }} · {{ fileName(e.file) }}, line {{ e.line }}{{ sources().length > 1 ? ' · ' + e.file.source : '' }}</span><span class="sp"></span>
               @if (linked(); as l) { <button matButton="outlined" (click)="follow(l.id)" [matTooltip]="'Everything logged with the ID ' + safe(l.id)"><mat-icon>route</mat-icon>Follow this request ({{ l.count }})</button> }
               <button matButton (click)="around(e)" matTooltip="All logs, 2 minutes before and after"><mat-icon>schedule</mat-icon>Show what happened around it</button>
               @if (isJava(e)) { <button matButton (click)="openTrace(e)"><mat-icon>layers</mat-icon>Stack Trace Reader</button> }

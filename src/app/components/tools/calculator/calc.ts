@@ -62,3 +62,42 @@ export function age(from: string, to: string) {
   if (years && addMonths(from, years * 12) === to) next = to;
   return { years, months, days, total: days2(from, to), until: days2(to, next), next };
 }
+
+export type Per = 'hour' | 'day' | 'week' | 'month' | 'year';
+/** The same pay by the hour, day, week, month and year. `weeks` is how many weeks of the year are paid. */
+export function wage(pay: number | null, per: Per, hours: number | null, days: number | null, weeks: number | null): Record<Per, number> | null {
+  if (pay === null || pay < 0 || !hours || hours < 0 || hours > 168 || !days || days < 0 || days > 7 || !weeks || weeks < 0 || weeks > 53) return null;
+  const inYear: Record<Per, number> = { hour: hours * weeks, day: days * weeks, week: weeks, month: 12, year: 1 }, year = pay * inYear[per];
+  return { hour: cents(year / inYear.hour), day: cents(year / inYear.day), week: cents(year / inYear.week), month: cents(year / 12), year: cents(year) };
+}
+
+export interface SavingYear { year: number; paid: number; interest: number; total: number }
+/** Money that earns interest on its interest. `times`: how often a year interest is added. What is added each month goes in at the end of it. */
+export function grow(start: number | null, monthly: number | null, rate: number | null, years: number | null, times: number): { total: number; paid: number; interest: number; years: SavingYear[] } | null {
+  const first = start ?? 0, add = monthly ?? 0;
+  if ((start === null && monthly === null) || first < 0 || add < 0 || rate === null || rate < 0 || rate > 1000 || !years || years < 0 || years > 100) return null;
+  const k = (1 + rate / 100 / times) ** (times / 12), out: SavingYear[] = [], months = Math.round(years * 12);
+  let total = first, paid = first;
+  for (let m = 1; m <= months; m++) {
+    total = total * k + add; paid += add;
+    if (m % 12 === 0 || m === months) out.push({ year: Math.ceil(m / 12), paid: cents(paid), interest: cents(total - paid), total: cents(total) });
+  }
+  return months ? { total: cents(total), paid: cents(paid), interest: cents(total - paid), years: out } : null;
+}
+
+/** Body mass index for adults, by the limits of the World Health Organization. `from` and `to` are the weights, in kg, that fall in the healthy range. */
+export function bmi(kg: number | null, cm: number | null) {
+  if (!kg || !cm || kg < 2 || kg > 700 || cm < 40 || cm > 280) return null;
+  const m2 = (cm / 100) ** 2, value = kg / m2;
+  return { value, range: value < 18.5 ? 'Underweight' : value < 25 ? 'Healthy weight' : value < 30 ? 'Overweight' : 'Obesity', from: 18.5 * m2, to: 24.9 * m2 };
+}
+
+/** The shape of a picture in the smallest whole numbers, or as 2.39:1 when those would be large. */
+export function shape(w: number | null, h: number | null): string | null {
+  if (!w || !h || w < 0 || h < 0) return null;
+  let a = w, b = h;
+  if (Number.isInteger(w) && Number.isInteger(h)) { while (b) [a, b] = [b, a % b]; if (w / a <= 50 && h / a <= 50) return `${w / a}:${h / a}`; }
+  return w >= h ? `${+(w / h).toFixed(2)}:1` : `1:${+(h / w).toFixed(2)}`;
+}
+/** The other side of a picture with the same shape. */
+export const sameShape = (w: number | null, h: number | null, known: number | null, which: 'w' | 'h') => (!w || !h || !known || w < 0 || h < 0 || known < 0 ? null : which === 'w' ? (known * h) / w : (known * w) / h);

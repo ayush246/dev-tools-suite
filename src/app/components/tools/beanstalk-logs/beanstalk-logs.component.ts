@@ -30,10 +30,13 @@ import { pause } from '../../../lib/platform';
 import { pad2 } from '../../../lib/values';
 
 type View = 'problems' | 'requests' | 'deployments' | 'lines';
-type Zone = 'IST' | 'UTC';
+type Zone = 'local' | 'UTC';
 type Show = 'all' | 'error' | 'warn' | 'nodebug';
 
-const OFFSET: Record<Zone, number> = { IST: 330 * 60_000, UTC: 0 };
+/** How far the chosen zone is from UTC at that moment (it changes with summer time). */
+const offset = (t: number, zone: Zone) => zone === 'UTC' ? 0 : -new Date(t).getTimezoneOffset() * 60_000;
+/** Short name of this device's time zone, such as ET or GMT+8. */
+const LOCAL_ZONE = new Intl.DateTimeFormat(LOCALE, { timeZoneName: 'shortGeneric' }).formatToParts().find(p => p.type === 'timeZoneName')?.value ?? 'local time';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString(LOCALE)} ${n === 1 ? one : many}`;
 
@@ -66,7 +69,8 @@ export class BeanstalkLogsComponent {
   readonly paste = signal('');
 
   readonly view = signal<View>('problems');
-  readonly zone = signal<Zone>('IST');
+  readonly zone = signal<Zone>('local');
+  readonly zoneName = computed(() => this.zone() === 'UTC' ? 'UTC' : LOCAL_ZONE);
   readonly masked = signal(true);
   readonly health = signal(false);
   readonly source = signal('');
@@ -281,7 +285,7 @@ export class BeanstalkLogsComponent {
 
   time(t: number | null, seconds = true): string {
     if (t === null) return 'no time';
-    const d = new Date(t + OFFSET[this.zone()]);
+    const d = new Date(t + offset(t, this.zone()));
     return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}${seconds ? ':' + pad2(d.getUTCSeconds()) : ''}`;
   }
   took(d: Deployment): string {
@@ -354,10 +358,10 @@ export class BeanstalkLogsComponent {
   readonly trackId = (_: number, e: Entry) => e.id;
 
   /** datetime-local value in the chosen time zone, and back. */
-  toInput(t: number | null): string { return t === null ? '' : new Date(t + OFFSET[this.zone()]).toISOString().slice(0, 19); }
+  toInput(t: number | null): string { return t === null ? '' : new Date(t + offset(t, this.zone())).toISOString().slice(0, 19); }
   fromInput(v: string): number | null {
     const t = v ? Date.parse(v + 'Z') : NaN;
-    return Number.isNaN(t) ? null : t - OFFSET[this.zone()];
+    return Number.isNaN(t) ? null : t - offset(t - offset(t, this.zone()), this.zone());
   }
 
   // ── Output ───────────────────────────────────────────────────────────────
@@ -370,13 +374,13 @@ export class BeanstalkLogsComponent {
 
   copyProblem(p: Problem) {
     const e = p.entries[0];
-    this.copy([`${p.title} (${plural(p.entries.length, 'time')})`, `When: ${this.when(p)} ${this.zone()}`, `Log: ${this.fileName(e.file)}`,
+    this.copy([`${p.title} (${plural(p.entries.length, 'time')})`, `When: ${this.when(p)} ${this.zoneName()}`, `Log: ${this.fileName(e.file)}`,
       ...(p.advice ? [`What it means: ${p.advice.meaning}`, `What to do: ${p.advice.fix}`] : []), '', e.raw.slice(0, 20_000)].join('\n'), 'Copied');
   }
 
   copyOutage(o: Outage) {
     const a = o.cause?.advice;
-    this.copy([this.outageTitle(o), `When: ${this.between(o.start, o.recovered ?? o.end)} ${this.zone()}`,
+    this.copy([this.outageTitle(o), `When: ${this.between(o.start, o.recovered ?? o.end)} ${this.zoneName()}`,
       ...(o.failed ? [`Failed requests: ${o.failed}`] : []),
       ...(o.cause ? [`${o.sure ? 'Likely cause' : 'Possible cause'}: ${o.cause.title}`] : []),
       ...(a ? [`What it means: ${a.meaning}`, `What to do: ${a.fix}`] : []),

@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { toolAt } from '../../lib/tools';
 
 /**
- * The header at the top of every tool: icon, name, subtitle and (projected) actions on the right.
+ * The header at the top of every tool: icon, name, subtitle, a link to the tool's guide, and (projected) actions on the right.
  * The name and icon come from lib/tools.ts.
  *
  *   <app-tool-header tool="/base64-converter" subtitle="Encode or decode…">
@@ -19,7 +22,7 @@ import { toolAt } from '../../lib/tools';
  */
 @Component({
   selector: 'app-tool-header',
-  imports: [MatIconModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   styleUrl: './tool-header.component.scss',

@@ -11,8 +11,9 @@ import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 import { FileDropComponent } from '../shared/file-drop.component';
 import * as c from './color';
+import * as gr from './gradient';
 
-type Tab = 'color' | 'text' | 'picture';
+type Tab = 'color' | 'gradient' | 'text' | 'picture';
 type EyeDropperCtor = new () => { open(): Promise<{ sRGBHex: string }> };
 
 @Component({
@@ -25,6 +26,7 @@ type EyeDropperCtor = new () => { open(): Promise<{ sRGBHex: string }> };
 export class ColorToolsComponent implements OnDestroy {
   readonly TABS: { id: Tab; label: string; about: string; icon: string }[] = [
     { id: 'color', label: 'Codes and palettes', about: 'Every way to write a color, and what goes with it', icon: 'palette' },
+    { id: 'gradient', label: 'Gradient', about: 'Colors that flow into each other, as CSS', icon: 'gradient' },
     { id: 'text', label: 'Is it easy to read?', about: 'Check text against its background', icon: 'visibility' },
     { id: 'picture', label: 'Colors in a picture', about: 'From a photo, logo or screenshot', icon: 'image' },
   ];
@@ -45,6 +47,25 @@ export class ColorToolsComponent implements OnDestroy {
   readonly CHECKS = [
     { need: 4.5, label: 'Normal text', about: 'Needs 4.5 (WCAG AA)' }, { need: 3, label: 'Large text and icons', about: 'Needs 3; from 24 px, or 19 px bold' }, { need: 7, label: 'Normal text, strictest rule', about: 'Needs 7 (WCAG AAA)' },
   ];
+
+  readonly IDEAS: [string, string, string?][] = [['#4c66f5', '#8f5bf0'], ['#ff7a59', '#ffb84d'], ['#00a88f', '#8fd14f'], ['#12355b', '#1b9aaa', '#f4d35e'], ['#f857a6', '#ff5858'], ['#232946', '#7b4b94', '#f4845f']];
+  readonly grad = signal<gr.Gradient>({ kind: 'linear', angle: 90, vivid: true, stops: [{ color: [76, 102, 245], at: 0 }, { color: [255, 122, 89], at: 100 }] });
+  readonly gradCss = computed(() => gr.css(this.grad()));
+  edit(p: Partial<gr.Gradient>) { this.grad.update(g => ({ ...g, ...p })); }
+  stop(i: number, p: Partial<gr.Stop>) { this.edit({ stops: this.grad().stops.map((s, k) => (k === i ? { ...s, ...p } : s)) }); }
+  stopColor(i: number, text: string) { const x = this.read(text); if (x) this.stop(i, { color: x }); }
+  /** A new color goes in the widest space. */
+  addStop() {
+    const s = [...this.grad().stops].sort((a, b) => a.at - b.at);
+    let k = 0;
+    for (let i = 1; i < s.length - 1; i++) if (s[i + 1].at - s[i].at > s[k + 1].at - s[k].at) k = i;
+    s.splice(k + 1, 0, { color: gr.blend(s[k].color, s[k + 1].color, 0.5), at: Math.round((s[k].at + s[k + 1].at) / 2) });
+    this.edit({ stops: s });
+  }
+  dropStop(i: number) { this.edit({ stops: this.grad().stops.filter((_, k) => k !== i) }); }
+  turnAround() { this.edit({ stops: this.grad().stops.map(s => ({ ...s, at: 100 - s.at })).reverse() }); }
+  idea(list: readonly (string | undefined)[]) { const l = list.flatMap(h => (h ? [c.parse(h)!] : [])); this.edit({ stops: l.map((color, i) => ({ color, at: Math.round((i / (l.length - 1)) * 100) })) }); }
+  ideaCss(list: readonly (string | undefined)[]) { return `linear-gradient(90deg, ${list.filter(Boolean).join(', ')})`; }
 
   readonly picture = signal('');
   readonly found = signal<{ color: c.Rgb; share: number }[]>([]);

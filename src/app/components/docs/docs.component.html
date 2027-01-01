@@ -1,0 +1,142 @@
+<ng-template #rich let-text>@for (p of parts(text); track $index) {@switch (p.kind) {@case ('b') {<b>{{ p.text }}</b>}@case ('code') {<code>{{ p.text }}</code>}@default {{{ p.text }}}}}</ng-template>
+
+<ng-template #shot>
+  @if (picture(); as p) {
+    <img [src]="p.src" [width]="p.width" [height]="p.height" [alt]="tool()!.label + ' with an example open'">
+    @for (m of p.marks; track $index) {
+      @if (m) { <i class="mark" [class.hot]="hot() === $index" [style.left.%]="m[0]" [style.top.%]="m[1]" aria-hidden="true">{{ $index + 1 }}</i> }
+    }
+  }
+</ng-template>
+
+<ng-template #questions let-list>
+  @for (q of list; track q[0]) {
+    <details>
+      <summary>{{ q[0] }}<mat-icon class="ic-20">expand_more</mat-icon></summary>
+      <p><ng-container [ngTemplateOutlet]="rich" [ngTemplateOutletContext]="{ $implicit: q[1] }" /></p>
+    </details>
+  }
+</ng-template>
+
+@if (guide(); as g) {
+  @let t = tool()!;
+  <div class="doc">
+    <article>
+      <nav class="crumbs" aria-label="You are here"><a routerLink="/docs">Guides</a><mat-icon class="ic-16">chevron_right</mat-icon><span>{{ t.category }}</span></nav>
+      <header>
+        <mat-icon class="badge" [style.color]="color[t.category]">{{ t.icon }}</mat-icon>
+        <h1>{{ t.label }}</h1>
+        <a matButton="filled" [routerLink]="t.path" (pointerenter)="nav.warm(t.path)">Open the tool<mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+      </header>
+      <p class="lead">{{ g.intro }}</p>
+
+      <section id="guide-steps">
+        <h2>How to use it</h2>
+        @if (picture()) {
+          <figure>
+            <button type="button" class="shot" (click)="large.showModal()" aria-label="Show the picture larger" matTooltip="Show larger"><ng-container [ngTemplateOutlet]="shot" /></button>
+            <figcaption>The numbers match the steps below. Select the picture to see it larger.</figcaption>
+          </figure>
+        }
+        <ol class="steps">
+          @for (s of g.steps; track s[0]) {
+            <li (pointerenter)="hot.set($index)" (pointerleave)="hot.set(-1)">
+              <i class="num">{{ $index + 1 }}</i>
+              <div><h3>{{ s[0] }}</h3><p><ng-container [ngTemplateOutlet]="rich" [ngTemplateOutletContext]="{ $implicit: s[1] }" /></p></div>
+            </li>
+          }
+        </ol>
+      </section>
+
+      <section id="guide-options">
+        <h2>Options and features</h2>
+        <dl class="facts">
+          @for (o of g.options; track o[0]) {
+            <div><dt><ng-container [ngTemplateOutlet]="rich" [ngTemplateOutletContext]="{ $implicit: o[0] }" /></dt>
+              <dd><ng-container [ngTemplateOutlet]="rich" [ngTemplateOutletContext]="{ $implicit: o[1] }" /></dd></div>
+          }
+        </dl>
+      </section>
+
+      @if (g.keys) {
+        <section id="guide-keys">
+          <h2>Keyboard shortcuts</h2>
+          <dl class="facts keys">
+            @for (k of g.keys; track k[0]) {
+              <div><dt>@for (x of k[0].split(' '); track $index) { <kbd>{{ x === 'Ctrl' ? mod : x }}</kbd> }</dt><dd>{{ k[1] }}</dd></div>
+            }
+          </dl>
+        </section>
+      }
+
+      <section id="guide-faq">
+        <h2>Questions and answers</h2>
+        <ng-container [ngTemplateOutlet]="questions" [ngTemplateOutletContext]="{ $implicit: g.faq }" />
+      </section>
+
+      <p class="note"><mat-icon class="ic-20">lock</mat-icon><span>This tool works in your browser. Nothing that you type or open in it is uploaded.</span></p>
+
+      <section id="guide-related">
+        <h2>Related tools</h2>
+        <div class="cards">
+          @for (r of related(); track r.path) {
+            <a class="card" [routerLink]="'/docs' + r.path"><mat-icon class="ic-20" [style.color]="color[r.category]">{{ r.icon }}</mat-icon><b>{{ r.label }}</b><span>{{ r.description }}</span></a>
+          }
+        </div>
+      </section>
+
+      <nav class="around" aria-label="Other guides">
+        @if (around().back; as b) { <a [routerLink]="'/docs' + b.path"><small>Previous</small>{{ b.label }}</a> }
+        @if (around().next; as n) { <a class="next" [routerLink]="'/docs' + n.path"><small>Next</small>{{ n.label }}</a> }
+      </nav>
+    </article>
+
+    <nav class="toc" aria-label="On this page">
+      <b>On this page</b>
+      @for (c of contents(); track c[0]) {
+        <a [routerLink]="'/docs' + g.path" [fragment]="c[0]" [class.on]="here() === c[0]" [attr.aria-current]="here() === c[0] ? 'true' : null" (click)="show(c[0])">{{ c[1] }}</a>
+      }
+    </nav>
+  </div>
+
+  <dialog #large [style.--shape]="picture() ? picture()!.width / picture()!.height : null" (click)="large.close()" [attr.aria-label]="t.label">
+    <div class="shot"><ng-container [ngTemplateOutlet]="shot" /></div>
+    <button matIconButton aria-label="Close"><mat-icon>close</mat-icon></button>
+  </dialog>
+} @else {
+  <div class="doc index">
+    <article>
+      <h1>Guides</h1>
+      <p class="lead">How to use each of the {{ total }} tools, with pictures, options, and answers to common questions.</p>
+
+      <label class="search"><mat-icon class="ic-20">search</mat-icon>
+        <input type="search" placeholder="Search the guides" aria-label="Search the guides" autocomplete="off" spellcheck="false" [value]="query()" (input)="query.set($any($event.target).value)">
+      </label>
+
+      @if (!query().trim()) {
+        <h2>Getting started</h2>
+        <div class="cards three">
+          @for (c of start.cards; track c.title) {
+            <div class="card still"><mat-icon class="ic-20">{{ c.icon }}</mat-icon><b>{{ c.title }}</b><p><ng-container [ngTemplateOutlet]="rich" [ngTemplateOutletContext]="{ $implicit: c.text }" /></p></div>
+          }
+        </div>
+      }
+
+      @for (c of groups(); track c.name) {
+        <h2 class="cat"><mat-icon class="ic-20" [style.color]="c.color">{{ c.icon }}</mat-icon>{{ c.name }}</h2>
+        <div class="cards">
+          @for (r of c.tools; track r.path) {
+            <a class="card" [routerLink]="'/docs' + r.path"><mat-icon class="ic-20" [style.color]="color[r.category]">{{ r.icon }}</mat-icon><b>{{ r.label }}</b><span>{{ r.description }}</span></a>
+          }
+        </div>
+      } @empty {
+        <p class="none">No guide mentions “{{ query().trim() }}”. Try another word.</p>
+      }
+
+      @if (!query().trim()) {
+        <h2>General questions</h2>
+        <ng-container [ngTemplateOutlet]="questions" [ngTemplateOutletContext]="{ $implicit: start.faq }" />
+      }
+    </article>
+  </div>
+}

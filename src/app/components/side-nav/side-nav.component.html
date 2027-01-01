@@ -1,6 +1,9 @@
-<nav id="app-tree" aria-label="All tools">
+<nav id="app-tree" [attr.aria-label]="base() ? 'All guides' : 'All tools'">
   <a class="top" routerLink="/" [class.on]="path() === '/'" [attr.aria-current]="path() === '/' ? 'page' : null" (click)="nav.closeDrawer()">
     <mat-icon class="ic-18">home</mat-icon>Home
+  </a>
+  <a class="top" routerLink="/docs" [class.on]="path() === '/docs'" [class.in]="base() && tool()" [attr.aria-current]="path() === '/docs' ? 'page' : null" (click)="nav.closeDrawer()">
+    <mat-icon class="ic-18">menu_book</mat-icon>Guides
   </a>
   <div class="tree">
     @for (g of groups(); track g.name; let i = $index) {
@@ -11,8 +14,8 @@
       @if (open) {
         <ul [id]="'tree-' + i">
           @for (t of g.tools; track t.path) {
-            <li><a [routerLink]="t.path" [class.on]="path() === t.path" [attr.aria-current]="path() === t.path ? 'page' : null"
-                   (pointerenter)="nav.warm(t.path)" (focus)="nav.warm(t.path)" (click)="nav.closeDrawer()">{{ t.label }}</a></li>
+            <li><a [routerLink]="base() + t.path" [class.on]="tool() === t.path" [attr.aria-current]="tool() === t.path ? 'page' : null"
+                   (pointerenter)="warm(t.path)" (focus)="warm(t.path)" (click)="nav.closeDrawer()">{{ t.label }}</a></li>
           }
         </ul>
       }

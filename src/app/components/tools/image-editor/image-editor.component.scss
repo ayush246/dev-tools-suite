@@ -80,3 +80,6 @@ kbd { display: inline-block; min-width: 10px; padding: 0 4px; border-radius: var
 .cap strong { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--mat-sys-on-surface); }
 @container (max-width: 760px) { .caps { grid-template-columns: 1fr; } }
 .hidden-input { display: none; }
+.pop .pc { min-width: 0; padding: 0 8px; }
+.own { display: flex; align-items: center; gap: 4px; }
+.own input { box-sizing: border-box; width: 64px; height: 28px; padding: 0 8px; border-radius: var(--app-r-xs); font: inherit; color: var(--mat-sys-on-surface); background: var(--app-solid); border: 1px solid var(--app-line-strong); }

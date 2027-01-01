@@ -18,6 +18,10 @@ import { KeepAlivePaneDirective } from './keep-alive-pane.directive';
 import { readJson } from '../../lib/storage';
 import { ToastHostComponent } from '../toast-host/toast-host.component';
 
+/** The guides: one pane for all of them, downloaded when someone opens the first. */
+const DOCS = '/docs';
+const loadDocs = () => import('../docs/docs.component').then(m => m.DocsComponent);
+
 /** Tools are mounted on first visit and then kept alive (state preserved). */
 interface MountedPane { path: string; component: Type<unknown> }
 
@@ -40,7 +44,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private zone = inject(NgZone);
   @ViewChild('searchBox') searchBox?: ElementRef<HTMLInputElement>;
 
+  /** The open pane: '/', a tool's path, or '/docs' for every guide. */
   currentPath = '/';
+  /** The open page. Same as currentPath, but with the tool's path after '/docs' in a guide. */
+  page = '/';
   query = '';
   activeIdx = 0;
   sections: PanelSection[] = [];
@@ -86,11 +93,12 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   private setPath(url: string) {
     const path = '/' + url.replace(/^\//, '').split(/[?#]/)[0];
-    this.currentPath = path in TOOL_LOADERS ? path : '/';
+    const guide = /^\/docs(\/|$)/.test(path), tool = toolAt(guide ? path.slice(DOCS.length) : path);
+    this.currentPath = guide ? DOCS : tool ? path : '/';
+    this.page = guide ? DOCS + (tool?.path ?? '') : this.currentPath;
     this.ensureMounted(this.currentPath);
     this.prefs.opened(this.currentPath);
-    const tool = toolAt(this.currentPath);
-    this.title.setPage(tool?.label);
+    this.title.setPage(guide ? (tool ? `${tool.label} guide` : 'Guides') : tool?.label);
   }
 
   private ensureMounted(path: string) {
@@ -99,10 +107,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.pending.add(path);
     this.loadingPath = path;
     this.failedPath = null;
-    TOOL_LOADERS[path]().then(component => {
+    (path === DOCS ? loadDocs() : TOOL_LOADERS[path]()).then(component => {
       this.mounted = [...this.mounted, { path, component }];
     }).catch(err => {
-      console.error(`Failed to load tool ${path}`, err);
+      console.error(`Failed to load ${path}`, err);
       this.failedPath = path;
     }).finally(() => {
       this.pending.delete(path);

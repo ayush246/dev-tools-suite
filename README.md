@@ -1,6 +1,6 @@
 # DevTools Suite
 
-62 free tools for everyday work: PDFs, images, spreadsheets, JSON, passwords, time and more.
+68 free tools for everyday work: PDFs, images, sound, video, spreadsheets, JSON, passwords, time and more.
 Everything runs in your browser. Nothing you open or type is uploaded.
 
 <picture>
@@ -13,6 +13,7 @@ Everything runs in your browser. Nothing you open or type is uploaded.
 - **Start with what you have.** Paste text or drop a file on the home page, and it suggests the right tool.
 - **Find a tool quickly.** Search from any page with Ctrl K (⌘ K on a Mac), browse by category in the side menu, or star your favorites.
 - **Light and dark.** It follows your device until you pick a theme yourself.
+- **A guide for every tool**, with a numbered picture, steps, options, and answers to common questions.
 - **Works on phones** as well as on computers.
 - **Private.** Notes, tasks and settings are saved in your own browser. There are no accounts.
 
@@ -20,15 +21,15 @@ Everything runs in your browser. Nothing you open or type is uploaded.
 
 | Category | Tools |
 |---|---|
-| **JSON & Data** | JSON Formatter, JSON Diff Checker, JSON to Table, CSV to JSON, URL → JSON, Protobuf Decoder, MongoDB Helper |
+| **JSON & Data** | JSON Formatter, JSON Diff Checker, JSON to Table, CSV to JSON, URL → JSON, Protobuf Decoder, MongoDB Helper, JSON to Code |
 | **Encode & Decode** | Base64 Converter, URL Encoder / Decoder, JWT Decoder |
 | **Text** | Notepad, Text Compare, Grammar & Spelling Checker, Word Counter & Case Converter, List Cleaner & Matcher, Regex Tester, Code Formatter |
 | **Generators** | Fake Data Generator, UUID Generator, Cron Generator, QR Code Generator, Barcode Generator, Color Tools, Random Picker |
 | **Test & Debug** | Bug Report Builder, Screen Recorder, HTTP Inspector, Beanstalk Log Viewer, Java Stack Trace Reader |
-| **Security** | Password Generator, Hash & HMAC Generator, AWS IAM Policy Explainer, Data Masker, Suspicious Email Checker, Link Checker, QR Code Checker, Attachment Safety Check, Remove Hidden Info, Encrypt a File or Message, Personal Data Finder, Secrets Finder, Certificate Reader |
-| **Productivity** | My Tasks, Poster & Post Maker, Chart & Report Maker, Excel Matcher, Review Analyser, Flowchart Maker, My Calendar, Everyday Calculator, Invoice Maker |
+| **Security** | Password Generator, Hash & HMAC Generator, AWS IAM Policy Explainer, Data Masker, Suspicious Email Checker, Link Checker, QR Code Checker, Attachment Safety Check, Remove Hidden Info, Encrypt a File or Message, 2FA Code Generator, PGP Tool, Personal Data Finder, Secrets Finder, Certificate Reader |
+| **Productivity** | My Tasks, Poster & Post Maker, Chart & Report Maker, Statistics & Graphs, Excel Matcher, Review Analyser, Flowchart Maker, My Calendar, Everyday Calculator, Invoice Maker |
 | **Time** | Epoch Converter, Focus & Time, Time Zone & Unit Converter |
-| **Files & Media** | PDF Editor, PDF Converter, SVG Animator, Image Editor, Image Compressor & Converter, Text from Image (OCR), Excel Viewer & Converter, Video Trimmer & Converter |
+| **Files & Media** | PDF Editor, PDF Converter, SVG Animator, Image Editor, Collage Maker, Image Compressor & Converter, Text from Image (OCR), Excel Viewer & Converter, Audio Editor & Converter, Video Trimmer & Converter |
 
 ## Run it
 
@@ -47,6 +48,7 @@ Then open http://localhost:5173.
 | `npm test` | Run the unit tests (Vitest) |
 | `npm run build` | Build the finished app into `dist/` |
 | `npm run serve:prod` | Serve that build on http://localhost:8080 |
+| `npm run docs:pictures` | Take the pictures for the guides again, from the build in `dist/` (needs Edge or Chrome) |
 | `npm run icons` | Rebuild the icon font after using a new icon (also runs before `dev` and `build`) |
 
 `npm run serve:prod` uses `server.js`, a small Express server. It also sets the security rules that stop
@@ -61,10 +63,12 @@ src/app/lib/                       Services and helpers with no screen of their 
 src/app/lib/tools.ts               The list of tools, and each category's icon and colour
 src/app/components/                Home, layout, app bar, side menu and other shared parts
 src/app/components/tools/          One folder per tool: .component.ts, .html, .scss, plus its logic in plain .ts files
-src/app/components/tools/shared/   Parts used by several tools (file drop, column picker, table reading)
+src/app/components/docs/           The guides (/docs): one file of texts for each category in guides/, and the page that shows them
+src/app/components/tools/shared/   Parts used by several tools (file drop, column picker, table reading, sound)
 src/styles.scss                    Design tokens and Material theme, light and dark
+public/guides/                     Pictures for the guides, made by npm run docs:pictures
 public/models/                     Machine learning models that run in the browser
-scripts/                           Builds the icon font, and trains Notepad's password detector
+scripts/                           Builds the icon font, takes the guides' pictures, and trains Notepad's password detector
 ```
 
 Use these before writing your own:
@@ -84,6 +88,9 @@ Use these before writing your own:
 2. Add its loader to `TOOL_LOADERS` in `src/app/components/tools/tool-loaders.ts`. Don't import tool components
    anywhere else, or they end up in the first download.
 3. Start the template with `<app-tool-header tool="/your-path" subtitle="…">`.
+4. Write its guide in the file of its category in `src/app/components/docs/guides/`. If the tool has no "Try an example"
+   button, say in `scripts/docs/scenes.mjs` what to fill in for the picture. Then run `npm run build`,
+   `npm run docs:pictures -- your-path` (without the slash; separate several with commas), and `npm run build` again. A unit test fails while a guide or picture is missing.
 
 A new category also needs an icon and a colour, in the same `tools.ts`.
 

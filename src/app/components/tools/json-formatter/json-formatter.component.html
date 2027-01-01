@@ -12,25 +12,25 @@
 
     @if (tab === 'text') {
       <div class="group">
-        <button matButton (click)="paste()" matTooltip="Paste from clipboard (auto-formats valid JSON)"><mat-icon>content_paste_go</mat-icon><span class="lbl">Paste</span></button>
-        <button matButton (click)="fileInput.click()" matTooltip="Open a .json file — or drop one on the editor"><mat-icon>upload_file</mat-icon><span class="lbl">Open file</span></button>
+        <button matButton aria-label="Paste" (click)="paste()" matTooltip="Paste from clipboard (auto-formats valid JSON)"><mat-icon>content_paste_go</mat-icon><span class="lbl">Paste</span></button>
+        <button matButton aria-label="Open file" (click)="fileInput.click()" matTooltip="Open a .json file — or drop one on the editor"><mat-icon>upload_file</mat-icon><span class="lbl">Open file</span></button>
       </div>
       <mat-divider vertical></mat-divider>
       <div class="group">
-        <button matButton="outlined" (click)="format()" [disabled]="!text" disabledInteractive matTooltip="Format with 2-space indent (Alt+Shift+F)"><mat-icon>wand_stars</mat-icon><span class="lbl">Format</span></button>
-        <button matButton="outlined" (click)="removeWhiteSpace()" [disabled]="!text" disabledInteractive matTooltip="Remove whitespace (Alt+Shift+M)"><mat-icon>close_fullscreen</mat-icon><span class="lbl">Remove whitespace</span></button>
+        <button matButton="outlined" aria-label="Format" (click)="format()" [disabled]="!text" disabledInteractive matTooltip="Format with 2-space indent (Alt+Shift+F)"><mat-icon>wand_stars</mat-icon><span class="lbl">Format</span></button>
+        <button matButton="outlined" aria-label="Remove whitespace" (click)="removeWhiteSpace()" [disabled]="!text" disabledInteractive matTooltip="Remove whitespace (Alt+Shift+M)"><mat-icon>close_fullscreen</mat-icon><span class="lbl">Remove whitespace</span></button>
       </div>
       <mat-divider vertical></mat-divider>
       <div class="group">
-        <button matButton [class.done]="copied() === 'text'" (click)="copy()" [disabled]="!text" disabledInteractive matTooltip="Copy all"><mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon><span class="lbl">{{ copied() === 'text' ? 'Copied!' : 'Copy' }}</span></button>
-        <button matButton (click)="download()" [disabled]="!text" disabledInteractive matTooltip="Download as .json"><mat-icon>download</mat-icon><span class="lbl">Download</span></button>
-        <button matButton (click)="clear()" [disabled]="!text" disabledInteractive matTooltip="Clear"><mat-icon>delete</mat-icon><span class="lbl">Clear</span></button>
+        <button matButton [attr.aria-label]="copied() === 'text' ? 'Copied' : 'Copy'" [class.done]="copied() === 'text'" (click)="copy()" [disabled]="!text" disabledInteractive matTooltip="Copy all"><mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon><span class="lbl">{{ copied() === 'text' ? 'Copied!' : 'Copy' }}</span></button>
+        <button matButton aria-label="Download" (click)="download()" [disabled]="!text" disabledInteractive matTooltip="Download as .json"><mat-icon>download</mat-icon><span class="lbl">Download</span></button>
+        <button matButton aria-label="Clear" (click)="clear()" [disabled]="!text" disabledInteractive matTooltip="Clear"><mat-icon>delete</mat-icon><span class="lbl">Clear</span></button>
       </div>
     } @else {
       <div class="group">
-        <button matButton [class.done]="copied() === 'text'" (click)="copy()" [disabled]="!text" disabledInteractive matTooltip="Copy all"><mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon><span class="lbl">{{ copied() === 'text' ? 'Copied!' : 'Copy' }}</span></button>
-        <button matButton (click)="setAll(true)" [disabled]="parsed === undefined" disabledInteractive matTooltip="Expand all"><mat-icon>unfold_more</mat-icon><span class="lbl">Expand all</span></button>
-        <button matButton (click)="setAll(false)" [disabled]="parsed === undefined" disabledInteractive matTooltip="Collapse all"><mat-icon>unfold_less</mat-icon><span class="lbl">Collapse all</span></button>
+        <button matButton [attr.aria-label]="copied() === 'text' ? 'Copied' : 'Copy'" [class.done]="copied() === 'text'" (click)="copy()" [disabled]="!text" disabledInteractive matTooltip="Copy all"><mat-icon>{{ copied() === 'text' ? 'check' : 'content_copy' }}</mat-icon><span class="lbl">{{ copied() === 'text' ? 'Copied!' : 'Copy' }}</span></button>
+        <button matButton aria-label="Expand all" (click)="setAll(true)" [disabled]="parsed === undefined" disabledInteractive matTooltip="Expand all"><mat-icon>unfold_more</mat-icon><span class="lbl">Expand all</span></button>
+        <button matButton aria-label="Collapse all" (click)="setAll(false)" [disabled]="parsed === undefined" disabledInteractive matTooltip="Collapse all"><mat-icon>unfold_less</mat-icon><span class="lbl">Collapse all</span></button>
       </div>
       <mat-divider vertical></mat-divider>
       <mat-form-field class="search dense" appearance="outline" subscriptSizing="dynamic">

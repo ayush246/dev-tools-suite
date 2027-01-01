@@ -4,6 +4,7 @@ import {
   ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, Conversion, ConversionOptions, Input, InputVideoTrack, Mp3OutputFormat, Mp4OutputFormat, Output, OutputFormat, Quality, WavOutputFormat, canEncodeAudio,
 } from 'mediabunny';
 import { pause } from '../../../lib/platform';
+import { readyMp3 } from '../shared/sound';
 
 export type Progress = (part: number) => void;
 export interface Media { input: Input; duration: number; width: number; height: number; video: InputVideoTrack | null; sound: boolean }
@@ -72,7 +73,7 @@ export async function shrink(m: Media, cut: Cut, how: Small, mute: boolean, step
 }
 
 export async function sound(m: Media, cut: Cut, kind: 'mp3' | 'wav' | 'm4a', step: Progress, signal: AbortSignal) {
-  if (kind === 'mp3' && !(await canEncodeAudio('mp3'))) (await import('@mediabunny/mp3-encoder')).registerMp3Encoder();
+  if (kind === 'mp3') await readyMp3();
   const out = await convert(m, kind === 'mp3' ? new Mp3OutputFormat() : kind === 'wav' ? new WavOutputFormat() : mp4(), cut, { copy: { boundaryTolerance: 0.05 }, video: { discard: true }, audio: kind === 'mp3' ? { bitrate: 192_000 } : kind === 'm4a' ? { quality: new Quality('high') } : {} }, step, signal);
   if (out.lostSound) throw new Error('This browser can\'t save this kind of sound. Try another format.');
   return out;
@@ -95,14 +96,6 @@ export async function gif(m: Media, cut: Cut, width: number, fps: number, step: 
   }
   out.finish();
   return out.bytes().slice().buffer as ArrayBuffer;
-}
-
-/** "1:23.5" or "83.5" → 83.5 */
-export function readTime(s: string): number | null {
-  const m = /^\s*(?:(\d+):)?(?:(\d+):)?(\d+(?:[.,]\d+)?)\s*$/.exec(s);
-  if (!m) return null;
-  const last = +m[3].replace(',', '.'), [a, b] = m[2] === undefined ? [0, +(m[1] ?? 0)] : [+m[1], +m[2]];
-  return a * 3600 + b * 60 + last;
 }
 
 /** A few seconds of a moving ball with a soft tone, so people can try the tool without a file. */

@@ -1,0 +1,64 @@
+<div class="wrap">
+  <app-tool-header tool="/pgp" subtitle="Lock, open, sign and check messages with PGP keys. Your keys stay on this device and aren't saved.">
+    @if (text() || theirs() || mine() || made()) { <button matButton (click)="clear()" matTooltip="Forget the text and all keys"><mat-icon>delete_sweep</mat-icon>Clear</button> }
+    <button matButton (click)="example()" [disabled]="busy()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  </app-tool-header>
+  <div class="split">
+    <aside class="side">
+      <div class="card jobs" role="radiogroup" aria-label="What do you need?"><h3><i>1</i>What do you need?</h3>
+        @for (j of JOBS; track j.id) { <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="pick(j.id)"><mat-icon class="ic-20">{{ j.icon }}</mat-icon><span>{{ j.label }}<span>{{ j.about }}</span></span></button> }
+      </div>
+    </aside>
+
+    <section class="main">
+      @if (job() === 'keys') {
+        <div class="card"><h3><i>2</i>Who are the keys for?</h3>
+          <div class="two">
+            <label class="f fl"><span>Name</span><input #n class="in" [value]="person().name" (input)="who({ name: n.value })" autocomplete="off"></label>
+            <label class="f fl"><span>Email</span><input #e class="in" type="email" [value]="person().email" (input)="who({ email: e.value })" autocomplete="off"></label>
+          </div>
+          <div class="pw"><label class="f fl"><span>Passphrase for the private key</span><input #p class="in" [type]="shown() ? 'text' : 'password'" [value]="pass()" (input)="edit('pass', p.value)" autocomplete="new-password" spellcheck="false"></label>
+            <button matIconButton (click)="shown.set(!shown())" [matTooltip]="shown() ? 'Hide' : 'Show'" [attr.aria-label]="shown() ? 'Hide the passphrase' : 'Show the passphrase'"><mat-icon>{{ shown() ? 'visibility_off' : 'visibility' }}</mat-icon></button></div>
+          <p class="hint">Four or more random words work well. Without a passphrase, anyone who gets the file can use your key. It can't be recovered if you forget it.</p>
+          <div class="row">
+            <mat-button-toggle-group [value]="person().years" (change)="who({ years: $event.value })" hideSingleSelectionIndicator aria-label="Valid for">@for (y of [[1, '1 year'], [2, '2 years'], [5, '5 years'], [0, 'Never expires']]; track y[0]) { <mat-button-toggle [value]="y[0]">{{ y[1] }}</mat-button-toggle> }</mat-button-toggle-group>
+            <mat-button-toggle-group [value]="person().kind" (change)="who({ kind: $event.value })" hideSingleSelectionIndicator aria-label="Kind of key"><mat-button-toggle value="ecc" matTooltip="Curve25519. Short and quick">Modern</mat-button-toggle><mat-button-toggle value="rsa" matTooltip="RSA 4096, for very old programs. Takes a few seconds to make">RSA 4096</mat-button-toggle></mat-button-toggle-group>
+          </div>
+        </div>
+      } @else {
+        <div class="card"><h3><i>2</i>{{ job() === 'encrypt' ? 'Your message' : job() === 'decrypt' ? 'The locked message' : job() === 'sign' ? 'Your text' : 'The signed text' }}</h3>
+          <textarea #t rows="7" [class.mono]="job() === 'decrypt' || job() === 'verify'" [value]="text()" (input)="edit('text', t.value)" aria-label="Text" spellcheck="false" [placeholder]="job() === 'decrypt' ? '-----BEGIN PGP MESSAGE-----' : job() === 'verify' ? '-----BEGIN PGP SIGNED MESSAGE-----' : 'Type or paste the text'"></textarea>
+        </div>
+        <div class="card"><h3><i>3</i>{{ needsMine() && needsTheirs() ? 'The keys' : 'The key' }}</h3>
+          @if (needsTheirs()) {
+            <label class="f fl"><span>{{ job() === 'encrypt' ? 'Public key of the person you write to' : job() === 'decrypt' ? 'Public key of the sender, to check the signature (optional)' : 'Public key of the person who signed' }}</span><textarea #k class="mono" rows="4" [value]="theirs()" (input)="edit('theirs', k.value)" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" spellcheck="false"></textarea></label>
+            @for (i of theirInfo(); track i.fingerprint) { <div class="key" [class.bad]="i.expired"><mat-icon class="ic-20">{{ i.expired ? 'warning' : 'person' }}</mat-icon><div><b>{{ i.users.join(', ') || 'No name' }}</b><p class="hint">{{ i.expired ? 'Expired or withdrawn' : i.expires ? 'Valid until ' + day(i.expires) : 'Never expires' }}. Fingerprint {{ i.fingerprint }}</p></div></div> }
+            @if (theirs().trim() && !theirInfo().length) { <p class="hint">This isn't a complete key yet.</p> }
+            @if (theirInfo().length && job() === 'encrypt') { <p class="hint">Is it really their key? Compare the fingerprint with them by phone or in person.</p> }
+          }
+          @if (job() === 'encrypt') { <mat-checkbox [checked]="alsoSign()" (change)="alsoSign.set($event.checked)">Sign it too, with my private key</mat-checkbox> }
+          @if (needsMine()) {
+            <label class="f fl"><span>Your private key</span><textarea #m class="mono" rows="4" [value]="mine()" (input)="edit('mine', m.value)" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----" spellcheck="false" autocomplete="off"></textarea></label>
+            @for (i of myInfo(); track i.fingerprint) { <div class="key"><mat-icon class="ic-20">{{ i.secret ? 'vpn_key' : 'warning' }}</mat-icon><div><b>{{ i.users.join(', ') || 'No name' }}</b><p class="hint">{{ i.secret ? (i.locked ? 'Needs its passphrase' : 'Has no passphrase') : 'This is a public key. Your private key is needed here.' }}</p></div></div>
+              @if (i.locked) {
+                <div class="pw"><label class="f fl"><span>Passphrase</span><input #p class="in" [type]="shown() ? 'text' : 'password'" [value]="pass()" (input)="edit('pass', p.value)" (keydown.enter)="go()" autocomplete="off" spellcheck="false"></label>
+                  <button matIconButton (click)="shown.set(!shown())" [matTooltip]="shown() ? 'Hide' : 'Show'" [attr.aria-label]="shown() ? 'Hide the passphrase' : 'Show the passphrase'"><mat-icon>{{ shown() ? 'visibility_off' : 'visibility' }}</mat-icon></button></div>
+              } }
+          }
+        </div>
+      }
+      <div class="row"><button matButton="filled" (click)="go()" [disabled]="busy()"><mat-icon>{{ current().icon }}</mat-icon>{{ busy() ? 'Working…' : current().go }}</button></div>
+      @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+
+      @if (job() === 'keys' && made(); as k) {
+        <div class="card"><div class="head"><div><h3>Public key</h3><p class="hint">Send this one to anyone who wants to write to you.</p></div><button matButton (click)="save(k.publicKey, 'public-key.asc')"><mat-icon>download</mat-icon>Download</button><button matButton="outlined" (click)="copy.copy(k.publicKey, 'pub')"><mat-icon>{{ copy.what() === 'pub' ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() === 'pub' ? 'Copied' : 'Copy' }}</button></div><textarea readonly class="mono" rows="5" [value]="k.publicKey" aria-label="Public key"></textarea></div>
+        <div class="card"><div class="head"><div><h3>Private key</h3><p class="hint">Never share it. Download it now: it's gone when you close this page.</p></div><button matButton="filled" (click)="save(k.privateKey, 'private-key.asc')"><mat-icon>download</mat-icon>Download</button></div><button matButton class="use" (click)="useMade()">Try them out on a message<mat-icon iconPositionEnd>arrow_forward</mat-icon></button></div>
+      }
+      @if (result(); as r) {
+        @if (r.signer) { @let s = says(r.signer); <div class="verdict" [class.ok]="s.good"><mat-icon class="ic-24">{{ s.icon }}</mat-icon><div><h2>{{ s.title }}</h2>{{ s.text }}</div></div> }
+        <div class="card" aria-live="polite"><div class="head"><div><h3>{{ r.title }}</h3></div><button matButton (click)="save(r.text, r.file)"><mat-icon>download</mat-icon>Download</button><button matButton="outlined" (click)="copy.copy(r.text, 'out')"><mat-icon>{{ copy.what() === 'out' ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() === 'out' ? 'Copied' : 'Copy' }}</button></div><textarea readonly rows="10" [class.mono]="job() === 'encrypt' || job() === 'sign'" [value]="r.text" aria-label="Result"></textarea></div>
+      }
+    </section>
+  </div>
+  <app-drop-zone message="Drop a key or a message" icon="vpn_key" (files)="open($event[0])" />
+</div>

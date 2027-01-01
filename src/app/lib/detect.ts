@@ -47,7 +47,9 @@ export function detect(raw: string): Detection | null {
   if (!text || text.length > MAX_SCAN) return null;
   const oneLine = !/\n/.test(text);
 
-  return lockedMessage(text)
+  return pgpBlock(text)
+    || otpauth(text)
+    || lockedMessage(text)
     || pem(text)
     || (!oneLine && (ics(text) || emailSource(text)))
     || (oneLine && (jwt(text) || timestamp(text) || isoDate(text) || uuid(text) || cron(text) || regexLiteral(text)))
@@ -350,6 +352,7 @@ function json(text: string): Detection | null {
   const actions: Suggestion[] = [{ path: '/json-formatter', verb: 'Format' }];
   if (tabular) actions.push({ path: '/json-to-table', verb: 'View as table' }, { path: '/csv-to-json', verb: 'Convert to CSV' });
   actions.push({ path: '/diff-checker', verb: 'Compare' });
+  if (v && typeof v === 'object') actions.push({ path: '/json-to-code', verb: 'Turn into code' });
   if (looksPersonal(text)) actions.push({ path: '/data-masker', verb: 'Mask personal data' });
   if (secretKinds(text).length) actions.push({ path: '/secrets-finder', verb: 'Hide passwords and keys' });
   return { kind: 'JSON', summary: `${shape(v)} · valid`, tone: 'ok', preview, actions };
@@ -488,6 +491,19 @@ function csv(text: string): Detection | null {
 }
 
 /** A message locked with Encrypt a File or Message. */
+function pgpBlock(text: string): Detection | null {
+  const what = /-----BEGIN PGP (MESSAGE|SIGNED MESSAGE|PUBLIC KEY BLOCK|PRIVATE KEY BLOCK)-----/.exec(text)?.[1];
+  if (!what) return null;
+  const [kind, summary, verb] = ({ 'MESSAGE': ['PGP message', 'You need your private key to open it', 'Open'], 'SIGNED MESSAGE': ['Signed text', 'Check who signed it, and that it was not changed', 'Check the signature'], 'PUBLIC KEY BLOCK': ['PGP public key', 'For writing to its owner', 'Write a locked message'], 'PRIVATE KEY BLOCK': ['PGP private key', 'For opening and signing messages', 'Use it'] } as Record<string, string[]>)[what];
+  const secret = what === 'PRIVATE KEY BLOCK';
+  return { kind, summary, tone: secret ? 'warn' : '', preview: secret ? [{ label: 'Careful', value: 'A private key is a secret. Never send it to anyone.', tone: 'bad' }] : [], actions: [{ path: '/pgp', verb }] };
+}
+
+function otpauth(text: string): Detection | null {
+  if (!/^otpauth:\/\/\S+$/i.test(text)) return null;
+  return { kind: 'Setup link for login codes', summary: 'From an authenticator app or an account\'s security page', tone: 'warn', preview: [{ label: 'Careful', value: 'Anyone with this link can make your codes.', tone: 'bad' }], actions: [{ path: '/totp', verb: 'Show the code' }] };
+}
+
 function lockedMessage(text: string): Detection | null {
   if (!/-----BEGIN (?:[A-Z]+ )?ENCRYPTED MESSAGE-----/.test(text)) return null;
   return { kind: 'Locked message', summary: 'You need the password from the sender', tone: '', preview: [], actions: [{ path: '/encrypt', mode: 'unlock', verb: 'Unlock' }] };
@@ -599,14 +615,15 @@ export function toolsForFile(name: string, type: string): FileChoice {
   if (/image\/hei[cf]/.test(type) || is('heic heif')) return { kind: 'iPhone photo', actions: [{ ...SMALL, verb: 'Convert' }, OCR, HIDDEN] };
   if (type === 'image/svg+xml' || ext === 'svg') return one('Picture', '/image-editor', 'Edit');
   if (type.startsWith('video/') || is('mp4 mov webm mkv m4v')) return one('Video', '/video-editor', 'Cut or convert');
-  if (type.startsWith('audio/') || is('mp3 wav m4a ogg flac aac')) return one('Sound', '/video-editor', 'Cut or convert');
+  if (type.startsWith('audio/') || is('mp3 wav m4a ogg opus flac aac')) return one('Sound', '/audio-editor', 'Cut, join or convert');
   if (is('sql xml xsd yaml yml html htm css scss js mjs')) return one('Code', '/code-formatter', 'Tidy');
-  if (type.startsWith('image/')) return { kind: 'Picture', actions: [EDIT, SMALL, OCR, { path: '/color-tools', verb: 'Get its colors' }, { path: '/qr-check', verb: 'Read a QR code' }, HIDDEN] };
+  if (type.startsWith('image/')) return { kind: 'Picture', actions: [EDIT, SMALL, OCR, { path: '/color-tools', verb: 'Get its colors' }, { path: '/qr-check', verb: 'Read a QR code' }, { path: '/collage', verb: 'Put photos together' }, HIDDEN] };
   if (is('xlsx xlsm xls ods')) return { kind: 'Spreadsheet', actions: [{ path: '/excel-viewer', verb: 'Open' }, { path: '/list-tools', verb: 'Clean or compare lists' }, { path: '/barcode-generator', verb: 'Make barcode labels' }, PII, ...(is('xlsx xlsm') ? [HIDDEN] : []), SAFE, LOCK] };
   if (is('xlsb fods numbers')) return one('Spreadsheet', '/excel-viewer', 'Open');
   if (is('docx docm pptx pptm')) return { kind: is('docx docm') ? 'Word document' : 'PowerPoint', actions: [HIDDEN, ...(is('docx') ? [PII] : []), SAFE, LOCK].map((a, i) => (i ? a : { ...a, verb: 'Clean' })) };
   if (is('eml msg') || type === 'message/rfc822') return one('Email', '/email-check', 'Check');
   if (is('pem crt cer der csr key p7b p7c pfx p12')) return one('Certificate', '/cert-reader', 'Read');
+  if (is('asc pgp gpg')) return one('PGP file', '/pgp', 'Open');
   if (is('ics')) return one('Calendar file', '/calendar', 'Add');
   if (is('flowchart')) return one('Flowchart', '/flowchart', 'Open');
   if (is('locked')) return one('Locked file', '/encrypt', 'Unlock', 'unlock');

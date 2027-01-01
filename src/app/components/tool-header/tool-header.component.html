@@ -4,4 +4,5 @@
   @if (subtitle()) { <p [attr.title]="subtitle()">{{ subtitle() }}</p> }
   <ng-content select="[sub]" />
 </div>
+<a matIconButton class="th-guide" [routerLink]="'/docs' + tool()" matTooltip="How to use this tool" aria-label="Guide: how to use this tool"><mat-icon>menu_book</mat-icon></a>
 <div class="th-actions"><ng-content /></div>

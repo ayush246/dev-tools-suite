@@ -65,6 +65,15 @@ export const CATEGORIES: Category[] = [
     u('pa', 'Pascal', 'Pa', 1), u('kpa', 'Kilopascal', 'kPa', 1000, true), u('bar', 'Bar', 'bar', 1e5, true), u('psi', 'Pound per sq inch', 'psi', 6894.757293168, true),
     u('atm', 'Atmosphere', 'atm', 101325, true), u('kgcm', 'Kilogram per sq cm', 'kg/cm²', 98066.5, true), u('mmhg', 'Millimetre of mercury', 'mmHg', 133.322387415),
   ] },
+  { id: 'force', label: 'Force', icon: 'fitness_center', def: ['lbf', 'n'], units: [
+    u('n', 'Newton', 'N', 1, true), u('kn', 'Kilonewton', 'kN', 1000, true), u('lbf', 'Pound-force', 'lbf', 4.4482216152605, true),
+    u('kgf', 'Kilogram-force', 'kgf', 9.80665, true), u('ozf', 'Ounce-force', 'ozf', 0.27801385095378125), u('kip', 'Kip', 'kip', 4448.2216152605, false, '1,000 lbf'), u('dyn', 'Dyne', 'dyn', 1e-5),
+  ] },
+  { id: 'rate', label: 'Internet speed', icon: 'network_check', def: ['mbps', 'mbs'], units: [
+    u('bps', 'Bits per second', 'bps', 1), u('kbps', 'Kilobits per second', 'Kbps', 1e3, true), u('mbps', 'Megabits per second', 'Mbps', 1e6, true, 'how internet speed is sold'), u('gbps', 'Gigabits per second', 'Gbps', 1e9, true),
+    u('kbs', 'Kilobytes per second', 'KB/s', 8e3, true), u('mbs', 'Megabytes per second', 'MB/s', 8e6, true, 'how downloads are shown'), u('gbs', 'Gigabytes per second', 'GB/s', 8e9),
+    u('mibs', 'Mebibytes per second', 'MiB/s', 8 * 1024 ** 2), u('gbh', 'Gigabytes per hour', 'GB/h', 8e9 / 3600),
+  ] },
   { id: 'data', label: 'File size', icon: 'hard_drive', def: ['gb', 'mb'], units: [
     u('b', 'Byte', 'B', 1), u('kb', 'Kilobyte', 'KB', 1e3, true), u('mb', 'Megabyte', 'MB', 1e6, true), u('gb', 'Gigabyte', 'GB', 1e9, true), u('tb', 'Terabyte', 'TB', 1e12, true),
     u('kib', 'Kibibyte', 'KiB', 1024, false, '1,024 bytes (Windows "KB")'), u('mib', 'Mebibyte', 'MiB', 1024 ** 2, false, 'Windows "MB"'),

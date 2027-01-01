@@ -1,0 +1,17 @@
+@use '../shared/tool';
+.side .card { gap: 12px; }
+.layouts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lay { width: 56px; height: 56px; padding: 4px; border-radius: var(--app-r-sm); cursor: pointer; background: none; border: 1px solid var(--mat-sys-outline-variant); } .lay svg { display: block; width: 100%; fill: var(--mat-sys-outline); }
+.lay:hover { border-color: var(--app-accent-hover); } .lay.on { border-color: var(--app-accent); background: color-mix(in srgb, var(--app-accent) 12%, transparent); } .lay.on svg { fill: var(--app-accent); }
+.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.slide { display: flex; align-items: center; gap: 8px; font-size: 14px; } .slide > span { width: 104px; flex-shrink: 0; } .slide mat-slider { flex: 1; min-width: 0; }
+.colors { display: flex; align-items: center; gap: 8px; font-size: 14px; } .colors > span { width: 104px; flex-shrink: 0; }
+.sw { width: 24px; height: 24px; padding: 0; border-radius: 999px; cursor: pointer; border: 1px solid var(--app-line-strong); } .sw.on { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+.colors input { width: 32px; height: 24px; padding: 0; border-radius: var(--app-r-xs); cursor: pointer; background: none; border: 1px solid var(--mat-sys-outline-variant); }
+.main { align-items: center; }
+canvas { display: block; max-width: 100%; max-height: 62vh; border-radius: var(--app-r-xs); box-shadow: var(--app-panel-shadow); cursor: grab; touch-action: none; } canvas:active { cursor: grabbing; }
+.photos { align-self: stretch; gap: 12px; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; } .thumbs button { padding: 0; border-radius: var(--app-r-sm); overflow: hidden; cursor: pointer; background: none; border: 2px solid transparent; } .thumbs button.on { border-color: var(--app-accent); } .thumbs img { display: block; width: 48px; height: 48px; border-radius: 10px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; } .tools mat-slider { flex: 1; min-width: 120px; max-width: 320px; }
+.turn { align-self: flex-start; }
+@container (max-width: 900px) { .main { order: -1; } }

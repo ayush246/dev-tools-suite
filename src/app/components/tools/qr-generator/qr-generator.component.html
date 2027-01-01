@@ -1,7 +1,7 @@
 <div class="page">
 
   <!-- Header -->
-  <app-tool-header tool="/qr-generator" subtitle="QR codes for links, Wi-Fi, contacts and more. Download as PNG or SVG."></app-tool-header>
+  <app-tool-header tool="/qr-generator" subtitle="QR codes for links, Wi-Fi, contacts, events and more. Download as PNG or SVG."></app-tool-header>
 
   <div class="content">
 
@@ -60,6 +60,18 @@
               <input matInput [(ngModel)]="phone" (ngModelChange)="update()" placeholder="+1 202 555 0143"></mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Message</mat-label>
               <textarea matInput [(ngModel)]="smsBody" (ngModelChange)="update()" rows="4"></textarea></mat-form-field>
+          }
+          @case ('event') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Title</mat-label><input matInput [(ngModel)]="ev.title" (ngModelChange)="update()"></mat-form-field>
+            <mat-checkbox [checked]="ev.allDay" (change)="ev.allDay = $event.checked; update()">All day</mat-checkbox>
+            <div class="two">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Day</mat-label><input matInput type="date" [(ngModel)]="ev.day" (ngModelChange)="update()"></mat-form-field>
+              @if (!ev.allDay) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Starts at</mat-label><input matInput type="time" [(ngModel)]="ev.start" (ngModelChange)="update()"></mat-form-field> }
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Last day, if it is longer</mat-label><input matInput type="date" [(ngModel)]="ev.lastDay" (ngModelChange)="update()"></mat-form-field>
+              @if (!ev.allDay) { <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Ends at</mat-label><input matInput type="time" [(ngModel)]="ev.end" (ngModelChange)="update()"></mat-form-field> }
+            </div>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Place</mat-label><input matInput [(ngModel)]="ev.place" (ngModelChange)="update()"></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Notes</mat-label><textarea matInput [(ngModel)]="ev.notes" (ngModelChange)="update()" rows="3"></textarea></mat-form-field>
           }
           @case ('vcard') {
             <div class="two">

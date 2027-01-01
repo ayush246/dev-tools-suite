@@ -1,0 +1,103 @@
+<div class="wrap">
+  <app-tool-header tool="/statistics" subtitle="Average, median and spread of your numbers, trends between two columns, and graphs of formulas">
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  </app-tool-header>
+  <div class="split">
+    <aside class="side">
+      <div class="card jobs" role="radiogroup" aria-label="What do you need?"><h3><i>1</i>What do you need?</h3>
+        @for (j of JOBS; track j.id) { <button class="pick" role="radio" [attr.aria-checked]="job() === j.id" [class.on]="job() === j.id" (click)="job.set(j.id)"><mat-icon class="ic-20">{{ j.icon }}</mat-icon><span>{{ j.label }}<span>{{ j.about }}</span></span></button> }
+      </div>
+      @switch (job()) {
+        @case ('numbers') {
+          <div class="card"><h3><i>2</i>Your numbers</h3>
+            <label class="f fl"><span>Separated by lines, spaces or commas</span><textarea #t rows="10" [value]="list()" (input)="list.set(t.value)" placeholder="Type them, or paste a column from Excel" spellcheck="false"></textarea></label>
+            @if (input().skipped.length) { <p class="hint">Left out, as they aren't numbers: {{ input().skipped.slice(0, 5).join(', ') }}{{ input().skipped.length > 5 ? ' …' : '' }}</p> }
+            @if (input().pairs) { <p class="hint">These look like two columns. <button class="link" (click)="pairsText.set(list()); job.set('pairs')">Compare the columns</button></p> }
+          </div>
+        }
+        @case ('pairs') {
+          <div class="card"><h3><i>2</i>Your two columns</h3>
+            <label class="f fl"><span>Two numbers on each line</span><textarea #t rows="12" [value]="pairsText()" (input)="pairsText.set(t.value)" placeholder="Paste two columns from Excel" spellcheck="false"></textarea></label>
+            @if (pairsText().trim() && !two().pairs) { <p class="err">Each line needs exactly two numbers, and there must be at least two lines.</p> }
+          </div>
+        }
+        @case ('graph') {
+          <div class="card"><h3><i>2</i>Your formulas</h3>
+            @for (r of read(); track $index) {
+              <div class="formula"><i [style.background]="r.color"></i><span>y =</span><input #f class="in" [value]="r.text" (input)="setFormula($index, f.value)" [attr.aria-label]="'Formula ' + ($index + 1)" placeholder="x^2" spellcheck="false" autocomplete="off" autocapitalize="off"><button matIconButton (click)="drop($index)" matTooltip="Remove" aria-label="Remove the formula"><mat-icon>close</mat-icon></button></div>
+              @if (r.error) { <p class="err">{{ r.error }}</p> }
+            }
+            @if (formulas().length < COLORS.length) { <button matButton="outlined" (click)="add()"><mat-icon>add</mat-icon>Add a formula</button> }
+            <p class="hint">Use + − * / ^ and brackets, pi and e, and sin, cos, tan, sqrt, abs, ln, log and exp. Angles are in radians.</p>
+          </div>
+        }
+      }
+    </aside>
+
+    <section class="main">
+      @switch (job()) {
+        @case ('numbers') {
+          @if (s(); as s) {
+            <div class="tiles" aria-live="polite">
+              <div class="tile big"><b>{{ fmt(s.mean) }}</b><span>Average</span></div><div class="tile big"><b>{{ fmt(s.median) }}</b><span>Median: half are below it</span></div>
+              <div class="tile"><b>{{ fmt(s.n) }}</b><span>Count</span></div><div class="tile"><b>{{ fmt(s.sum) }}</b><span>Sum</span></div>
+              <div class="tile"><b>{{ fmt(s.min) }}</b><span>Smallest</span></div><div class="tile"><b>{{ fmt(s.max) }}</b><span>Largest</span></div>
+              <div class="tile"><b>{{ s.sd === null ? '–' : fmt(s.sd) }}</b><span>Standard deviation</span></div>
+              <div class="tile"><b>{{ s.modes.length && s.modes.length < 4 ? s.modes.map(fmt).join(', ') : '–' }}</b><span>{{ s.modes.length && s.modes.length < 4 ? 'Most common, ' + s.modeCount + ' times' : 'No most common number' }}</span></div>
+            </div>
+            @if (s.outliers.length) { <div class="verdict"><mat-icon class="ic-24">lightbulb</mat-icon><div>{{ s.outliers.length === 1 ? 'One number is' : s.outliers.length + ' numbers are' }} far from the rest: {{ s.outliers.slice(0, 6).map(fmt).join(', ') }}{{ s.outliers.length > 6 ? ' …' : '' }}. The median is less affected by {{ s.outliers.length === 1 ? 'it' : 'them' }} than the average.</div></div> }
+            @if (hist(); as h) {
+              <div class="card paper"><div class="head"><h3>How they are spread</h3><span class="sp"></span><button matButton (click)="picture('chart')"><mat-icon>download</mat-icon>Save picture</button></div>
+                <svg #shot xmlns="http://www.w3.org/2000/svg" [attr.viewBox]="'0 0 ' + W + ' ' + (h.H + (box() ? 72 : 0))" role="img" aria-label="Chart of how often numbers occur" font-family="Inter Variable, Arial, sans-serif" font-size="12" fill="#4b5563">
+                  @for (y of h.ys; track y.v) { <line [attr.x1]="L" [attr.x2]="W - 16" [attr.y1]="y.y" [attr.y2]="y.y" stroke="#e5e7eb" /><text [attr.x]="L - 8" [attr.y]="y.y + 4" text-anchor="end">{{ y.v }}</text> }
+                  @for (b of h.bins; track $index) { <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="3" fill="#257de0"><title>{{ fmt(b.from) }} to {{ fmt(b.to) }}: {{ b.count }}</title></rect> }
+                  @for (x of h.xs; track x.v) { <text [attr.x]="x.x" [attr.y]="h.H - 12" text-anchor="middle">{{ x.v }}</text> }
+                  @if (box(); as b) {
+                    <g [attr.transform]="'translate(0 ' + h.H + ')'"><line [attr.x1]="b.lo" [attr.x2]="b.hi" y1="28" y2="28" stroke="#6b7280" /><line [attr.x1]="b.lo" [attr.x2]="b.lo" y1="18" y2="38" stroke="#6b7280" /><line [attr.x1]="b.hi" [attr.x2]="b.hi" y1="18" y2="38" stroke="#6b7280" />
+                      <rect [attr.x]="b.q1" y="10" [attr.width]="b.q3 - b.q1" height="36" rx="4" fill="#dbeafe" stroke="#257de0" /><line [attr.x1]="b.mid" [attr.x2]="b.mid" y1="10" y2="46" stroke="#257de0" stroke-width="3" />
+                      @for (o of b.out; track $index) { <circle [attr.cx]="o" cy="28" r="4" fill="#fff" stroke="#e0532b" stroke-width="2" /> }
+                      <text [attr.x]="L" y="66">Box: the middle half. Line: the median.{{ b.out.length ? ' Circles: far from the rest.' : '' }}</text></g>
+                  }
+                </svg></div>
+            }
+            <div class="card sheet"><div class="head"><h3>All figures</h3><span class="sp"></span><button matButton (click)="copy.copy(report(), 'all')"><mat-icon>{{ copy.what() === 'all' ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() === 'all' ? 'Copied' : 'Copy all' }}</button></div>
+              <dl>@for (r of [['Range', s.range], ['First quartile', s.q1], ['Third quartile', s.q3], ['Interquartile range', s.iqr], ['Standard deviation, if this is a sample', s.sd], ['Standard deviation, if this is everyone', s.sdAll], ['Variance, if this is a sample', s.variance], ['Variance, if this is everyone', s.varianceAll]]; track r[0]) { <div><dt>{{ r[0] }}</dt><dd>{{ r[1] === null ? '–' : fmt($any(r[1])) }}</dd></div> }</dl></div>
+          } @else { <div class="card empty"><mat-icon class="ic-48">bar_chart</mat-icon><p class="hint">The figures show here.</p></div> }
+        }
+        @case ('pairs') {
+          @if (scatter(); as g) {
+            @if (line(); as l) {
+              <div class="tiles" aria-live="polite"><div class="tile big"><b>{{ l.r.toFixed(2) }}</b><span>{{ strength(l.r) }}</span></div><div class="tile"><b>{{ (l.r2 * 100).toFixed(0) }}%</b><span>Of the differences fit the line (R²)</span></div><div class="tile"><b>{{ equation(l) }}</b><span>Trend line</span></div></div>
+            } @else { <p class="hint">All points have the same first number, so there is no trend line.</p> }
+            <div class="card paper"><div class="head"><h3>{{ names()[1] }} by {{ names()[0].toLowerCase() }}</h3><span class="sp"></span><button matButton (click)="picture('scatter')"><mat-icon>download</mat-icon>Save picture</button></div>
+              <svg #shot xmlns="http://www.w3.org/2000/svg" [attr.viewBox]="'0 0 ' + W + ' ' + g.H" role="img" aria-label="Points with a trend line" font-family="Inter Variable, Arial, sans-serif" font-size="12" fill="#4b5563">
+                @for (y of g.ys; track y.v) { <line [attr.x1]="L" [attr.x2]="W - 16" [attr.y1]="y.at" [attr.y2]="y.at" stroke="#e5e7eb" /><text [attr.x]="L - 8" [attr.y]="y.at + 4" text-anchor="end">{{ y.v }}</text> }
+                @for (x of g.xs; track x.v) { <line [attr.x1]="x.at" [attr.x2]="x.at" [attr.y1]="T" [attr.y2]="g.H - 32" stroke="#f1f3f5" /><text [attr.x]="x.at" [attr.y]="g.H - 12" text-anchor="middle">{{ x.v }}</text> }
+                @if (g.line; as k) { <svg [attr.x]="L" [attr.y]="T" [attr.width]="W - L - 16" [attr.height]="g.H - 32 - T" [attr.viewBox]="L + ' ' + T + ' ' + (W - L - 16) + ' ' + (g.H - 32 - T)"><line [attr.x1]="k.x1" [attr.y1]="k.y1" [attr.x2]="k.x2" [attr.y2]="k.y2" stroke="#e0532b" stroke-width="2" /></svg> }
+                @for (d of g.dots; track $index) { <circle [attr.cx]="d.x" [attr.cy]="d.y" r="5" fill="#257de0" fill-opacity="0.75" /> }
+              </svg></div>
+            @if (line()) { <div class="card line"><span>When {{ names()[0].toLowerCase() }} is</span><input #a class="in" inputmode="decimal" aria-label="A value of the first column" [value]="at()" (input)="at.set(a.value)"><span>the line gives</span><b>{{ guess() === null ? '–' : brief(guess()!) }}</b></div>
+              <p class="hint">Moving together doesn't prove that one causes the other. Guesses far outside your numbers are unreliable.</p> }
+          } @else { <div class="card empty"><mat-icon class="ic-48">scatter_plot</mat-icon><p class="hint">The chart shows here.</p></div> }
+        }
+        @case ('graph') {
+          @let g = graph();
+          <div class="card paper"><div class="head"><button matIconButton (click)="zoom(0.7)" matTooltip="Zoom in" aria-label="Zoom in"><mat-icon>zoom_in</mat-icon></button><button matIconButton (click)="zoom(1.4)" matTooltip="Zoom out" aria-label="Zoom out"><mat-icon>zoom_out</mat-icon></button><button matButton (click)="fit()">Fit the height</button><button matButton (click)="reset()">Start view</button><span class="sp"></span><button matButton (click)="picture('graph')"><mat-icon>download</mat-icon>Save picture</button></div>
+            <svg #shot class="graph" tabindex="0" xmlns="http://www.w3.org/2000/svg" [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" aria-label="Graph. Arrow keys move it, plus and minus zoom." font-family="Inter Variable, Arial, sans-serif" font-size="12" fill="#4b5563"
+              (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up()" (pointercancel)="up()" (pointerleave)="hover.set(null)" (wheel)="wheel($event)" (keydown)="key($event)">
+              @for (x of g.xs; track x.n) { <line [attr.x1]="x.at" [attr.x2]="x.at" y1="0" [attr.y2]="H" stroke="#e5e7eb" /> }
+              @for (y of g.ys; track y.n) { <line x1="0" [attr.x2]="W" [attr.y1]="y.at" [attr.y2]="y.at" stroke="#e5e7eb" /> }
+              <line x1="0" [attr.x2]="W" [attr.y1]="g.ay" [attr.y2]="g.ay" stroke="#6b7280" stroke-width="1.5" /><line y1="0" [attr.y2]="H" [attr.x1]="g.ax" [attr.x2]="g.ax" stroke="#6b7280" stroke-width="1.5" />
+              @for (x of g.xs; track x.n) { @if (x.v) { <text [attr.x]="x.at" [attr.y]="g.ly" text-anchor="middle">{{ x.v }}</text> } }
+              @for (y of g.ys; track y.n) { @if (y.v) { <text [attr.x]="g.lx" [attr.y]="y.at + 4">{{ y.v }}</text> } }
+              @for (c of g.curves; track $index) { <path [attr.d]="c.d" fill="none" [attr.stroke]="c.color" stroke-width="2.5" stroke-linejoin="round" /> }
+              @if (marks(); as m) { <g class="live"><line [attr.x1]="m.x" [attr.x2]="m.x" y1="0" [attr.y2]="H" stroke="#9ca3af" stroke-dasharray="4 4" />@for (p of m.points; track $index) { @if (p.cy > 0 && p.cy < H) { <circle [attr.cx]="m.x" [attr.cy]="p.cy" r="5" [attr.fill]="p.color" stroke="#fff" stroke-width="2" /> } }</g> }
+            </svg>
+            <p class="at">@if (marks(); as m) { <span>x = {{ fmt(+m.at.toPrecision(4)) }}</span>@for (p of m.points; track $index) { <span><i [style.background]="p.color"></i>{{ p.y === p.y ? fmt(+p.y.toPrecision(5)) : 'not defined' }}</span> } } @else { <span>Move over the graph to read values. Drag to move, scroll to zoom.</span> }</p>
+          </div>
+          @if (facts().length) { <div class="card"><h3>In this view</h3><ul class="facts">@for (f of facts(); track $index) { <li><i [style.background]="f.color"></i><span><b>{{ f.text }}</b> {{ f.what }}</span></li> }</ul></div> }
+        }
+      }
+    </section>
+  </div>
+</div>

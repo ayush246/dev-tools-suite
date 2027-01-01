@@ -1,5 +1,5 @@
 <div class="wrap">
-  <app-tool-header tool="/color-tools" subtitle="Pick a color, get its codes and a palette, and check that text is easy to read">
+  <app-tool-header tool="/color-tools" subtitle="Get the codes of a color and a palette, make a gradient, and check that text is easy to read">
     <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example picture</button>
   </app-tool-header>
   <div class="split">
@@ -16,6 +16,22 @@
             <label class="f fl"><span>Or type any code or name</span><input #t class="in" [value]="typed() ?? hex(color())" (input)="type(t.value)" (blur)="bad() || typed.set(null)" spellcheck="false" autocomplete="off"></label>
             @if (bad()) { <p class="err">That isn't a color. Try #4c66f5, rgb(76, 102, 245) or teal.</p> }
             @if (Dropper) { <button matButton="outlined" (click)="drop()"><mat-icon>colorize</mat-icon>Pick from anywhere on the screen</button> }
+          </div>
+        }
+        @case ('gradient') {
+          <div class="card"><h3>Kind</h3>
+            <mat-button-toggle-group [value]="grad().kind" (change)="edit({ kind: $event.value })" hideSingleSelectionIndicator aria-label="Kind of gradient"><mat-button-toggle value="linear">Straight</mat-button-toggle><mat-button-toggle value="radial">Round</mat-button-toggle><mat-button-toggle value="conic">Turning</mat-button-toggle></mat-button-toggle-group>
+            @if (grad().kind !== 'radial') { <label class="range"><span>Direction</span><input #an type="range" min="0" max="360" step="5" [value]="grad().angle" (input)="edit({ angle: +an.value })"><b>{{ grad().angle }}°</b></label> }
+            <div><button matButton="outlined" (click)="turnAround()"><mat-icon>swap_horiz</mat-icon>Turn around</button></div>
+            <label class="tick"><input #vi type="checkbox" [checked]="grad().vivid" (change)="edit({ vivid: vi.checked })"><span>Keep the colors bright in the middle</span></label>
+          </div>
+          <div class="card"><h3>Colors</h3>
+            @for (s of grad().stops; track $index) {
+              <div class="stop"><input #sc type="color" [value]="hex(s.color)" (input)="stopColor($index, sc.value)" [attr.aria-label]="'Pick color ' + ($index + 1)"><input #st class="in" [value]="hex(s.color)" (change)="stopColor($index, st.value); st.value = hex(s.color)" [attr.aria-label]="'Code of color ' + ($index + 1)" spellcheck="false">
+                <input #sa type="range" min="0" max="100" [value]="s.at" (input)="stop($index, { at: +sa.value })" [attr.aria-label]="'Position of color ' + ($index + 1)"><b>{{ s.at }}%</b>
+                <button matIconButton (click)="dropStop($index)" [disabled]="grad().stops.length < 3" matTooltip="Remove" aria-label="Remove the color"><mat-icon>close</mat-icon></button></div>
+            }
+            @if (grad().stops.length < 8) { <button matButton="outlined" (click)="addStop()"><mat-icon>add</mat-icon>Add a color</button> }
           </div>
         }
         @case ('text') {
@@ -44,6 +60,11 @@
               <button matButton (click)="copy.copy(list(p.colors), p.name)"><mat-icon>{{ copy.what() === p.name ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() === p.name ? 'Copied' : 'Copy all' }}</button></div>
               <div class="strip">@for (x of p.colors; track $index) { <button [style.background]="hex(x)" [style.color]="inkOn(x)" (click)="copy.copy(hex(x), p.name + $index)" [attr.aria-label]="'Copy ' + hex(x)">{{ copy.what() === p.name + $index ? 'Copied' : hex(x) }}</button> }</div></div>
           }
+        }
+        @case ('gradient') {
+          <div class="blend" [style.background]="gradCss()" role="img" aria-label="Your gradient"></div>
+          <div class="card"><div class="head"><div><h3>CSS</h3></div><button matButton="filled" (click)="copy.copy('background: ' + gradCss() + ';', 'grad')"><mat-icon>{{ copy.what() === 'grad' ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() === 'grad' ? 'Copied' : 'Copy the CSS' }}</button></div><pre class="css">background: {{ gradCss() }};</pre></div>
+          <div class="card"><h3>Ideas</h3><div class="ideas">@for (i of IDEAS; track $index) { <button [style.background]="ideaCss(i)" (click)="idea(i)" [attr.aria-label]="'Use ' + i.join(', ')"></button> }</div></div>
         }
         @case ('text') {
           <div class="verdict" [class.ok]="ratio() >= 4.5"><mat-icon class="ic-24">{{ ratio() >= 4.5 ? 'check_circle' : 'warning' }}</mat-icon>

@@ -6,7 +6,7 @@
 .card { background: var(--mat-sys-surface-container); box-shadow: var(--app-glass-edge); border: 1px solid var(--app-glass-line); border-radius: var(--app-r-md); padding: 16px; }
 .kinds { margin-bottom: 16px; flex-wrap: wrap; }
 .label { display: block; color: var(--mat-sys-on-surface-variant); font-size: 12px; font-weight: 500; margin-bottom: 6px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; }
 .heading { color: var(--mat-sys-on-surface); font-size: 14px; font-weight: 500; margin-bottom: 12px; }
 .levels { margin-bottom: 4px; }
 .ec-hint { color: var(--mat-sys-outline); font-size: 12px; margin-bottom: 12px; }

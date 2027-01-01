@@ -1,6 +1,6 @@
 /** Excel Matcher: pairs the rows of two lists and explains what differs. Pure functions, no Angular. */
 import { Cell, Table, date, num, text } from '../shared/table';
-import { LOCALE } from '../../../lib/locale';
+import { LOCALE, MONTH_FIRST } from '../../../lib/locale';
 
 export interface Side { ref: number; amount: number; minus: number; date: number }
 export interface Options {
@@ -152,8 +152,9 @@ export function guess(ta: Table, tb: Table): { a: Side; b: Side; by: Options['by
 }
 
 export function example(): { a: Cell[][]; b: Cell[][] } {
+  const nov = (d: string) => MONTH_FIRST ? `11/${d}/2026` : `${d}/11/2026`; // the way this person writes dates
   return {
     a: [['Order ID', 'Customer', 'Order date', 'Amount'], ['ORD-1001', 'Customer One', '2026-11-02', 4200], ['ORD-1002', 'Customer Two', '2026-11-03', 5600], ['ORD-1003', 'Customer Three', '2026-11-03', 3900], ['ORD-1004', 'Customer Four', '2026-11-05', 7100], ['ORD-1005', 'Customer Five', '2026-11-06', 4400], ['ORD-1006', 'Customer Six', '2026-11-08', 6150], ['ORD-1007', 'Customer Seven', '2026-11-09', 5200]],
-    b: [['Reference', 'Date', 'Net amount'], ['ord1001', '02/11/2026', 4200], ['ord1002', '03/11/2026', 5060], ['ord1003', '03/11/2026', 3900], ['ord1005', '07/11/2026', 4400], ['ord1006', '08/11/2026', 6150], ['web-88', '09/11/2026', 5200], ['ord1010', '10/11/2026', 4800]],
+    b: [['Reference', 'Date', 'Net amount'], ['ord1001', nov('02'), 4200], ['ord1002', nov('03'), 5060], ['ord1003', nov('03'), 3900], ['ord1005', nov('07'), 4400], ['ord1006', nov('08'), 6150], ['web-88', nov('09'), 5200], ['ord1010', nov('10'), 4800]],
   };
 }

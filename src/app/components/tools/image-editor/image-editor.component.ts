@@ -18,6 +18,7 @@ import { iconFiles } from './favicon';
 import { ID_SIZES, IdSize, drawSheet, px } from './id-photo';
 import { MatMenuModule } from '@angular/material/menu';
 import { Cut, CutoutClient, brush, copyOf, paintCut } from './cutout';
+import { shape } from '../calculator/calc';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { saveBlob, formatBytes } from '../../../lib/files';
 import { readJson, writeJson } from '../../../lib/storage';
@@ -126,7 +127,8 @@ export class ImageEditorComponent implements OnDestroy {
   private readonly clip = injectCopy(2000);
   readonly copied = this.clip.what;
   notice = '';
-  crop: Box | null = null; aspect = 'free';
+  crop: Box | null = null; aspect = 'free'; own: [number, number] = [4, 5];
+  readonly shape = shape;
   idPhoto: IdSize | null = null;
   rw = 0; rh = 0; lockRatio = true;
   adjusting = false;
@@ -650,6 +652,7 @@ export class ImageEditorComponent implements OnDestroy {
       case '1:1': return 1;
       case '4:3': return 4 / 3;
       case '16:9': return 16 / 9;
+      case 'own': return this.own[0] / this.own[1];
       default: return this.idSize ? this.idSize.w / this.idSize.h : null;
     }
   }
@@ -666,6 +669,7 @@ export class ImageEditorComponent implements OnDestroy {
     const cx = Math.min(Math.max((c[0] + c[2]) / 2, w / 2), this.W - w / 2), cy = Math.min(Math.max((c[1] + c[3]) / 2, h / 2), this.H - h / 2);
     this.crop = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
   }
+  setOwn(w: string, h: string) { if (+w > 0 && +h > 0) { this.own = [+w, +h]; this.setAspect('own'); } }
   private cropDown(mode: string | null, x: number, y: number) {
     const c = this.crop ?? [0, 0, this.W, this.H];
     this.drag = { k: 'crop', mode: mode ?? 'new', orig: [...c] as Box, sx: x, sy: y };

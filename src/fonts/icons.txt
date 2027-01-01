@@ -1,4 +1,4 @@
-# 914db8dd8dbd5c58
+# 20a879df5dc28b9e
 # Made by scripts/icons/build.mjs. Do not edit.
 abc
 accessibility
@@ -38,10 +38,12 @@ arrow_selector_tool
 arrow_upward
 article
 artist
+aspect_ratio
 assignment_return
 atm
 attach_file
 attachment
+auto_awesome_mosaic
 automation
 autorenew
 avc
@@ -226,6 +228,7 @@ filter_alt
 find_in_page
 fingerprint
 fit_screen
+fitness_center
 flag
 flag_circle
 flight
@@ -267,6 +270,7 @@ gpp_bad
 gpp_maybe
 gradient
 grain
+graphic_eq
 grass
 grid_on
 grid_view
@@ -304,6 +308,7 @@ ink_highlighter
 input
 insert_chart
 insights
+integration_instructions
 inventory
 inventory_2
 iso
@@ -375,6 +380,7 @@ mode
 mode_fan
 money
 monitor
+monitor_weight
 monitoring
 mood
 more
@@ -392,6 +398,7 @@ my_location
 nature
 navigation
 nearby
+network_check
 news
 next_week
 no_photography
@@ -452,11 +459,13 @@ plagiarism
 planet
 play_arrow
 playlist_add
+playlist_play
 policy
 polyline
 pool
 post
 power
+pregnancy
 preview
 print
 priority
@@ -470,6 +479,7 @@ public
 publish
 qr_code_2
 qr_code_scanner
+query_stats
 queue
 quiz
 radar
@@ -513,6 +523,7 @@ savings
 scale
 scan
 scanner
+scatter_plot
 scene
 schedule
 schema
@@ -628,6 +639,7 @@ timeline
 timer
 title
 toast
+toc
 today
 toggle_on
 token
@@ -672,6 +684,7 @@ visibility
 visibility_off
 volcano
 volume_up
+vpn_key
 vpn_key_alert
 wallet
 wand_stars

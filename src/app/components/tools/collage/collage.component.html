@@ -1,0 +1,51 @@
+<div class="wrap">
+  <input #pick type="file" hidden multiple accept="image/*,.heic,.heif" (change)="addFrom(pick); pick.value = ''">
+  <app-tool-header tool="/collage" subtitle="Put several photos together in one picture, for a post, a print or a page">
+    @if (photos().length) {
+      <button matButton (click)="clear()"><mat-icon>close</mat-icon>Start over</button>
+      @if (photos().length < MAX) { <button matButton="outlined" (click)="pick.click()" [disabled]="busy()"><mat-icon>add_photo_alternate</mat-icon>Add photos</button> }
+      <button matButton="filled" (click)="save()" [disabled]="busy()"><mat-icon>download</mat-icon>Download</button>
+    } @else { <button matButton (click)="example()" [disabled]="busy()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+  @if (photos().length) {
+    <div class="split">
+      <aside class="side">
+        <div class="card"><h3><i>1</i>Layout</h3><div class="layouts" role="radiogroup" aria-label="Layout">
+          @for (l of layouts(); track l.id) { <button class="lay" role="radio" [attr.aria-checked]="layout() === l" [class.on]="layout() === l" (click)="layoutId.set(l.id)" [matTooltip]="l.label" [attr.aria-label]="l.label"><svg viewBox="0 0 48 48">@for (c of l.cells; track $index) { <rect [attr.x]="c.x * 46 + 2" [attr.y]="c.y * 46 + 2" [attr.width]="c.w * 46 - 2" [attr.height]="c.h * 46 - 2" rx="2" /> }</svg></button> }
+        </div></div>
+        <div class="card"><h3><i>2</i>Shape</h3><div class="shapes" role="radiogroup" aria-label="Shape">@for (s of SHAPES; track s.id) { <button class="pick" role="radio" [attr.aria-checked]="shapeId() === s.id" [class.on]="shapeId() === s.id" (click)="shapeId.set(s.id)"><span>{{ s.label }}<span>{{ s.about }}</span></span></button> }</div></div>
+        <div class="card"><h3><i>3</i>Look</h3>
+          <div class="slide"><span>Space between</span><mat-slider min="0" max="60" step="1"><input matSliderThumb [value]="gap()" (valueChange)="gap.set($event)" aria-label="Space between the photos"></mat-slider></div>
+          <div class="slide"><span>Round corners</span><mat-slider min="0" max="120" step="1"><input matSliderThumb [value]="round()" (valueChange)="round.set($event)" aria-label="Round corners"></mat-slider></div>
+          <div class="colors"><span>Background</span>@for (c of COLORS; track c) { <button class="sw" [style.background]="c" [class.on]="back() === c" (click)="back.set(c)" [attr.aria-label]="'Background ' + c"></button> }<input #bc type="color" [value]="back()" (input)="back.set(bc.value)" aria-label="Another background color"></div>
+        </div>
+        <div class="card"><h3><i>4</i>Save as</h3>
+          <mat-button-toggle-group [value]="size()" (change)="size.set($event.value)" hideSingleSelectionIndicator aria-label="Size">@for (s of [[1080, 'For the web'], [2048, 'Large'], [4096, 'For print']]; track s[0]) { <mat-button-toggle [value]="s[0]">{{ s[1] }}</mat-button-toggle> }</mat-button-toggle-group>
+          <mat-button-toggle-group [value]="type()" (change)="type.set($event.value)" hideSingleSelectionIndicator aria-label="Format"><mat-button-toggle value="jpeg">JPG</mat-button-toggle><mat-button-toggle value="png">PNG</mat-button-toggle></mat-button-toggle-group>
+          <p class="hint">{{ saved().w }} × {{ saved().h }} pixels. JPG files are smaller, PNG loses nothing.</p>
+        </div>
+      </aside>
+      <section class="main">
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        <canvas #canvas (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up()" (pointercancel)="up()" role="img" aria-label="Your collage"></canvas>
+        <div class="card photos">
+          <div class="thumbs" role="group" aria-label="Photos">@for (p of photos(); track p.id) { <button [class.on]="chosen() === p.id" (click)="chosen.set(chosen() === p.id ? null : p.id)" [attr.aria-label]="'Photo ' + ($index + 1) + ', ' + p.name" [attr.aria-pressed]="chosen() === p.id"><img [src]="p.thumb" alt=""></button> }</div>
+          @if (photo(); as p) {
+            <div class="tools"><span>Zoom</span><mat-slider min="1" max="4" step="0.05"><input matSliderThumb [value]="p.zoom" (valueChange)="patch({ zoom: $event })" aria-label="Zoom"></mat-slider>
+              <button matIconButton (click)="swap(-1)" matTooltip="Swap with the one before" aria-label="Swap with the one before"><mat-icon>arrow_back</mat-icon></button><button matIconButton (click)="swap(1)" matTooltip="Swap with the next one" aria-label="Swap with the next one"><mat-icon>arrow_forward</mat-icon></button>
+              <button matButton (click)="patch({ zoom: 1, dx: 0, dy: 0 })">Reset</button><button matButton (click)="remove()"><mat-icon>delete</mat-icon>Remove</button></div>
+          } @else { <p class="hint">Click a photo to zoom, move or swap it. Drag it to choose the part that shows.</p> }
+          @if (photos().length > 1) { <button matButton class="turn" (click)="shuffle()"><mat-icon>cached</mat-icon>Move every photo one place on</button> }
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="start">
+      <app-file-drop icon="add_photo_alternate" heading="Drop your photos here" [hint]="'Two to ' + MAX + ' work best. JPG, PNG, WebP and iPhone photos. Nothing is uploaded.'" action="Choose photos" accept="image/*,.heic,.heif" [multiple]="true" [busy]="busy()" [error]="error()" (files)="add($event)" />
+      <app-tool-guide [steps]="['Add your photos, all at once or one by one.', 'Pick a layout and a shape.', 'Drag each photo so the best part shows, then download.']" [gets]="[['dashboard', 'Layouts for 2 to 12 photos'], ['crop', 'The right shape for posts, stories and prints'], ['download', 'A sharp JPG or PNG without a watermark']]">
+        <svg viewBox="0 0 240 110" width="240"><rect x="52" y="4" width="136" height="102" rx="10" fill="#fff" stroke="#c9ccd2"/><rect x="58" y="10" width="76" height="90" rx="6" fill="#f4845f"/><path d="M58 76l26-30 22 22 12-12 16 16v22a6 6 0 0 1-6 6H64a6 6 0 0 1-6-6z" fill="#7b4b94"/><circle cx="112" cy="30" r="8" fill="#fff1d0"/><rect x="140" y="10" width="42" height="42" rx="6" fill="#1e88c7"/><path d="M160 18v24h-14z" fill="#fff"/><rect x="140" y="58" width="42" height="42" rx="6" fill="#40916c"/><path d="M146 94l15-28 15 28z" fill="#1b4332"/></svg>
+      </app-tool-guide>
+    </div>
+  }
+  <app-drop-zone message="Drop photos to add them" icon="add_photo_alternate" (files)="add($event)" />
+</div>

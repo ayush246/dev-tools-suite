@@ -3,7 +3,7 @@
 </ng-template>
 
 <div class="wrap">
-  <app-tool-header tool="/calculator" subtitle="Percentages, discounts, tips, tax, loans, profit and age. Answers change as you type." />
+  <app-tool-header tool="/calculator" subtitle="Percentages, discounts, tax, loans, savings, pay, body mass index and more. Answers change as you type." />
   <div class="split">
     <aside class="side">
       <div class="card jobs" role="radiogroup" aria-label="What do you want to work out?"><h3>What do you want to work out?</h3>
@@ -69,6 +69,34 @@
             <p class="hint">For a loan with a fixed rate and equal monthly payments. A lender may add fees or round differently.</p>
           } @else { <p class="hint">Fill in the amount, the interest and up to 100 years.</p> }
         }
+        @case ('savings') {
+          <div class="card"><div class="fields">
+            <ng-container *ngTemplateOutlet="field; context: { key: 'start', label: 'You start with' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'monthly', label: 'You add each month', hint: 'Optional' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'growth', label: 'Yearly interest, percent' }" />
+            <ng-container *ngTemplateOutlet="field; context: { key: 'long', label: 'Years' }" />
+          </div>
+          <div class="with"><span>Interest is added</span><mat-button-toggle-group [value]="times()" (change)="times.set($event.value)" hideSingleSelectionIndicator aria-label="Interest is added"><mat-button-toggle [value]="1">Yearly</mat-button-toggle><mat-button-toggle [value]="4">Quarterly</mat-button-toggle><mat-button-toggle [value]="12">Monthly</mat-button-toggle><mat-button-toggle [value]="365">Daily</mat-button-toggle></mat-button-toggle-group></div></div>
+          @if (grown(); as g) {
+            <div class="tiles"><div class="tile big"><b>{{ money(g.total) }}</b><span>At the end</span></div><div class="tile"><b>{{ money(g.paid) }}</b><span>You put in</span></div><div class="tile"><b>{{ money(g.interest) }}</b><span>Interest earned</span></div></div>
+            <div class="card sheet"><div class="tbl"><table><thead><tr><th>Year</th><th class="r">Put in</th><th class="r">Interest so far</th><th class="r">Total</th></tr></thead>
+              <tbody>@for (y of g.years; track y.year) { <tr><td>{{ y.year }}</td><td class="r">{{ money(y.paid) }}</td><td class="r">{{ money(y.interest) }}</td><td class="r">{{ money(y.total) }}</td></tr> }</tbody></table></div></div>
+            <p class="hint">Before tax, fees and rising prices. Interest on savings can change, and investments can also lose money.</p>
+          } @else { <p class="hint">Fill in an amount, the interest and up to 100 years.</p> }
+        }
+        @case ('wage') {
+          <div class="card"><div class="fields"><ng-container *ngTemplateOutlet="field; context: { key: 'pay', label: 'Pay' }" /></div>
+            <div class="with"><span>For each</span><mat-button-toggle-group [value]="per()" (change)="per.set($event.value)" hideSingleSelectionIndicator aria-label="Pay for each">@for (p of PERS; track p.id) { <mat-button-toggle [value]="p.id">{{ p.label }}</mat-button-toggle> }</mat-button-toggle-group></div>
+            <div class="fields">
+              <ng-container *ngTemplateOutlet="field; context: { key: 'hours', label: 'Hours a week' }" />
+              <ng-container *ngTemplateOutlet="field; context: { key: 'days', label: 'Days a week' }" />
+              <ng-container *ngTemplateOutlet="field; context: { key: 'weeks', label: 'Paid weeks a year' }" />
+            </div></div>
+          @if (wage(); as s) {
+            <div class="tiles">@for (p of PERS; track p.id) { <div class="tile" [class.big]="per() === 'hour' ? p.id === 'year' : p.id === 'hour'"><b>{{ money(s[p.id]) }}</b><span>For each {{ p.label.toLowerCase() }}</span></div> }</div>
+            <p class="hint">Before tax. With paid holidays, count all 52 weeks. Without them, leave out the weeks you don't work.</p>
+          } @else { <p class="hint">Fill in the pay, and your hours, days and weeks.</p> }
+        }
         @case ('margin') {
           <div class="card"><h3>From the prices</h3><div class="fields">
             <ng-container *ngTemplateOutlet="field; context: { key: 'cost', label: 'It costs you' }" />
@@ -78,6 +106,33 @@
             <div class="tiles"><div class="tile big"><b>{{ num(s.margin) }}{{ s.margin === null ? '' : '%' }}</b><span>Margin: profit as part of the price</span></div><div class="tile" [class.bad]="s.profit < 0"><b>{{ money(s.profit) }}</b><span>{{ s.profit < 0 ? 'Loss' : 'Profit' }} on each one</span></div><div class="tile"><b>{{ num(s.markup) }}{{ s.markup === null ? '' : '%' }}</b><span>Markup: profit on top of the cost</span></div></div>
           } @else { <p class="hint">Fill in both prices.</p> }
           <div class="card line"><span>To keep a margin of</span><input #w class="in" inputmode="decimal" aria-label="Margin you want" [value]="v().want" (input)="set('want', w.value)"><span>%, sell it for</span><b>{{ target() === null ? '–' : money(target()!) }}</b></div>
+        }
+        @case ('bmi') {
+          <div class="card">
+            <mat-button-toggle-group [value]="metric()" (change)="metric.set($event.value)" hideSingleSelectionIndicator aria-label="Units"><mat-button-toggle [value]="true">Kilograms and centimeters</mat-button-toggle><mat-button-toggle [value]="false">Pounds and feet</mat-button-toggle></mat-button-toggle-group>
+            <div class="fields">
+              @if (metric()) {
+                <ng-container *ngTemplateOutlet="field; context: { key: 'kg', label: 'Weight, kg' }" /><ng-container *ngTemplateOutlet="field; context: { key: 'cm', label: 'Height, cm' }" />
+              } @else {
+                <ng-container *ngTemplateOutlet="field; context: { key: 'lb', label: 'Weight, pounds' }" /><ng-container *ngTemplateOutlet="field; context: { key: 'ft', label: 'Height, feet' }" /><ng-container *ngTemplateOutlet="field; context: { key: 'inch', label: 'and inches' }" />
+              }
+            </div></div>
+          @if (bmi(); as s) {
+            <div class="tiles"><div class="tile big"><b>{{ s.value.toFixed(1) }}</b><span>Body mass index</span></div><div class="tile"><b>{{ s.range }}</b><span>18.5 to 24.9 counts as healthy</span></div><div class="tile"><b>{{ weight(s.from) }} to {{ weight(s.to) }} {{ metric() ? 'kg' : 'lb' }}</b><span>Healthy weight for this height</span></div></div>
+            <p class="hint">For adults, by the limits of the World Health Organization. It can't tell muscle from fat, and it isn't meant for children, pregnancy or athletes. Ask a doctor if you are worried.</p>
+          } @else { <p class="hint">Fill in the weight and height.</p> }
+        }
+        @case ('shape') {
+          <div class="card"><h3>The size you have</h3><div class="fields">
+            <label class="f fl"><span>Width</span><input #w class="in" inputmode="decimal" autocomplete="off" [value]="v().w" (input)="set('w', w.value); setSide('newW', v().newW)"></label>
+            <label class="f fl"><span>Height</span><input #h class="in" inputmode="decimal" autocomplete="off" [value]="v().h" (input)="set('h', h.value); setSide('newW', v().newW)"></label>
+          </div>
+          <div class="quick">@for (s of SHAPES; track $index) { <button matButton="outlined" (click)="setShape(s[0], s[1])">{{ s[0] }}:{{ s[1] }}</button> }</div></div>
+          <div class="tiles"><div class="tile big"><b>{{ shape() ?? '–' }}</b><span>Shape (aspect ratio)</span></div></div>
+          <div class="card"><h3>The same shape at another size</h3><div class="fields">
+            <label class="f fl"><span>New width</span><input #nw class="in" inputmode="decimal" autocomplete="off" [value]="v().newW" (input)="setSide('newW', nw.value)"></label>
+            <label class="f fl"><span>New height</span><input #nh class="in" inputmode="decimal" autocomplete="off" [value]="v().newH" (input)="setSide('newH', nh.value)"></label>
+          </div><p class="hint">Fill in one of them and the other follows.</p></div>
         }
         @case ('age') {
           <div class="card"><div class="fields">

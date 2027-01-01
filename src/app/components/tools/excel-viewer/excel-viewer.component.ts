@@ -150,7 +150,7 @@ export class ExcelViewerComponent {
     const sample = s.text.slice(this.header ? 1 : 0, 300);
     this.widths = this.colIdx.map(c => {
       const longest = Math.max(this.headLabel(c).length + 6, ...sample.map(r => (r[c] ?? '').length));
-      return Math.min(320, Math.max(72, longest * 7.5 + 22));
+      return Math.min(320, Math.max(72, longest * 9 + 28));
     });
     this.numeric = this.colIdx.map(c => {
       const vals = sample.map(r => r[c]).filter(v => v !== '');

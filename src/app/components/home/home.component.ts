@@ -1,7 +1,7 @@
 import {
   Component, ChangeDetectionStrategy, ElementRef, HostListener, OnDestroy, AfterViewInit, ViewChild, computed, inject, signal,
 } from "@angular/core";
-import { Router, NavigationEnd } from "@angular/router";
+import { Router, NavigationEnd, RouterLink } from "@angular/router";
 import { Subscription, filter } from "rxjs";
 import { CATEGORIES, CATEGORY_COLOR, CATEGORY_ICON, TOOLS, ToolInfo, searchTools, toolAt } from "../../lib/tools";
 import { NavService } from "../../lib/nav.service";
@@ -34,7 +34,7 @@ function ago(at: number, now: number): string {
 
 @Component({
     selector: "app-home",
-    imports: [MatRippleModule, MatButtonModule, MatIconModule, MatTooltipModule, NgTemplateOutlet, DropZoneComponent],
+    imports: [RouterLink, MatRippleModule, MatButtonModule, MatIconModule, MatTooltipModule, NgTemplateOutlet, DropZoneComponent],
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './home.component.scss',
     templateUrl: './home.component.html'

@@ -22,8 +22,7 @@ PORT=8080
 DB_URL=postgres://order:${rand(6)}Monsoon!${rand(3)}@db.internal:5432/shop
 AWS_ACCESS_KEY_ID=${aws}
 AWS_SECRET_ACCESS_KEY=${rand(40, ALNUM + '/+')}
-RAZORPAY_KEY_ID=rzp_` + `live_${rand(14)}
-RAZORPAY_KEY_SECRET="${rand(24)}"
+STRIPE_SECRET_KEY=sk_` + `live_${rand(24)}
 SLACK_WEBHOOK=https://hooks.slack.com/` + `services/T${rand(9, 'ABCDEFGHJK0123456789')}/B${rand(9, 'ABCDEFGHJK0123456789')}/${rand(24)}
 LOG_LEVEL=info
 `,

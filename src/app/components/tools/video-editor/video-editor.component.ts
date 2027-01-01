@@ -11,6 +11,7 @@ import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { fmtPrecise } from '../screen-recorder/media';
 import { DropZoneComponent } from '../shared/drop-zone.component';
 import { FileDropComponent } from '../shared/file-drop.component';
+import { readTime } from '../shared/sound';
 import { ToolGuideComponent } from '../shared/tool-guide.component';
 import * as media from './video';
 
@@ -100,7 +101,7 @@ export class VideoEditorComponent implements OnDestroy {
     const v = this.player()?.nativeElement;
     if (v) v.currentTime = p.end !== undefined && p.start === undefined ? Math.max(start, end - 0.05) : start;
   }
-  typed(which: 'start' | 'end', el: HTMLInputElement) { const t = media.readTime(el.value); if (t !== null) this.cut({ [which]: t }); el.value = this.fmt(this[which]()); }
+  typed(which: 'start' | 'end', el: HTMLInputElement) { const t = readTime(el.value); if (t !== null) this.cut({ [which]: t }); el.value = this.fmt(this[which]()); }
   here(which: 'start' | 'end') { const v = this.player()?.nativeElement; if (v) this.cut({ [which]: Math.round(v.currentTime * 10) / 10 }); }
   /** Play only the chosen part. */
   play() {

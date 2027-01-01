@@ -1,3 +1,4 @@
+import * as c from './calc';
 import { age, change, discount, loan, margin, priceFor, tax, tip } from './calc';
 import { readNumber } from '../shared/cell';
 
@@ -32,5 +33,25 @@ describe('Everyday Calculator', () => {
     expect(age('2024-01-31', '2024-03-01')).toMatchObject({ years: 0, months: 1, days: 1 });
     expect(age('2000-02-29', '2026-02-28')).toMatchObject({ years: 26, until: 0 });
     expect(age('2026-01-02', '2026-01-01')).toBeNull();
+  });
+  it('turns pay into other periods', () => {
+    expect(c.wage(25, 'hour', 40, 5, 52)).toEqual({ hour: 25, day: 200, week: 1000, month: 4333.33, year: 52000 });
+    expect(c.wage(52000, 'year', 40, 5, 52)!.hour).toBe(25);
+    expect(c.wage(25, 'hour', 0, 5, 52)).toBeNull();
+  });
+  it('grows savings with interest on interest', () => {
+    expect(c.grow(1000, null, 12, 1, 12)!.total).toBe(1126.83);
+    expect(c.grow(1000, 0, 10, 2, 1)!.total).toBe(1210);
+    expect(c.grow(null, 100, 0, 1, 12)).toEqual({ total: 1200, paid: 1200, interest: 0, years: [{ year: 1, paid: 1200, interest: 0, total: 1200 }] });
+    expect(c.grow(null, null, 5, 1, 12)).toBeNull();
+  });
+  it('works out the body mass index', () => {
+    const b = c.bmi(70, 175)!;
+    expect(b.value).toBeCloseTo(22.86, 2); expect(b.range).toBe('Healthy weight'); expect(Math.round(b.from)).toBe(57);
+    expect(c.bmi(70, 0)).toBeNull();
+  });
+  it('finds the shape of a picture', () => {
+    expect([c.shape(1920, 1080), c.shape(1080, 1350), c.shape(2048, 858), c.shape(858, 2048), c.shape(0, 5)]).toEqual(['16:9', '4:5', '2.39:1', '1:2.39', null]);
+    expect([c.sameShape(1920, 1080, 1280, 'w'), c.sameShape(1920, 1080, 720, 'h')]).toEqual([720, 1280]);
   });
 });

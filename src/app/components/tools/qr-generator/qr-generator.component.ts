@@ -12,13 +12,14 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { HandoffService } from '../../../lib/handoff.service';
 import { ToolHeaderComponent } from '../../tool-header/tool-header.component';
 import { injectCopy } from '../../../lib/clipboard.service';
-import { saveBlob } from '../../../lib/files';
+import { saveBlob, today } from '../../../lib/files';
+import { QrEvent, eventText, problem } from './event';
 
-type Kind = 'text' | 'url' | 'wifi' | 'email' | 'phone' | 'sms' | 'vcard';
+type Kind = 'text' | 'url' | 'wifi' | 'email' | 'phone' | 'sms' | 'vcard' | 'event';
 
 const KINDS: { id: Kind; label: string }[] = [
   { id: 'url', label: 'URL' }, { id: 'text', label: 'Text' }, { id: 'wifi', label: 'Wi-Fi' },
-  { id: 'email', label: 'Email' }, { id: 'phone', label: 'Phone' }, { id: 'sms', label: 'SMS' }, { id: 'vcard', label: 'Contact' },
+  { id: 'email', label: 'Email' }, { id: 'phone', label: 'Phone' }, { id: 'sms', label: 'SMS' }, { id: 'vcard', label: 'Contact' }, { id: 'event', label: 'Event' },
 ];
 
 const EC_LEVELS: { id: QRCodeErrorCorrectionLevel; label: string; hint: string }[] = [
@@ -66,6 +67,7 @@ export class QrGeneratorComponent implements OnDestroy {
   emailTo = ''; emailSubject = ''; emailBody = '';
   phone = ''; smsBody = '';
   vc = { first: '', last: '', org: '', title: '', phone: '', email: '', url: '', address: '' };
+  ev: QrEvent = { title: '', allDay: false, day: today(), start: '10:00', lastDay: '', end: '11:00', place: '', notes: '' };
 
   ec: QRCodeErrorCorrectionLevel = 'M';
   size = 1024;
@@ -113,6 +115,7 @@ export class QrGeneratorComponent implements OnDestroy {
       }
       case 'phone': return this.phone.trim() ? `tel:${this.phone.replace(/[^\d+]/g, '')}` : '';
       case 'sms': return this.phone.trim() ? `SMSTO:${this.phone.replace(/[^\d+]/g, '')}:${this.smsBody}` : '';
+      case 'event': return eventText(this.ev);
       case 'vcard': {
         const v = this.vc;
         if (!Object.values(v).some(x => x.trim())) return '';
@@ -141,6 +144,7 @@ export class QrGeneratorComponent implements OnDestroy {
       w.push('Anyone who scans this code (or photographs it) can read the Wi-Fi password. Use it for guest networks only, never for staff or back-office networks.');
     }
     if (this.kind === 'wifi' && this.wifiSec === 'WEP') w.push('WEP is broken and can be cracked in minutes. Use WPA2/WPA3.');
+    if (this.kind === 'event' && this.ev.title.trim() && problem(this.ev)) w.push(problem(this.ev));
     const ld = luminance(this.dark), ll = luminance(this.light);
     if (ld > ll) w.push('The foreground is lighter than the background (inverted). Many scanners can\'t read inverted codes.');
     else if ((ll + 0.05) / (ld + 0.05) < 4) w.push('Low contrast between foreground and background. Scanners may fail, especially in dim light.');

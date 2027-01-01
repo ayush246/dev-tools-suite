@@ -22,3 +22,9 @@
 .dot { flex-shrink: 0; width: 32px; height: 32px; border-radius: var(--app-r-sm); border: 1px solid var(--mat-sys-outline-variant); }
 .photo { align-self: flex-start; max-width: 100%; max-height: 60vh; border-radius: var(--app-r-md); cursor: crosshair; }
 @container (max-width: 760px) { .strip { flex-wrap: wrap; } .strip button { flex: 1 0 20%; min-height: 56px; } .pal { padding: 16px; } }
+.range, .stop { display: flex; align-items: center; gap: 8px; font-size: 14px; } .range input, .stop input[type=range] { flex: 1; min-width: 40px; accent-color: var(--app-accent); } .range b, .stop b { width: 40px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.stop input[type=color] { flex-shrink: 0; width: 32px; height: 32px; padding: 0; border-radius: var(--app-r-xs); cursor: pointer; background: none; border: 1px solid var(--mat-sys-outline-variant); } .stop .in { width: 92px; flex-shrink: 0; font: 12px/16px var(--app-mono); }
+.tick { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; } .tick input { width: 16px; height: 16px; accent-color: var(--app-accent); }
+.blend { height: 280px; flex-shrink: 0; border-radius: var(--app-r-md); border: 1px solid var(--mat-sys-outline-variant); }
+.css { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/20px var(--app-mono); }
+.ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; } .ideas button { height: 56px; border-radius: var(--app-r-sm); cursor: pointer; border: 1px solid var(--mat-sys-outline-variant); } .ideas button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }

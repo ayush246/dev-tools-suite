@@ -1,0 +1,69 @@
+<div class="wrap">
+  <input #pick type="file" hidden multiple accept="audio/*,video/*,.flac,.m4a,.ogg,.opus" (change)="addFrom(pick)">
+  <app-tool-header tool="/audio-editor" subtitle="Cut, join, fade and convert sound. Nothing is uploaded.">
+    @if (clips().length) { <button matButton (click)="clear()" [disabled]="!!busy()"><mat-icon>close</mat-icon>Start over</button> } @else { <button matButton (click)="example()" [disabled]="!!busy()"><mat-icon>wand_stars</mat-icon>Try an example</button> }
+  </app-tool-header>
+  @if (clips().length) {
+    <div class="split">
+      <aside class="side">
+        <div class="card"><h3><i>1</i>Your sounds</h3>
+          <ol class="clips">@for (c of clips(); track c.id) {
+            <li [class.on]="c.id === chosen()"><button class="name" (click)="choose(c.id)" [attr.aria-current]="c.id === chosen()"><b>{{ c.name }}</b><span>{{ fmt(c.end - c.start) }}</span></button>
+              @if (clips().length > 1) { <button matIconButton (click)="move(c.id, -1)" [disabled]="$first" matTooltip="Earlier" aria-label="Move earlier"><mat-icon>arrow_upward</mat-icon></button><button matIconButton (click)="move(c.id, 1)" [disabled]="$last" matTooltip="Later" aria-label="Move later"><mat-icon>arrow_downward</mat-icon></button> }
+              <button matIconButton (click)="remove(c.id)" matTooltip="Remove" aria-label="Remove"><mat-icon>close</mat-icon></button></li>
+          }</ol>
+          <button matButton="outlined" (click)="pick.click()" [disabled]="!!busy()"><mat-icon>add</mat-icon>Add a sound</button>
+          @if (clips().length > 1) { <p class="hint">They play one after the other and are saved as one file, {{ fmt(total()) }} long.</p> }
+        </div>
+      </aside>
+      <section class="main">
+        @if (busy() && busy() !== 'Saving…') { <p class="hint">{{ busy() }}</p> }
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        @if (clip(); as c) {
+          <div class="card"><h3><i>2</i>Edit {{ c.name }}</h3>
+            <div class="wave"><svg viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true"><path [attr.d]="wave()" /></svg>
+              <i class="off" [style.width.%]="(c.start / c.buffer.duration) * 100"></i><i class="off end" [style.width.%]="(1 - c.end / c.buffer.duration) * 100"></i>
+              @if (head() !== null) { <i class="head" [style.left.%]="(head()! / c.buffer.duration) * 100"></i> }</div>
+            <mat-slider min="0" [max]="c.buffer.duration" step="0.01" class="range" [disabled]="!!busy()">
+              <input matSliderStartThumb [value]="c.start" (valueChange)="cut({ start: $event })" aria-label="Start">
+              <input matSliderEndThumb [value]="c.end" (valueChange)="cut({ end: $event })" aria-label="End">
+            </mat-slider>
+            <div class="times">
+              <label class="f fl"><span>Start</span><input #s class="in" [value]="fmt(c.start)" (change)="typed('start', s)"></label>
+              <label class="f fl"><span>End</span><input #e class="in" [value]="fmt(c.end)" (change)="typed('end', e)"></label>
+              <span class="hint">{{ fmt(c.end - c.start) }} chosen</span><span class="sp"></span>
+              <button matButton (click)="takeOut()" [disabled]="c.start < 0.05 && c.end > c.buffer.duration - 0.05" disabledInteractive matTooltip="Delete the chosen part and keep the rest"><mat-icon>content_cut</mat-icon>Cut this part out</button>
+              <button matButton="tonal" (click)="play('clip')"><mat-icon>{{ playing() === 'clip' ? 'stop' : 'play_arrow' }}</mat-icon>{{ playing() === 'clip' ? 'Stop' : 'Play this part' }}</button>
+              @if (clips().length > 1) { <button matButton="tonal" (click)="play('all')"><mat-icon>{{ playing() === 'all' ? 'stop' : 'playlist_play' }}</mat-icon>{{ playing() === 'all' ? 'Stop' : 'Play all' }}</button> }
+            </div>
+          </div>
+          <div class="card levels">
+            <div><span>Volume</span><mat-slider min="0" max="300" step="5"><input matSliderThumb [value]="c.volume" (valueChange)="c.volume !== $event && patch({ volume: $event })" aria-label="Volume in percent"></mat-slider><b>{{ c.volume }}%</b></div>
+            <div><span>Fade in</span><mat-slider min="0" max="10" step="0.5"><input matSliderThumb [value]="c.fadeIn" (valueChange)="c.fadeIn !== $event && patch({ fadeIn: $event })" aria-label="Fade in, seconds"></mat-slider><b>{{ c.fadeIn }} s</b></div>
+            <div><span>Fade out</span><mat-slider min="0" max="10" step="0.5"><input matSliderThumb [value]="c.fadeOut" (valueChange)="c.fadeOut !== $event && patch({ fadeOut: $event })" aria-label="Fade out, seconds"></mat-slider><b>{{ c.fadeOut }} s</b></div>
+            @if (c.volume * c.level.peak > 105 && !out().even) { <p class="note"><mat-icon class="ic-16">warning</mat-icon>The loudest parts may sound distorted at this volume.</p> }
+          </div>
+        }
+        <div class="card"><h3><i>3</i>Save as</h3>
+          <div class="choices">
+          <mat-button-toggle-group [value]="out().format" (change)="set({ format: $event.value })" hideSingleSelectionIndicator aria-label="Format">@for (f of [['mp3', 'MP3'], ['m4a', 'M4A'], ['ogg', 'OGG'], ['wav', 'WAV']]; track f[0]) { <mat-button-toggle [value]="f[0]">{{ f[1] }}</mat-button-toggle> }</mat-button-toggle-group>
+          @if (out().format !== 'wav') { <mat-button-toggle-group [value]="out().kbps" (change)="set({ kbps: $event.value })" hideSingleSelectionIndicator aria-label="Quality">@for (k of [[64, 'Small'], [128, 'Good'], [192, 'Very good'], [320, 'Best']]; track k[0]) { <mat-button-toggle [value]="k[0]">{{ k[1] }}</mat-button-toggle> }</mat-button-toggle-group> }
+          </div><div class="choices">
+          <mat-checkbox [checked]="out().even" (change)="stop(); set({ even: $event.checked })">Make everything equally loud</mat-checkbox>
+          <mat-checkbox [checked]="out().mono" (change)="set({ mono: $event.checked })">One channel (mono), fine for speech</mat-checkbox></div>
+          <p class="hint">About {{ kb(size()) }}. {{ out().format === 'mp3' ? 'MP3 plays everywhere.' : out().format === 'wav' ? 'WAV is large but loses nothing.' : out().format === 'm4a' ? 'M4A suits phones and video programs.' : 'OGG (Opus) sounds best in small files.' }}</p>
+          @if (busy() === 'Saving…') { <mat-progress-bar [value]="progress()" /><div><button matButton="outlined" (click)="cancel()">Stop</button></div> } @else { <div><button matButton="filled" (click)="save()" [disabled]="!!busy()"><mat-icon>graphic_eq</mat-icon>{{ clips().length > 1 ? 'Join and save' : 'Save the sound' }}</button></div> }
+        </div>
+        @if (done(); as d) { <div class="card" aria-live="polite"><div class="result"><mat-icon class="ic-24 good">check_circle</mat-icon><div><b>{{ d.name }}</b><p class="hint">{{ d.note }}</p></div><button matButton="filled" (click)="download(d)"><mat-icon>download</mat-icon>Download</button></div><audio [src]="d.url" controls></audio></div> }
+      </section>
+    </div>
+  } @else {
+    <div class="start">
+      <app-file-drop icon="graphic_eq" heading="Drop your sounds here" hint="MP3, WAV, M4A, OGG or FLAC, and the sound of videos. Add several to join them." action="Choose files" accept="audio/*,video/*,.flac,.m4a,.ogg,.opus" [multiple]="true" [busy]="!!busy()" [error]="error()" (files)="add($event)" />
+      <app-tool-guide [steps]="['Add one sound, or several to join.', 'Drag the two ends to keep only what you need.', 'Pick a format, save and download.']" [gets]="[['music_note', 'An MP3, M4A, OGG or WAV file'], ['content_cut', 'Ringtones, clips and recordings without the long pause'], ['volume_up', 'Recordings that are all equally loud']]">
+        <svg viewBox="0 0 240 110" width="240"><rect x="12" y="14" width="216" height="62" rx="10" fill="#eef1f6"/><g stroke="#a9b0bd" stroke-width="4" stroke-linecap="round"><path d="M28 39v12M38 33v24M48 37v16"/><path d="M196 36v18M206 31v28M216 39v12"/></g><g stroke="#4c66f5" stroke-width="4" stroke-linecap="round"><path d="M64 33v24M74 25v40M84 30v30M94 21v48M104 28v34M114 35v20M124 24v42M134 20v50M144 29v32M154 33v24M164 26v38M174 32v26"/></g><rect x="52" y="8" width="5" height="74" rx="2.5" fill="#8f5bf0"/><rect x="183" y="8" width="5" height="74" rx="2.5" fill="#8f5bf0"/><rect x="52" y="90" width="136" height="8" rx="4" fill="#8f5bf0"/></svg>
+      </app-tool-guide>
+    </div>
+  }
+  @if (!busy()) { <app-drop-zone message="Drop sounds to add them" icon="music_note" (files)="add($event)" /> }
+</div>

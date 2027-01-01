@@ -19,8 +19,12 @@ export class SideNavComponent {
   readonly nav = inject(NavService);
   private readonly prefs = inject(ToolPrefsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** Path of the open page. */
+  /** Path of the open page: '/', '/json-formatter', '/docs' or '/docs/json-formatter'. */
   readonly path = input.required<string>();
+  /** Among the guides, the tree leads to guides instead of tools. */
+  readonly base = computed(() => /^\/docs(\/|$)/.test(this.path()) ? '/docs' : '');
+  /** Path of the tool that is open or being read about. */
+  readonly tool = computed(() => this.path().slice(this.base().length));
 
   private readonly categories = CATEGORIES.map(name => ({ name: name as string, icon: CATEGORY_ICON[name], tools: TOOLS.filter(t => t.category === name) }));
   readonly groups = computed(() => {
@@ -28,7 +32,7 @@ export class SideNavComponent {
     return tools.length ? [{ name: FAVORITES, icon: 'star', tools }, ...this.categories] : this.categories;
   });
   /** Category of the open tool: unfolded by itself until someone folds it, and folded again on leaving. */
-  readonly here = computed(() => toolAt(this.path())?.category as string | undefined);
+  readonly here = computed(() => toolAt(this.tool())?.category as string | undefined);
   private readonly auto = linkedSignal<string, string | undefined>({ source: this.path, computation: () => this.here() });
 
   constructor() {
@@ -39,6 +43,7 @@ export class SideNavComponent {
     });
   }
 
+  warm(path: string) { if (!this.base()) this.nav.warm(path); }
   isOpen(name: string) { return name === this.auto() || this.nav.unfolded().includes(name); }
   toggle(name: string) {
     const open = !this.isOpen(name);

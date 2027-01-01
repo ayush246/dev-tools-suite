@@ -1,0 +1,63 @@
+<div class="wrap">
+  <app-tool-header tool="/totp" subtitle="Make and check the login codes of an authenticator app from a secret key or QR code. Nothing is saved.">
+    @if (s().secret) { <button matButton (click)="clear()"><mat-icon>close</mat-icon>Clear</button> }
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  </app-tool-header>
+  <div class="split">
+    <aside class="side">
+      <div class="card"><h3><i>1</i>Secret key</h3>
+        <div class="key">
+          <label class="f fl"><span>Secret key or otpauth:// link</span><input #k class="in mono" [type]="shown() ? 'text' : 'password'" [value]="s().secret" (input)="type(k.value)" placeholder="JBSW Y3DP EHPK 3PXP" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+          <button matIconButton (click)="shown.set(!shown())" [matTooltip]="shown() ? 'Hide' : 'Show'" [attr.aria-label]="shown() ? 'Hide the key' : 'Show the key'"><mat-icon>{{ shown() ? 'visibility_off' : 'visibility' }}</mat-icon></button>
+        </div>
+        @if (bad()) { <p class="err">A secret key only has the letters A to Z and the digits 2 to 7.</p> }
+        @if (short()) { <p class="hint">This key is short. New ones should have at least 26 characters.</p> }
+        @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+        <div class="acts">
+          <button matButton="outlined" (click)="pick.click()"><mat-icon>qr_code_scanner</mat-icon>Read a QR code</button><input #pick type="file" hidden accept="image/*" (change)="pick.files?.[0] && picture(pick.files![0]); pick.value = ''">
+          <button matButton="outlined" (click)="fresh()"><mat-icon>casino</mat-icon>New random key</button>
+        </div>
+        <p class="hint">You can also drop or paste a screenshot of the QR code.</p>
+      </div>
+      <div class="card"><h3><i>2</i>Settings</h3>
+        <div class="two">
+          <label class="f fl"><span>Service</span><input #i class="in" [value]="s().issuer" (input)="patch({ issuer: i.value })" placeholder="Optional" autocomplete="off"></label>
+          <label class="f fl"><span>Account</span><input #a class="in" [value]="s().account" (input)="patch({ account: a.value })" placeholder="Optional" autocomplete="off"></label>
+        </div>
+        <details class="more"><summary>Digits, time and algorithm</summary><div class="group">
+          <mat-button-toggle-group [value]="s().digits" (change)="patch({ digits: $event.value })" hideSingleSelectionIndicator aria-label="Digits">@for (d of [6, 7, 8]; track d) { <mat-button-toggle [value]="d">{{ d }} digits</mat-button-toggle> }</mat-button-toggle-group>
+          <mat-button-toggle-group [value]="s().period" (change)="patch({ period: $event.value })" hideSingleSelectionIndicator aria-label="A new code every">@for (p of [30, 60]; track p) { <mat-button-toggle [value]="p">Every {{ p }} s</mat-button-toggle> }</mat-button-toggle-group>
+          <mat-button-toggle-group [value]="s().algo" (change)="patch({ algo: $event.value })" hideSingleSelectionIndicator aria-label="Algorithm">@for (x of ALGOS; track x) { <mat-button-toggle [value]="x">{{ x }}</mat-button-toggle> }</mat-button-toggle-group>
+          <p class="hint">Nearly every service uses 6 digits, 30 seconds and SHA1. Many authenticator apps ignore other settings.</p>
+        </div></details>
+      </div>
+    </aside>
+
+    <section class="main">
+      @if (codes(); as c) {
+        <div class="card now">
+          <p class="hint">{{ s().issuer || 'Your code' }}{{ s().account ? ', ' + s().account : '' }}</p>
+          <b class="code" aria-label="Code now">{{ split(c.now) }}</b>
+          <div class="time" aria-hidden="true"><i [style.width.%]="(left() / s().period) * 100" [class.soon]="left() <= 5"></i></div>
+          <p class="hint">New code in {{ left() }} s</p>
+          <button matButton="filled" (click)="copy.copy(c.now, 'code')"><mat-icon>{{ copy.what() === 'code' ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() === 'code' ? 'Copied' : 'Copy the code' }}</button>
+        </div>
+        <div class="tiles"><div class="tile"><b>{{ split(c.before) }}</b><span>The one before</span></div><div class="tile"><b>{{ split(c.next) }}</b><span>The next one</span></div></div>
+        <div class="card"><h3>Check a code</h3>
+          <label class="f fl check"><span>Code from the app or service</span><input #ch class="in mono" inputmode="numeric" maxlength="12" [value]="typed()" (input)="typed.set(ch.value)" placeholder="123 456" autocomplete="off"></label>
+          @if (off() === null) { <div class="verdict"><mat-icon class="ic-24">warning</mat-icon><div>This code doesn't belong to this key, or it is more than {{ 20 * s().period / 60 }} minutes off.</div></div> }
+          @else if (off() !== undefined) { <div class="verdict" [class.ok]="off()! >= -1 && off()! <= 1"><mat-icon class="ic-24">{{ off()! >= -1 && off()! <= 1 ? 'check_circle' : 'schedule' }}</mat-icon><div>{{ verdict(off()!) }}</div></div> }
+          @else { <p class="hint">Find out whether a code is right, and whether a clock is wrong.</p> }
+        </div>
+        <div class="card"><h3>Add it to an authenticator app</h3><div class="add">
+          @if (qr()) { <img [src]="qr()" alt="QR code with the secret key"> }
+          <div><p>Scan this with the app. Anyone who sees this picture can make your codes, so don't share it.</p><button matButton="outlined" (click)="copy.copy(uri(), 'uri')"><mat-icon>{{ copy.what() === 'uri' ? 'check' : 'link' }}</mat-icon>{{ copy.what() === 'uri' ? 'Copied' : 'Copy as a link' }}</button></div>
+        </div></div>
+      } @else {
+        <div class="card empty"><mat-icon class="ic-48">pin</mat-icon><p class="hint">The code shows here once there is a secret key.</p></div>
+      }
+      <p class="hint">Keep the codes of real accounts in an authenticator app. This page is for testing a login, moving a key or finding out why a code is refused.</p>
+    </section>
+  </div>
+  <app-drop-zone message="Drop a picture of the QR code" icon="qr_code_scanner" (files)="picture($event[0])" />
+</div>

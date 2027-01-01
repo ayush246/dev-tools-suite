@@ -67,4 +67,10 @@ export const TOOL_LOADERS: Record<string, () => Promise<Type<unknown>>> = {
   '/code-formatter': () => import('./code-formatter/code-formatter.component').then(m => m.CodeFormatterComponent),
   '/barcode-generator': () => import('./barcode-generator/barcode-generator.component').then(m => m.BarcodeGeneratorComponent),
   '/random-picker': () => import('./random-picker/random-picker.component').then(m => m.RandomPickerComponent),
+  '/json-to-code': () => import('./json-to-code/json-to-code.component').then(m => m.JsonToCodeComponent),
+  '/totp': () => import('./totp/totp.component').then(m => m.TotpComponent),
+  '/pgp': () => import('./pgp/pgp.component').then(m => m.PgpComponent),
+  '/statistics': () => import('./statistics/statistics.component').then(m => m.StatisticsComponent),
+  '/collage': () => import('./collage/collage.component').then(m => m.CollageComponent),
+  '/audio-editor': () => import('./audio-editor/audio-editor.component').then(m => m.AudioEditorComponent),
 };

@@ -1,4 +1,5 @@
-import { budget, fitSide, readTime } from './video';
+import { readTime } from '../shared/sound';
+import { budget, fitSide } from './video';
 
 describe('Video Trimmer', () => {
   it('reads times', () => { expect(['83.5', '1:23.5', '1:02:03', '0:05', '1,5', 'x', ''].map(readTime)).toEqual([83.5, 83.5, 3723, 5, 1.5, null, null]); });

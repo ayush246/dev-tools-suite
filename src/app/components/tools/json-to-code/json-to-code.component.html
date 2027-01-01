@@ -1,0 +1,28 @@
+<div class="wrap">
+  <app-tool-header tool="/json-to-code" subtitle="Turn example JSON into types for your code, or into a JSON Schema">
+    @if (text()) { <button matButton (click)="type('')"><mat-icon>close</mat-icon>Clear</button> }
+    <button matButton (click)="example()"><mat-icon>wand_stars</mat-icon>Try an example</button>
+  </app-tool-header>
+  <div class="bar">
+    <mat-button-toggle-group class="langs" [value]="lang()" (change)="setLang($event.value)" hideSingleSelectionIndicator aria-label="Language">@for (l of LANGS; track l.id) { <mat-button-toggle [value]="l.id">{{ l.label }}</mat-button-toggle> }</mat-button-toggle-group>
+    @if (info().styles.length) {
+      <mat-button-toggle-group [value]="style()" (change)="setStyle($event.value)" hideSingleSelectionIndicator aria-label="Style">@for (s of info().styles; track s.id) { <mat-button-toggle [value]="s.id">{{ s.label }}</mat-button-toggle> }</mat-button-toggle-group>
+    }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Name of the main type</mat-label><input matInput #r [value]="root()" (input)="root.set(r.value)" spellcheck="false" autocomplete="off"></mat-form-field>
+    @if (lang() !== 'typescript' && lang() !== 'kotlin') { <mat-checkbox [checked]="dates()" (change)="dates.set($event.checked)">Recognize dates</mat-checkbox> }
+  </div>
+  <div class="panes">
+    <section class="card">
+      <h3>Your JSON</h3>
+      <textarea #box [value]="text()" (input)="type(box.value)" aria-label="Your JSON" placeholder="Paste an example here, or drop a file" spellcheck="false" autocapitalize="off" wrap="off"></textarea>
+      @if (error()) { <p class="err" role="alert">{{ error() }}</p> } @else { <p class="hint">With several items in a list, fields that are missing in some become optional.</p> }
+    </section>
+    <section class="card">
+      <div class="head"><h3>{{ info().label }}</h3><span class="sp"></span>
+        <button matButton (click)="save()" [disabled]="!out()"><mat-icon>download</mat-icon>Download</button>
+        <button matButton="filled" (click)="copy.copy(out())" [disabled]="!out()"><mat-icon>{{ copy.what() ? 'check' : 'content_copy' }}</mat-icon>{{ copy.what() ? 'Copied' : 'Copy' }}</button></div>
+      <textarea readonly [value]="out()" aria-label="Result" placeholder="The code shows here" spellcheck="false" wrap="off"></textarea>
+    </section>
+  </div>
+  <app-drop-zone message="Drop a JSON file to open it" (files)="open($event[0])" />
+</div>
